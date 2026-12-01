@@ -13822,7 +13822,7 @@ function rEconomia(mc,p){
     </div>
     <div id="eco_metros_body" style="${S.ecoMetrosOpen?'margin-top:12px':'display:none'}"></div>
   </div>
-  ${_reintegroResumen()}
+  ${_anticipoResumen()}${_reintegroResumen()}
   <div id="eco_items_list">${!items.length?`<div class="empty" style="padding:24px 0"><span style="color:${c}">${I.eco}</span><div class="ts mt-8">${hasFilter?'Sin resultados para este filtro':'Sin movimientos'}</div>${hasFilter?`<button class="btn btn-sec btn-s mt-8" onclick="S.ecoFilter='';S.ecoTipoFilter='';var _sp=S.ecoSoloPriv;S.ecoSoloPriv=false;if($('eco_search'))$('eco_search').value='';if(_sp)render();else renderEcoItems()">Limpiar filtro</button>`:''}</div>`:items.map(item=>{
     const _esDot=/^dot$/i.test(String(item.cargadoPor||item.sourceName||'').trim());
     const esIng=item.tipo==='ingreso';
@@ -16064,8 +16064,10 @@ function _pdfPastillaColab(e){
 // Gastos que pagó el profesional (o la caja chica) y que el propietario tiene que
 // devolver. Se marcan con la franja vertical del costado: A REINTEGRAR → REINTEGRADO.
 // "Registrar pago" asienta el ingreso por el total y los marca como reintegrados.
-function _reintPad(it){return it&&it.tipo==='egreso'?'position:relative;padding-right:36px;':'';}
+function _reintPad(it){return it&&(it.tipo==='egreso'||it.tipo==='ingreso')?'position:relative;padding-right:36px;':'';}
 function _reintegroStrip(it){
+  if(it&&it.tipo==='ingreso')return _anticipoStrip(it);
+  if(it&&it.tipo==='egreso'&&it.anticipoId&&_anticipoDe(it))return _anticipoStripGasto(it);
   if(!it||it.tipo!=='egreso')return '';
   var st=it.reintegro||'';
   var cfg=st==='pendiente'?{bg:'#ffedd5',col:'#c2410c',bd:'#fdba74',t:'A REINTEGRAR',op:1,tit:'A reintegrar. Tocá cuando te lo paguen'}
@@ -16073,6 +16075,133 @@ function _reintegroStrip(it){
     :{bg:'transparent',col:'#cbd5e1',bd:'var(--gray-ll)',t:'REINTEGRO',op:.7,tit:'Marcar como gasto a reintegrar (lo pagaste vos o la caja chica)'};
   return '<div onclick="event.stopPropagation();toggleReintegro(\''+it.id+'\')" title="'+cfg.tit+'" style="position:absolute;top:0;right:0;bottom:0;width:24px;cursor:pointer;display:flex;align-items:center;justify-content:center;background:'+cfg.bg+';border-left:1px solid '+cfg.bd+';border-radius:0 var(--r,10px) var(--r,10px) 0;opacity:'+cfg.op+'">'
     +'<span style="writing-mode:vertical-rl;transform:rotate(180deg);font-size:9px;font-weight:800;letter-spacing:1.2px;color:'+cfg.col+';white-space:nowrap;user-select:none">'+cfg.t+'</span></div>';
+}
+// ── Anticipos del propietario (plata que te dio para gastar) ──
+// Un ingreso marcado como ANTICIPO es plata del propietario para compras de la
+// obra. Se le asignan los gastos pagados con esa plata; lo que no se gastó queda
+// A FAVOR DEL PROPIETARIO (azul), al revés que "A reintegrar" (naranja).
+var _ANT={bg:'#dbeafe',col:'#1d4ed8',bd:'#93c5fd',fondo:'#eff6ff'};
+function _anticipoDe(e){return (D.economia||[]).find(function(x){return x.id===e.anticipoId&&x.anticipo;})||null;}
+function _anticipoGastos(a){return (D.economia||[]).filter(function(e){return e.tipo==='egreso'&&e.anticipoId===a.id;});}
+function _anticipoCuenta(a){
+  var gs=_anticipoGastos(a),gast=gs.reduce(function(s,e){return s+(parseFloat(e.monto)||0);},0),rec=parseFloat(a.monto)||0;
+  return {rec:rec,gast:gast,dif:Math.round((rec-gast)*100)/100,gastos:gs};
+}
+function _pesos2(n){return '$'+(parseFloat(n)||0).toLocaleString('es-AR',{minimumFractionDigits:2,maximumFractionDigits:2});}
+function _anticipoStrip(it){
+  var on=!!it.anticipo,cerr=it.anticipoEstado==='cerrado';
+  var cfg=!on?{bg:'transparent',col:'#cbd5e1',bd:'var(--gray-ll)',t:'ANTICIPO',op:.7,tit:'Marcar como anticipo del propietario (plata que te dio para gastar)'}
+    :cerr?{bg:'#f1f5f9',col:'#64748b',bd:'#e2e8f0',t:'✓ ANTICIPO CERRADO',op:.85,tit:'Anticipo cerrado. Tocá para verlo'}
+    :{bg:_ANT.bg,col:_ANT.col,bd:_ANT.bd,t:'ANTICIPO',op:1,tit:'Anticipo del propietario. Tocá para ver o asignar los gastos'};
+  return '<div onclick="event.stopPropagation();'+(on?'abrirAnticipo(\''+it.id+'\')':'marcarAnticipo(\''+it.id+'\')')+'" title="'+cfg.tit+'" style="position:absolute;top:0;right:0;bottom:0;width:24px;cursor:pointer;display:flex;align-items:center;justify-content:center;background:'+cfg.bg+';border-left:1px solid '+cfg.bd+';border-radius:0 var(--r,10px) var(--r,10px) 0;opacity:'+cfg.op+'">'
+    +'<span style="writing-mode:vertical-rl;transform:rotate(180deg);font-size:9px;font-weight:800;letter-spacing:1.2px;color:'+cfg.col+';white-space:nowrap;user-select:none">'+cfg.t+'</span></div>';
+}
+function _anticipoStripGasto(it){
+  var a=_anticipoDe(it);
+  return '<div onclick="event.stopPropagation();abrirAnticipo(\''+a.id+'\')" title="Pagado con el anticipo «'+esc(a.concepto||'')+'». Tocá para verlo" style="position:absolute;top:0;right:0;bottom:0;width:24px;cursor:pointer;display:flex;align-items:center;justify-content:center;background:'+_ANT.bg+';border-left:1px solid '+_ANT.bd+';border-radius:0 var(--r,10px) var(--r,10px) 0">'
+    +'<span style="writing-mode:vertical-rl;transform:rotate(180deg);font-size:9px;font-weight:800;letter-spacing:1.2px;color:'+_ANT.col+';white-space:nowrap;user-select:none">CON ANTICIPO</span></div>';
+}
+function marcarAnticipo(id){
+  var e=(D.economia||[]).find(function(x){return x.id===id;});if(!e)return;
+  e.anticipo=true;e.anticipoEstado='abierto';e.updatedAt=nw();sv();render();
+  toast('Marcado como anticipo del propietario: ahora asigná los gastos que pagaste con esa plata','#1d4ed8',3500);
+  setTimeout(function(){abrirAnticipo(id);},200);
+}
+function _anticipoResumen(){
+  var l=pf('economia').filter(function(e){return e.tipo==='ingreso'&&e.anticipo&&e.anticipoEstado!=='cerrado';});
+  if(!l.length)return '';
+  var filas=l.map(function(a){return {a:a,c:_anticipoCuenta(a)};});
+  var favor=filas.reduce(function(s,f){return s+Math.max(0,f.c.dif);},0),deMas=filas.reduce(function(s,f){return s+Math.max(0,-f.c.dif);},0);
+  return '<div class="card mb-12" style="border-left:5px solid '+_ANT.col+';background:'+_ANT.fondo+';padding:10px 12px">'
+    +'<div class="txxs fw7" style="color:'+_ANT.col+';text-transform:uppercase;letter-spacing:.8px">A favor del propietario</div>'
+    +'<div class="fw8" style="font-size:18px;color:'+_ANT.col+'">'+_pesos2(favor)+'</div>'
+    +(deMas?'<div class="txxs fw7" style="color:#c2410c">Gastaste '+_pesos2(deMas)+' más de lo que te dieron (a reintegrar)</div>':'')
+    +filas.map(function(f){
+      return '<div onclick="abrirAnticipo(\''+f.a.id+'\')" style="cursor:pointer;margin-top:8px;padding:8px 10px;background:#fff;border:1px solid '+_ANT.bd+';border-radius:9px">'
+        +'<div class="flex justify-between gap-8"><span class="ts fw6" style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+esc(f.a.concepto||'Anticipo')+'</span><span class="txxs tc3" style="white-space:nowrap">'+esc(fmts(f.a.fecha||f.a.date)||'')+'</span></div>'
+        +'<div class="txxs" style="color:var(--text2);margin-top:2px">Te dieron '+_pesos2(f.c.rec)+' · gastaste '+_pesos2(f.c.gast)+' · '
+        +(f.c.dif>=0?'<b style="color:'+_ANT.col+'">quedan '+_pesos2(f.c.dif)+' a favor</b>':'<b style="color:#c2410c">'+_pesos2(-f.c.dif)+' de más</b>')+'</div></div>';
+    }).join('')
+    +'</div>';
+}
+function abrirAnticipo(id){
+  var a=(D.economia||[]).find(function(x){return x.id===id;});if(!a)return;
+  var c=_anticipoCuenta(a),cerr=a.anticipoEstado==='cerrado';
+  document.getElementById('antM')?.remove();
+  var d=document.createElement('div');d.className='mo open';d.id='antM';
+  d.innerHTML='<div class="mo-c" style="max-width:500px"><div class="mo-h"><h3 style="color:'+_ANT.col+'">💙 Anticipo del propietario</h3><button class="tbtn" onclick="document.getElementById(\'antM\').remove()">'+I.x+'</button></div>'
+    +'<div class="ts fw7">'+esc(a.concepto||'Anticipo')+'</div><div class="txxs tc3 mb-10">'+esc(fmts(a.fecha||a.date)||'')+(a.medioPago?' · '+esc(a.medioPago):'')+(cerr?' · cerrado':'')+'</div>'
+    +'<div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-bottom:10px">'
+    +[['Te dieron',_presMoneda(c.rec),''],['Gastaste',_presMoneda(c.gast),''],[c.dif>=0?'A favor del propietario':'Gastaste de más',_presMoneda(Math.abs(c.dif)),c.dif>=0?_ANT.col:'#c2410c']].map(function(x){
+      return '<div style="background:'+(x[2]?_ANT.fondo:'var(--gray-ll)')+';border-radius:8px;padding:7px 9px;min-width:0"><div class="txxs tc3">'+x[0]+'</div><div class="fw8" style="font-size:13.5px;'+(x[2]?'color:'+x[2]:'')+'">'+x[1]+'</div></div>';}).join('')
+    +'</div>'
+    +'<div class="txxs tc3 fw6 mb-4" style="text-transform:uppercase;letter-spacing:.05em">Gastos pagados con esta plata ('+c.gastos.length+')</div>'
+    +'<div style="border:1px solid var(--brd);border-radius:10px;margin-bottom:10px">'
+    +(c.gastos.length?c.gastos.map(function(e){return '<div class="flex items-center gap-8" style="padding:7px 10px;border-bottom:1px solid var(--gray-ll)"><div style="flex:1;min-width:0"><div class="ts" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+esc(e.concepto||'Sin concepto')+'</div><div class="txxs tc3">'+esc(fmts(e.fecha||e.date)||'')+(e.proveedor?' · '+esc(e.proveedor):'')+'</div></div><div class="ts fw7" style="color:var(--red);white-space:nowrap">'+_pesos2(e.monto)+'</div>'
+      +(cerr?'':'<button class="tbtn" title="Sacar de este anticipo" onclick="_anticipoQuitar(\''+e.id+'\',\''+a.id+'\')" style="color:var(--text3)">✕</button>')+'</div>';}).join('')
+      :'<div class="ts tc3" style="padding:10px">Todavía no asignaste gastos.</div>')
+    +'</div>'
+    +(cerr?'<button class="btn btn-sec btn-w" onclick="_anticipoReabrir(\''+a.id+'\')">Reabrir el anticipo</button>'
+      :'<button class="btn btn-w mb-6" style="background:'+_ANT.col+';color:#fff" onclick="_anticipoElegir(\''+a.id+'\')">＋ Asignar gastos pagados con esta plata</button>'
+      +(c.dif>0?'<button class="btn btn-sec btn-w mb-6" onclick="_anticipoDevolver(\''+a.id+'\')">↩️ Devolver la diferencia ('+_pesos2(c.dif)+')</button>':'')
+      +'<button class="btn btn-sec btn-w mb-6" onclick="_anticipoCerrar(\''+a.id+'\')">✓ Dar por cerrado</button>'
+      +'<button class="btn btn-g btn-w" style="color:var(--text3)" onclick="_anticipoDesmarcar(\''+a.id+'\')">No es un anticipo (quitar la marca)</button>')
+    +'</div>';
+  document.body.appendChild(d);
+}
+function _anticipoElegir(id){
+  var a=(D.economia||[]).find(function(x){return x.id===id;});if(!a)return;
+  var desde=String(a.fecha||a.date||'').slice(0,10);
+  var l=pf('economia').filter(function(e){return e.tipo==='egreso'&&!e.anticipoId&&e.reintegro!=='reintegrado';})
+    .sort(function(x,y){var fx=String(x.fecha||x.date||''),fy=String(y.fecha||y.date||'');var ax=fx>=desde?0:1,ay=fy>=desde?0:1;return ax-ay||fy.localeCompare(fx);});
+  var c=document.querySelector('#antM .mo-c');if(!c)return;
+  c.innerHTML='<div class="mo-h"><h3 style="color:'+_ANT.col+'">Asignar gastos</h3><button class="tbtn" onclick="abrirAnticipo(\''+id+'\')">'+I.x+'</button></div>'
+    +'<div class="txxs tc3 mb-6">Tildá los gastos que pagaste con «'+esc(a.concepto||'el anticipo')+'». Arriba, los de esa fecha en adelante.</div>'
+    +'<div style="max-height:52vh;overflow-y:auto;border:1px solid var(--brd);border-radius:10px;margin-bottom:10px">'
+    +(l.length?l.map(function(e){return '<label class="flex items-center gap-8" style="padding:8px 10px;border-bottom:1px solid var(--gray-ll);cursor:pointer"><input type="checkbox" class="ant_chk" value="'+e.id+'" style="width:18px;height:18px;flex:none"><div style="flex:1;min-width:0"><div class="ts" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+esc(e.concepto||'Sin concepto')+'</div><div class="txxs tc3">'+esc(fmts(e.fecha||e.date)||'')+(e.proveedor?' · '+esc(e.proveedor):'')+(e.reintegro==='pendiente'?' · <span style="color:#c2410c">a reintegrar</span>':'')+'</div></div><div class="ts fw7" style="color:var(--red);white-space:nowrap">'+_pesos2(e.monto)+'</div></label>';}).join('')
+      :'<div class="ts tc3" style="padding:10px">No hay gastos sin asignar.</div>')
+    +'</div><button class="btn btn-w" style="background:'+_ANT.col+';color:#fff" onclick="_anticipoAsignar(\''+id+'\')">✓ Asignar los tildados</button>';
+}
+function _anticipoAsignar(id){
+  var ids=[];document.querySelectorAll('.ant_chk:checked').forEach(function(x){ids.push(x.value);});
+  if(!ids.length){toast('Tildá al menos un gasto','var(--orange)',2000);return;}
+  (D.economia||[]).forEach(function(e){if(ids.indexOf(e.id)>=0){e.anticipoId=id;if(e.reintegro==='pendiente')e.reintegro='';e.updatedAt=nw();}});
+  audit('economia','editar','Asignó '+ids.length+' gasto(s) a un anticipo del propietario');
+  sv();render();abrirAnticipo(id);
+}
+function _anticipoQuitar(gid,id){
+  var e=(D.economia||[]).find(function(x){return x.id===gid;});if(!e)return;
+  delete e.anticipoId;e.updatedAt=nw();sv();render();abrirAnticipo(id);
+}
+function _anticipoDevolver(id){
+  var a=(D.economia||[]).find(function(x){return x.id===id;});if(!a)return;
+  var c=_anticipoCuenta(a);if(!(c.dif>0))return;
+  if(!confirm('¿Asentar la devolución de '+_pesos2(c.dif)+' al propietario y cerrar este anticipo?'))return;
+  D.economia.push({id:uid(),projectId:a.projectId,tipo:'egreso',fecha:td(),concepto:'Devolución de diferencia de anticipo — '+(a.concepto||''),monto:c.dif,medioPago:'',proveedor:'Propietario',
+    detalle:'Te dieron '+_pesos2(c.rec)+', se gastó '+_pesos2(c.gast)+'. Se devuelve la diferencia.',anticipoId:a.id,interno:false,date:nw(),updatedAt:nw()});
+  a.anticipoEstado='cerrado';a.anticipoCierre={fecha:td(),modo:'devuelto'};a.updatedAt=nw();
+  audit('economia','create','Devolución de diferencia de anticipo');sv();render();
+  document.getElementById('antM')?.remove();
+  toast('Devolución asentada y anticipo cerrado ✓','var(--green)',3000);
+}
+function _anticipoCerrar(id){
+  var a=(D.economia||[]).find(function(x){return x.id===id;});if(!a)return;
+  var c=_anticipoCuenta(a);
+  if(c.dif>0&&!confirm('Quedan '+_pesos2(c.dif)+' a favor del propietario. ¿Cerrar igual (por ejemplo, porque se usan para otra compra)?'))return;
+  a.anticipoEstado='cerrado';a.anticipoCierre={fecha:td(),modo:'cerrado',saldo:c.dif};a.updatedAt=nw();sv();render();
+  document.getElementById('antM')?.remove();toast('Anticipo cerrado','var(--text2)',2000);
+}
+function _anticipoReabrir(id){
+  var a=(D.economia||[]).find(function(x){return x.id===id;});if(!a)return;
+  a.anticipoEstado='abierto';delete a.anticipoCierre;a.updatedAt=nw();sv();render();abrirAnticipo(id);
+}
+function _anticipoDesmarcar(id){
+  var a=(D.economia||[]).find(function(x){return x.id===id;});if(!a)return;
+  var n=_anticipoGastos(a).length;
+  if(!confirm('¿Quitar la marca de anticipo?'+(n?' Los '+n+' gasto(s) asignados quedan sueltos.':'')))return;
+  _anticipoGastos(a).forEach(function(e){delete e.anticipoId;e.updatedAt=nw();});
+  delete a.anticipo;delete a.anticipoEstado;delete a.anticipoCierre;a.updatedAt=nw();
+  sv();render();document.getElementById('antM')?.remove();
 }
 function toggleReintegro(id){
   var e=(D.economia||[]).find(function(x){return x.id===id;});if(!e)return;
@@ -16083,7 +16212,7 @@ function toggleReintegro(id){
   e.updatedAt=nw();sv();render();
   toast(e.reintegro==='pendiente'?'Marcado A REINTEGRAR':e.reintegro==='reintegrado'?'✓ Reintegrado':'Marca de reintegro quitada',e.reintegro==='pendiente'?'#c2410c':e.reintegro==='reintegrado'?'var(--green)':'var(--text3)',2000);
 }
-function _reintPendientes(){return pf('economia').filter(function(e){return e.tipo==='egreso'&&e.reintegro==='pendiente';}).sort(function(a,b){return String(a.fecha||'').localeCompare(String(b.fecha||''));});}
+function _reintPendientes(){return pf('economia').filter(function(e){return e.tipo==='egreso'&&e.reintegro==='pendiente'&&!(e.anticipoId&&_anticipoDe(e));}).sort(function(a,b){return String(a.fecha||'').localeCompare(String(b.fecha||''));});}
 function _reintegroResumen(){
   var l=_reintPendientes();if(!l.length)return '';
   var tot=l.reduce(function(s,e){return s+(parseFloat(e.monto)||0);},0);
