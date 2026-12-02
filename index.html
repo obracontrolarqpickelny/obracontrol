@@ -2869,7 +2869,7 @@ const _UI_KEYS=[
   'ecoFilter','ecoTipoFilter','ecoSort','ecoMetrosOpen',
   'ecoVerPrivados','ecoSoloPriv','ecoPresOpen','ecoDistribOpen',
   // Pantalla Hoy
-  'hoyOculto','hoyMio','hoyAb_urgentes','hoyAb_proximos','hoyTodo_vencido','hoyTodo_hoy','hoyTodo_alertas','hoyTodo_bandeja','hoyTodo_urgentes','hoyTodo_proximos','hoyTodo_pres','avOpen','infPara','infSecc','infDesde','infHasta','infFotos','notasVista','notasVerHechas','compFotos','matFiltrosOpen','docBuscar','docFiltrosOpen','visBuscar','visEstado','visOrden','visFiltrosOpen','ecoMesesOpen','ecoFiltrosOpen','ecoRubroFilter','ecoItemFilter','ecoFechaDesde','ecoFechaHasta',
+  'hoyOculto','hoyMio','hoyAb_urgentes','hoyAb_proximos','hoyTodo_vencido','hoyTodo_hoy','hoyTodo_alertas','hoyTodo_bandeja','hoyTodo_urgentes','hoyTodo_proximos','hoyTodo_pres','avOpen','matCompMin','infPara','infSecc','infDesde','infHasta','infFotos','notasVista','notasVerHechas','compFotos','compFormato','matFiltrosOpen','docBuscar','docFiltrosOpen','visBuscar','visEstado','visOrden','visFiltrosOpen','ecoMesesOpen','ecoFiltrosOpen','ecoRubroFilter','ecoItemFilter','ecoFechaDesde','ecoFechaHasta',
   // Grupos de materiales plegados, alertas resueltas, obras cerradas del inicio
   'matGrupoCollapsed','alertResOpen','verCerradas','matPdfSinComp','matPdfHist',
   // Bandeja y carpeta de colaboradores
@@ -4559,7 +4559,7 @@ function toggleMatGrupo(estado,key){
   renderMatItems();
 }
 function _renderMatGroupCard(key,group,estado){
-  var color=estado==='a_pedir'?'#8b5cf6':'var(--orange)';
+  var color=estado==='a_pedir'?'#8b5cf6':estado==='comprado'?'#0f766e':'var(--orange)';
   var editFn=estado==='a_pedir'?'editAPedir':'editPedidoRegistrado';
   var collapsed=!!(S.matGrupoCollapsed&&S.matGrupoCollapsed[estado+'|'+key]);
   var h='<div class="card mb-8" style="border-left:3px solid '+color+';padding:10px 12px">';
@@ -4582,7 +4582,10 @@ function _renderMatGroupCard(key,group,estado){
     });
     h+='</div><div class="flex gap-6 mt-8">';
     if(estado==='a_pedir')h+='<button class="btn btn-s" style="background:var(--orange);color:#fff;flex:1" onclick="pasarGrupoAPedido(\''+key+'\')">&rarr; Todos a Pedido</button>';
-    else h+='<button class="btn btn-ok btn-s" style="flex:1" onclick="confirmarGrupoIngresado(\''+key+'\')">&#x2713; Todos Ingresados</button>';
+    else{
+      if(estado==='pedido')h+='<button class="btn btn-s" style="flex:1;background:#0f766e;color:#fff" onclick="pasarGrupoAComprado(\''+key+'\')">&rarr; Todos Comprados</button>';
+      h+='<button class="btn btn-ok btn-s" style="flex:1" onclick="confirmarGrupoIngresado(\''+key+'\',\''+estado+'\')">&#x2713; Todos Ingresados</button>';
+    }
     h+='<button class="btn btn-sec btn-s" title="Cambiar datos de todo el grupo" onclick="abrirEdicionMasiva(\''+estado+'\',\''+group.items.map(function(x){return x.id;}).join(',')+'\')">'+I.edit+' Grupo</button>';
     h+='<button class="btn btn-sec btn-s" style="color:var(--red)" onclick="eliminarGrupoMat(\''+estado+'\',\''+key+'\')">'+I.trash+' Grupo</button>';
     h+='</div>';
@@ -4601,8 +4604,8 @@ function pasarGrupoAPedido(key){
   sv();render();
   toast(items.length+' materiales pasados a Pedido','var(--orange)');
 }
-function confirmarGrupoIngresado(key){
-  var items=_itemsDeGrupo('pedido',key);if(!items.length)return;
+function confirmarGrupoIngresado(key,estado){
+  var items=_itemsDeGrupo(estado||'pedido',key);if(!items.length)return;
   if(!confirm('¿Confirmar el ingreso de los '+items.length+' materiales de este grupo, tal como fueron pedidos?\n\nSi alguna cantidad llegó distinta, editala aparte después.'))return;
   items.forEach(function(item){item.estado='ingresado';item.fechaIngreso=td();item.updatedAt=nw();});
   audit('matIngresos','grupo_ingresado',key);
@@ -5110,7 +5113,7 @@ function _renderAlertasBandeja(){
     var titulo=it.title||it.titulo||it.matNombre||it.text||it.texto||it.name||it.concepto||'(sin título)';
     var sub=[];
     if(tbl==='tareas'){sub.push(it.status||'pendiente');if(it.encargado)sub.push('👤 '+it.encargado);}
-    else if(tbl==='matIngresos'){sub.push(it.estado==='a_pedir'?'A pedir':it.estado==='pedido'?'Pedido':'Ingresado');if(it.qty)sub.push(it.qty+' '+(it.unit||''));}
+    else if(tbl==='matIngresos'){sub.push(it.estado==='a_pedir'?'A pedir':it.estado==='pedido'?'Pedido':it.estado==='comprado'?'Comprado':'Ingresado');if(it.qty)sub.push(it.qty+' '+(it.unit||''));}
     else if(tbl==='checklists'){var _d=(it.items||[]).filter(function(i){return i.done;}).length;sub.push(_d+'/'+(it.items||[]).length+' completados');}
     else if(tbl==='comentarios'){sub.push(it.rubro||'General');if(it.cumplido)sub.push('✓ realizado');}
     var _hecho=(tbl==='tareas'&&it.status==='completada')||(tbl==='comentarios'&&it.cumplido)||(tbl==='notas'&&_notaHecha(it));
@@ -6859,7 +6862,7 @@ function editLMI(id){
   d.innerHTML=`<div class="mo-c"><div class="mo-h"><h3>Editar material</h3><button class="tbtn" onclick="this.closest('.mo').remove()">${I.x}</button></div>
   <div class="fg"><label class="fl">Nombre</label><input class="fi" id="elmi_n" value="${i.matNombre||''}"></div>
   <div class="fr"><div class="fg"><label class="fl">Cantidad</label><input class="fi" id="elmi_q" type="number" value="${i.qty||0}"></div><div class="fg"><label class="fl">Unidad</label><select class="fs" id="elmi_u">${UNI.map(u=>`<option${u===i.unit?' selected':''}>${u}</option>`).join('')}</select></div></div>
-  <div class="fg"><label class="fl">Tipo</label><select class="fs" id="elmi_e" onchange="var fw=document.getElementById('elmi_fecha_wrap');if(fw)fw.style.display=(this.value==='a_pedir'||this.value==='pedido')?'':'none'"><option value="a_pedir"${i.estado==='a_pedir'?' selected':''}>A pedir</option><option value="existente"${i.estado==='existente'?' selected':''}>Existente</option><option value="ingresado"${i.estado==='ingresado'?' selected':''}>Ingresado</option></select></div>
+  <div class="fg"><label class="fl">Tipo</label><select class="fs" id="elmi_e" onchange="var fw=document.getElementById('elmi_fecha_wrap');if(fw)fw.style.display=(this.value==='a_pedir'||this.value==='pedido')?'':'none'"><option value="a_pedir"${i.estado==='a_pedir'?' selected':''}>A pedir</option><option value="comprado"${i.estado==='comprado'?' selected':''}>Comprado</option><option value="existente"${i.estado==='existente'?' selected':''}>Existente</option><option value="ingresado"${i.estado==='ingresado'?' selected':''}>Ingresado</option></select></div>
   <div class="fg" id="elmi_fecha_wrap" style="${(i.estado==='a_pedir'||i.estado==='pedido')?'':'display:none'}"><label class="fl">📅 Fecha necesaria en obra</label><input class="fi" id="elmi_fecha" type="date" value="${i.fechaNecesaria||''}"></div>
   <div class="fg"><label class="fl">Notas</label><textarea class="ft" id="elmi_o">${i.observations||''}</textarea></div>
   <button class="btn btn-w mt-8 btn-p" onclick="saveLMIEdit('${id}')">Guardar</button></div>`;
@@ -7995,6 +7998,7 @@ function renderMatItems(){
       _pedH+='<button class="btn btn-sec btn-s" style="font-size:10px" onclick="editPedidoRegistrado(\''+p.id+'\')">'+ I.edit +'</button>';
       _pedH+='<button class="btn btn-sec btn-s" style="font-size:10px;color:var(--blue)" title="Vincular con una visita" onclick="vincularVisitaMat(\''+p.id+'\')">&#x1F4CB;</button>';
       _pedH+='<button class="btn btn-ok btn-s" style="font-size:10px;white-space:nowrap" onclick="confirmarPedido(\''+p.id+'\')">&#x2713; Ingresado</button>';
+      _pedH+='<button class="btn btn-s" style="font-size:10px;white-space:nowrap;background:#0f766e;color:#fff" onclick="pasarAComprado(\''+p.id+'\')" title="Ya se compró, todavía no llegó a obra">&rarr; Comprado</button>';
       _pedH+='<button class="btn btn-sec btn-s" style="font-size:10px;color:#8b5cf6;white-space:nowrap" onclick="retrocederAPedir(\''+p.id+'\')" title="Retroceder a A pedir">&larr; A pedir</button>';
       _pedH+='<button class="btn btn-sec btn-s" style="font-size:10px;color:var(--red)" onclick="delMatItem(\''+p.id+'\')">' +I.trash+'</button>';
       _pedH+='</div></div></div>';
@@ -8005,6 +8009,44 @@ function renderMatItems(){
       _pedH+=_pedHayGrupos?_carpetaSinAgrupar('pedido',_pedGrp.ungrouped.length,_pedSueltos,'var(--orange)'):_pedSueltos;
     }
     _pedH+='</div>';
+  }
+  // ── Comprados: se compraron pero todavía no llegaron a obra ──
+  var _comps=(D.matIngresos||[]).filter(function(i){return i.projectId===S.proj&&i.estado==='comprado';});
+  if(S.matFilter)_comps=_comps.filter(function(i){return _coincideBusqueda(i,S.matFilter);});
+
+  var _compH='';
+  if(_comps.length){
+    _compH='<div class="card matsec" style="border-left:3px solid #0f766e">';
+    _compH+='<div class="matsec-h">';
+    _compH+='<button class="link-tag fw7" style="color:#0f766e;font-size:13px" onclick="S.matCompMin=!S.matCompMin;renderMatItems()">'+'🛒 Comprados ('+_comps.length+')'+(S.matCompMin?' &#x25B6;':' &#x25BC;')+'</button>';
+    _compH+='<div class="flex gap-4"><button class="btn btn-s btn-sec" title="Compartir con un colaborador" onclick="compartirMatColab(\'comprado\')">'+_nodos(16)+'</button><button class="btn btn-s btn-sec" title="Agregar al calendario" onclick="exportMatItemsGCal(\'comprado\')">&#x1F4C5;</button><button class="btn btn-s btn-sec" title="Cargar varios de una vez" onclick="abrirIngresoMultiple(\'comprado\')">📝 Lista</button><button class="btn btn-s btn-sec" onclick="abrirIngresoMultiple(\'comprado\')">' +I.plus+' Nuevo</button></div></div>';
+    if(!S.matCompMin){
+      var _compGrp=_buildMatGroups(_comps);
+      var _compIni=_compH.length;
+      _compGrp.ungrouped.forEach(function(p){
+      var mn=p.materialId?D.materiales.find(function(m){return m.id===p.materialId;}):null;
+      _compH+='<div style="padding:8px 0;border-bottom:1px solid var(--gray-ll)">';
+      _compH+='<div class="matrow">';
+      _compH+='<div class="matrow-txt"><div class="ts fw6">'+(p.matNombre||'Sin nombre')+_alertTag(p)+_notaBadge('matIngresos',p.id,'observations')+_envioColabBadge(p.id)+'</div>';
+      _compH+='<div class="txxs tc3 mt-2">'+p.qty+' '+(p.unit||'')+(p.proveedor?' | '+p.proveedor:'')+((p.fechaCompra||p.fecha)?' | Comprado '+fmts(p.fechaCompra||p.fecha):'')+(p.fechaNecesaria?' | <span style="color:#0f766e">📅 Necesario '+fmts(p.fechaNecesaria)+'</span>':'')+'</div>';
+      if(mn) _compH+='<div class="txxs mt-2" style="color:var(--purple)">&#x1F4E6; '+mn.name+'</div>';
+      if(p.sourceType==='formulario'&&p.cargadoPor)_compH+='<div class="txxs mt-1" style="color:#16a34a;font-weight:700">&#x1F464; '+esc(p.cargadoPor||p.sourceName||'')+(p.date?' · '+fmts(p.date):'')+'</div>';
+      if(p.visitaId){var _pvn=D.visitas.find(function(v){return v.id===p.visitaId;});_compH+='<div class="txxs mt-1" style="color:var(--blue)">&#x1F4CB; '+'<button class="link-tag" style="font-size:10px" onclick="_escudoToque();S.visitaDetail=\''+p.visitaId+'\';;S.mod=\'visitas\';render();">'+(_pvn?_pvn.title:'Visita')+'</button></div>';}
+      _compH+='</div><div class="matrow-acts">';
+      _compH+=_alertBtn('matIngresos',p.id,p.alerta);
+      _compH+='<button class="btn btn-sec btn-s" style="font-size:10px" onclick="editPedidoRegistrado(\''+p.id+'\')">'+ I.edit +'</button>';
+      _compH+='<button class="btn btn-sec btn-s" style="font-size:10px;color:var(--blue)" title="Vincular con una visita" onclick="vincularVisitaMat(\''+p.id+'\')">&#x1F4CB;</button>';
+      _compH+='<button class="btn btn-ok btn-s" style="font-size:10px;white-space:nowrap" onclick="confirmarPedido(\''+p.id+'\')">&#x2713; Ingresado</button>';
+      _compH+='<button class="btn btn-sec btn-s" style="font-size:10px;color:var(--orange);white-space:nowrap" onclick="retrocederAPedido(\''+p.id+'\')" title="Volver a Pedido">&larr; Pedido</button>';
+      _compH+='<button class="btn btn-sec btn-s" style="font-size:10px;color:var(--red)" onclick="delMatItem(\''+p.id+'\')">' +I.trash+'</button>';
+      _compH+='</div></div></div>';
+      });
+      var _compSueltos=_compH.slice(_compIni);_compH=_compH.slice(0,_compIni);
+      var _compHayGrupos=Object.keys(_compGrp.groups).length>0;
+      Object.keys(_compGrp.groups).forEach(function(key){_compH+=_renderMatGroupCard(key,_compGrp.groups[key],'comprado');});
+      _compH+=_compHayGrupos?_carpetaSinAgrupar('comprado',_compGrp.ungrouped.length,_compSueltos,'#0f766e'):_compSueltos;
+    }
+    _compH+='</div>';
   }
   // Ingresados sin cómputo — SIEMPRE calcular, no solo cuando items.length==0
   const _allMatIds=new Set(allItems.map(function(m){return m.id;}));
@@ -8055,13 +8097,13 @@ function renderMatItems(){
       +'</div>';
   }
   if(!items.length){
-  el.innerHTML=_existH+_sinCompH+_apedirH+_pedH+`<div class="empty"><span style="color:${c}">${I.pkg}</span><div class="ts mt-8">${hasFilter?'Sin resultados':'Sin materiales'}</div>${hasFilter?`<button class="btn btn-sec btn-s mt-8" onclick="S.matFilter='';S.matCatFilter='';renderMatItems()">Limpiar</button>`:''}</div>`;
+  el.innerHTML=_existH+_sinCompH+_apedirH+_pedH+_compH+`<div class="empty"><span style="color:${c}">${I.pkg}</span><div class="ts mt-8">${hasFilter?'Sin resultados':'Sin materiales'}</div>${hasFilter?`<button class="btn btn-sec btn-s mt-8" onclick="S.matFilter='';S.matCatFilter='';renderMatItems()">Limpiar</button>`:''}</div>`;
     return;
   }
   // Filas compactas: el nombre y el % comparten renglón, la barra queda fina y
   // los tres números van en una línea sola. Así entran bastantes más materiales
   // en la pantalla del celular sin perder ningún dato.
-  el.innerHTML=_existH+_sinCompH+_apedirH+_pedH+Object.entries(cats).map(([cat,mats])=>`<div class="mb-12"><div class="ts fw7 mb-6" style="color:var(--purple)">${cat} (${mats.length})</div>${mats.map(m=>{const col=m.status==='ok'?'var(--green)':m.status==='limit'?'var(--orange)':m.status==='under'?'var(--blue)':'var(--gray-l)';return `<div class="card card-click matrow-compact" onclick="_escudoToque();S.matDetail='${m.id}';render();">
+  el.innerHTML=_existH+_sinCompH+_apedirH+_pedH+_compH+Object.entries(cats).map(([cat,mats])=>`<div class="mb-12"><div class="ts fw7 mb-6" style="color:var(--purple)">${cat} (${mats.length})</div>${mats.map(m=>{const col=m.status==='ok'?'var(--green)':m.status==='limit'?'var(--orange)':m.status==='under'?'var(--blue)':'var(--gray-l)';return `<div class="card card-click matrow-compact" onclick="_escudoToque();S.matDetail='${m.id}';render();">
     <div class="flex justify-between items-center gap-8"><div class="fw6 mat-nm">${m.name}${m.photos&&m.photos.length?`<span class="txxs tc3" style="font-weight:400;margin-left:5px">${I.cam}${m.photos.length}</span>`:''}</div>${m.computado?`<div class="fw8 mat-pct" style="color:${col}">${m.pct}%</div>`:''}</div>
     ${m.computado?`<div class="prog prog-slim"><div class="prog-bar" style="width:${m.computado>0?Math.min(m.totalIng/m.computado*100,100):0}%;background:${col}"></div></div><div class="flex justify-between mat-nums"><span>Comp: ${m.computado} ${m.unit||''}</span><span>Ing: ${m.totalIng}</span><span style="color:${col}">Falta: ${Math.max(m.computado-m.totalIng,0)}</span></div>`:`<div class="mat-nums tc3">${m.qty||0} ${m.unit||''}</div>`}
   </div>`;}).join('')}</div>`).join('');
@@ -8432,6 +8474,21 @@ function delMatItem(itemId){
 }
 
 
+function pasarAComprado(itemId){
+  var item=(D.matIngresos||[]).find(function(i){return i.id===itemId;});if(!item)return;
+  item.estado='comprado';item.fechaCompra=td();item.updatedAt=nw();
+  audit('matIngresos','comprado',item.matNombre||'');
+  sv();render();
+  toast((item.matNombre||'Material')+' pasado a Comprado','#0f766e');
+}
+function pasarGrupoAComprado(key){
+  var items=_itemsDeGrupo('pedido',key);if(!items.length)return;
+  if(!confirm('¿Pasar los '+items.length+' materiales de este grupo a Comprado?'))return;
+  items.forEach(function(item){item.estado='comprado';item.fechaCompra=td();item.updatedAt=nw();});
+  audit('matIngresos','grupo_comprado',key);
+  sv();render();
+  toast(items.length+' materiales pasados a Comprado','#0f766e');
+}
 function pasarAPedido(itemId){
   var item=(D.matIngresos||[]).find(function(i){return i.id===itemId;});
   if(!item)return;
@@ -8521,7 +8578,7 @@ function editAPedir(itemId){
 // ── Editar varios materiales juntos ──
 // Se elige la sección, se tildan (uno por uno, por día o todos) y lo que se
 // complete abajo se aplica a todos. Lo que queda vacío no se toca.
-var _MASA_EST={ingresado:'Ingresados',pedido:'Pedidos',a_pedir:'A pedir',existente:'Existentes'};
+var _MASA_EST={ingresado:'Ingresados',comprado:'Comprados',pedido:'Pedidos',a_pedir:'A pedir',existente:'Existentes'};
 function abrirEdicionMasiva(estado,ids){
   S.matMasaEstado=estado||S.matMasaEstado||'ingresado';saveUIState();
   window._masaSel={};window._masaQ='';
@@ -8850,13 +8907,13 @@ function _parsearLineaMaterial(linea){
 }
 
 function abrirIngresoMultiple(estado){
-  _IM_ESTADO=(estado==='a_pedir'||estado==='pedido')?estado:'ingresado';
+  _IM_ESTADO=(estado==='a_pedir'||estado==='pedido'||estado==='comprado')?estado:'ingresado';
   _IM=[{nombre:'',qty:'',unit:''},{nombre:'',qty:'',unit:''},{nombre:'',qty:'',unit:''}];
   var provs=[...new Set((D.matIngresos||[]).filter(function(x){return x.projectId===S.proj&&x.proveedor;}).map(function(x){return x.proveedor.trim();}))].sort();
   var h='<div class="mo-c"><div class="mo-h"><h3 style="color:var(--purple)">&#x1F4DD; Carga por lista</h3><button class="tbtn" onclick="closeM(\'ingMultM\')">'+I.x+'</button></div>';
   h+='<div class="txxs tc3 mb-10">Proveedor y fecha se cargan una vez y valen para toda la lista. En cada renglón elegís si suma a un material del cómputo o queda sin cómputo.</div>';
   h+='<div class="fg"><label class="fl">Cargar como</label><select class="fs" id="im_estado" onchange="_IM_ESTADO=this.value;_imActualizarCampos()">'
-    +[['a_pedir','📝 A pedir'],['pedido','📋 Pedido'],['ingresado','📦 Ingresado (llegó a obra)']].map(function(o){return '<option value="'+o[0]+'"'+(o[0]===_IM_ESTADO?' selected':'')+'>'+o[1]+'</option>';}).join('')
+    +[['a_pedir','📝 A pedir'],['pedido','📋 Pedido'],['comprado','🛒 Comprado (no llegó todavía)'],['ingresado','📦 Ingresado (llegó a obra)']].map(function(o){return '<option value="'+o[0]+'"'+(o[0]===_IM_ESTADO?' selected':'')+'>'+o[1]+'</option>';}).join('')
     +'</select></div>';
   h+='<div class="fr"><div class="fg"><label class="fl">Fecha</label><input class="fi" id="im_d" type="date" value="'+td()+'"></div>';
   h+='<div class="fg" data-im-solo-ingreso><label class="fl">Remito</label><input class="fi" id="im_rem" placeholder="N°"></div></div>';
@@ -8885,7 +8942,7 @@ function _imActualizarCampos(){
   // El grupo sirve para ordenar lo que todavía no llegó (A pedir / Pedido).
   document.querySelectorAll('#ingMultM [data-im-solo-pedido]').forEach(function(el){el.style.display=ing?'none':'';});
   var b=$('im_btn');
-  if(b)b.textContent=ing?'Registrar ingresos':(_IM_ESTADO==='pedido'?'Cargar pedidos':'Cargar a pedir');
+  if(b)b.textContent=ing?'Registrar ingresos':(_IM_ESTADO==='pedido'?'Cargar pedidos':_IM_ESTADO==='comprado'?'Cargar comprados':'Cargar a pedir');
 }
 /** Material del cómputo de un renglón: el elegido a mano o, si no, el que coincide por nombre. */
 function _imMatDeFila(f){
@@ -9009,6 +9066,7 @@ async function imRegistrar(){
       reg.date=td();
       reg.grupo=grupo||null;
       if(estado==='pedido')reg.fechaPedido=fecha;
+      if(estado==='comprado')reg.fechaCompra=fecha;
     }
     D.matIngresos.push(reg);
     creados++;
@@ -9070,7 +9128,7 @@ function exportMatItemsGCal(tipo){
   var _items=(D.matIngresos||[]).filter(function(i){return i.projectId===S.proj&&i.estado===tipo;});
   if(!_items.length){toast('Sin ítems','var(--orange)');return;}
   var p=D.projects.find(function(x){return x.id===S.proj;});
-  var _label=tipo==='a_pedir'?'A pedir':'Pedidos';
+  var _label=tipo==='a_pedir'?'A pedir':tipo==='comprado'?'Comprados':'Pedidos';
   var d=document.createElement('div');d.className='mo open';d.id='matCalM';
   d.innerHTML='<div class="mo-c" style="max-width:400px"><div class="mo-h"><h3 style="color:var(--purple)">&#128197; Agregar al Calendario</h3><button class="tbtn" onclick="this.closest(\'.mo\').remove()">'+I.x+'</button></div>'
     +'<div class="alrt alrt-b mb-8">'+I.pkg+'<div class="ts flex-1"><strong>'+_label+'</strong><br><span class="txxs">'+_items.length+' ítem'+(parseInt(_items.length)!==1?'s':'')+' — '+(p?p.name:'')+'</span></div></div>'
@@ -9126,7 +9184,7 @@ function compartirMatColab(tipo){
   if(!items.length){toast('No hay materiales en esta sección','var(--orange)');return;}
   var cols=pf('colaboradores').filter(function(c){return c.estado!=='revocado';});
   if(!cols.length){toast('Esta obra no tiene colaboradores. Agregalos en Colaboradores.','var(--orange)',4500);return;}
-  var label=tipo==='a_pedir'?'A pedir':'Pedidos';
+  var label=tipo==='a_pedir'?'A pedir':tipo==='comprado'?'Comprados':'Pedidos';
   document.getElementById('matCalM')?.remove();
   var d=document.createElement('div');d.className='mo open';d.id='matCalM';
   d.innerHTML='<div class="mo-c" style="max-width:420px"><div class="mo-h"><h3 style="color:var(--teal)">'+_nodos(18)+' Compartir materiales</h3><button class="tbtn" onclick="this.closest(\'.mo\').remove()">'+I.x+'</button></div>'
@@ -9163,7 +9221,7 @@ function _openMatItemsGCal(tipo){
   var _items=_matCalElegidos(tipo);
   if(!_items.length){toast('Tildá al menos un material','var(--orange)');return;}
   var p=D.projects.find(function(x){return x.id===S.proj;});
-  var _label=tipo==='a_pedir'?'A pedir':'Pedidos';
+  var _label=tipo==='a_pedir'?'A pedir':tipo==='comprado'?'Comprados':'Pedidos';
   var _d=$('matcal_d')?.value||td();var _t=($('matcal_t')?.value||'08:00').replace(':','');
   var due=_d.replace(/-/g,'');var endH=String(parseInt(_t.slice(0,2))+1).padStart(2,'0')+_t.slice(2);
   var _listTxt=_items.map(function(i){return '- '+(i.matNombre||'Sin nombre')+': '+i.qty+' '+(i.unit||'')+(i.proveedor?' | '+i.proveedor:'');}).join('\n');
@@ -9176,7 +9234,7 @@ function _downloadMatItemsICS(tipo){
   var _items=_matCalElegidos(tipo);
   if(!_items.length){toast('Tildá al menos un material','var(--orange)');return;}
   var p=D.projects.find(function(x){return x.id===S.proj;});
-  var _label=tipo==='a_pedir'?'A pedir':'Pedidos';
+  var _label=tipo==='a_pedir'?'A pedir':tipo==='comprado'?'Comprados':'Pedidos';
   var _d=$('matcal_d')?.value||td();var _t=$('matcal_t')?.value||'08:00';
   var due=_d.replace(/-/g,'');var dtS=due+'T'+_t.replace(':','')+'00';
   var endH=String(parseInt(_t.split(':')[0])+1).padStart(2,'0')+_t.split(':')[1];var dtE=due+'T'+endH.replace(':','')+'00';
@@ -9194,7 +9252,7 @@ function rMatDetail(mc,mid){
   const _noteEdit=S.matNoteEditing===mid;
   const allMI=(D.matIngresos||[]).filter(i=>i.materialId===mid&&i.projectId===S.proj);
   const existentes=allMI.filter(i=>i.estado==='existente').sort((a,b)=>(b.date||'').localeCompare(a.date||''));
-  const ings=allMI.filter(i=>i.estado!=='pedido'&&i.estado!=='a_pedir'&&i.estado!=='existente').sort((a,b)=>{const fa=a.fecha||a.date||'';const fb=b.fecha||b.date||'';return S.matIngSort==='ant'?fa.localeCompare(fb):fb.localeCompare(fa);});
+  const ings=allMI.filter(i=>i.estado!=='pedido'&&i.estado!=='comprado'&&i.estado!=='a_pedir'&&i.estado!=='existente').sort((a,b)=>{const fa=a.fecha||a.date||'';const fb=b.fecha||b.date||'';return S.matIngSort==='ant'?fa.localeCompare(fb):fb.localeCompare(fa);});
   const pedsMat=allMI.filter(i=>i.estado==='pedido').sort((a,b)=>(b.date||'').localeCompare(a.date||''));
   const totalIng=ings.reduce((s,i)=>s+_qtyEq(m,i),0);const comp=m.computado||0;const pct=comp>0?Math.round(totalIng/comp*100):0;
   const col=comp===0?'var(--gray-l)':pct>=100?'var(--green)':pct>=80?'var(--orange)':'var(--blue)';
@@ -10195,15 +10253,21 @@ function _imgEnvolver(ctx,txt,ancho){
   return out;
 }
 function _imgCargar(src){return new Promise(function(ok){var im=new Image();im.onload=function(){ok(im);};im.onerror=function(){ok(null);};im.src=src;});}
+function _imgComentariosFoto(ph){
+  var out=[];if(!ph||typeof ph!=='object')return out;
+  var cap=String(ph.caption||'').trim();if(cap&&cap!=='✏️ Dibujo')out.push(cap);
+  (ph.comments||[]).forEach(function(c){var t=String((c&&c.text)||'').trim();if(t)out.push('💬 '+t+(c.author?' — '+c.author:''));});
+  return out;
+}
 async function _imgFotosNota(n,max){
   var fs=(n.photos||[]).filter(function(x){return x&&!x.deletedAt;}),out=[];
   for(var i=0;i<fs.length&&out.length<max;i++){
-    try{var du=await _fotoComoDataUrl(fs[i]);if(du){var im=await _imgCargar(du);if(im)out.push(im);}}catch(_){}
+    try{var du=await _fotoComoDataUrl(fs[i]);if(du){var im=await _imgCargar(du);if(im)out.push({im:im,coms:_imgComentariosFoto(fs[i])});}}catch(_){}
   }
   return {imgs:out,total:fs.length};
 }
 // Dibuja (o sólo mide, si ctx es null) una lista de notas; devuelve el alto
-function _imgDibujar(ctx,notas,fotos,obra){
+function _imgDibujar(ctx,notas,fotos,obra,rangos){
   var med=document.createElement('canvas').getContext('2d'),c=ctx||med,W=_IMG_W,P=28,y=P,cw=W-2*P,F="'Inter','Roboto',system-ui,sans-serif";
   var txt=function(t,x,yy,font,col,alin){c.font=font;if(ctx){c.fillStyle=col||'#1c2433';c.textAlign=alin||'left';c.fillText(t,x,yy);}return c.measureText(t).width;};
   var rect=function(x,yy,w,h,r,col,borde){if(!ctx)return;c.beginPath();if(c.roundRect)c.roundRect(x,yy,w,h,r);else c.rect(x,yy,w,h);c.fillStyle=col;c.fill();if(borde){c.strokeStyle=borde;c.lineWidth=1;c.stroke();}};
@@ -10228,8 +10292,11 @@ function _imgDibujar(ctx,notas,fotos,obra){
       chips.push(hecha?['✓ Hecha','#15803d','#dcfce7']:['Pendiente','#6b7586','#f1f5f9']);
     }
     if(alerta)chips.unshift(['🚨 Alerta','#b91c1c','#fee2e2']);
-    var fo=fotos[n.id]||{imgs:[],total:0},nf=fo.imgs.length,colsF=nf===1?1:nf===2?2:3,gap=8,fw=(iw-(colsF-1)*gap)/colsF,fh=nf===1?Math.min(iw*0.66,380):fw*0.75;
-    var hF=nf?Math.ceil(nf/colsF)*(fh+gap)+4:0;
+    // Fotos de a dos por fila (una sola, a todo el ancho), cada una con sus comentarios abajo
+    var fo=fotos[n.id]||{imgs:[],total:0},nf=fo.imgs.length,colsF=nf===1?1:2,gap=10,fw=(iw-(colsF-1)*gap)/colsF,fh=nf===1?Math.min(iw*0.66,400):fw*0.75;
+    var comL=fo.imgs.map(function(x){c.font="400 12.5px "+F;var l=[];x.coms.forEach(function(t){l=l.concat(_imgEnvolver(c,t,fw));});return l.slice(0,10);});
+    var filasF=[];for(var r=0;r*colsF<nf;r++){var mx=0;for(var k=r*colsF;k<Math.min(nf,(r+1)*colsF);k++)mx=Math.max(mx,comL[k].length);filasF.push(fh+(mx?6+mx*17:0)+gap);}
+    var hF=nf?filasF.reduce(function(a,b){return a+b;},0)+4:0;
     var h=18+18+(chips.length?30:0)+lT.length*23+(lC.length?8+lC.length*21.5:0)+(nf?12+hF:0)+(fo.total>nf?20:0)+16;
     rect(P,y0,cw,h,14,'#ffffff','#e5e8ee');
     if(ctx){c.fillStyle=col;c.beginPath();if(c.roundRect)c.roundRect(P,y0,5,h,[14,0,0,14]);else c.rect(P,y0,5,h);c.fill();}
@@ -10245,17 +10312,20 @@ function _imgDibujar(ctx,notas,fotos,obra){
     if(lC.length){yy+=8;lC.forEach(function(l){yy+=21.5;txt(l,x0,yy-5,"400 14.5px "+F,'#3e4858');});}
     if(nf){
       yy+=12;
-      fo.imgs.forEach(function(im,i){
-        var cx=x0+(i%colsF)*(fw+gap),cy=yy+Math.floor(i/colsF)*(fh+gap);
+      var acum=[0];filasF.forEach(function(h,r){acum.push(acum[r]+h);});
+      fo.imgs.forEach(function(x,i){
+        var im=x.im,cx=x0+(i%colsF)*(fw+gap),cy=yy+acum[Math.floor(i/colsF)];
         if(ctx){
           var r=Math.max(fw/im.width,fh/im.height),sw=fw/r,sh=fh/r;
           c.save();c.beginPath();if(c.roundRect)c.roundRect(cx,cy,fw,fh,8);else c.rect(cx,cy,fw,fh);c.clip();
           c.drawImage(im,(im.width-sw)/2,(im.height-sh)/2,sw,sh,cx,cy,fw,fh);c.restore();
         }
+        comL[i].forEach(function(l,j){txt(l,cx,cy+fh+18+j*17,"400 12.5px "+F,'#3e4858');});
       });
       yy+=hF;
     }
     if(fo.total>nf){yy+=20;txt('📷 '+(fo.total-nf)+' foto'+(fo.total-nf>1?'s':'')+' más en la app',x0,yy-4,"400 12px "+F,'#6b7586');}
+    if(rangos)rangos.push({y0:y0,y1:y0+h});
     y=y0+h+12;
   });
   y+=6;
@@ -10263,18 +10333,64 @@ function _imgDibujar(ctx,notas,fotos,obra){
   txt('ObraControl',W-P,y+10,"400 10.5px "+F,'#94a3b8','right');
   return y+26;
 }
-async function _imgDeNotas(notas,conFotos,obra){
+async function _imgDeNotas(notas,conFotos,obra,formato){
   var fotos={};
-  if(conFotos)for(var i=0;i<notas.length;i++)fotos[notas[i].id]=await _imgFotosNota(notas[i],9);
+  if(conFotos)for(var i=0;i<notas.length;i++)fotos[notas[i].id]=await _imgFotosNota(notas[i],12);
   try{await document.fonts.ready;}catch(_){}
-  var alto=_imgDibujar(null,notas,fotos,obra);
+  var rangos=[],alto=_imgDibujar(null,notas,fotos,obra,rangos);
   var cv=document.createElement('canvas');cv.width=_IMG_W*_IMG_E;cv.height=Math.ceil(alto*_IMG_E);
   var ctx=cv.getContext('2d');ctx.scale(_IMG_E,_IMG_E);
   ctx.fillStyle='#f6f7f9';ctx.fillRect(0,0,_IMG_W,alto);
-  _imgDibujar(ctx,notas,fotos,obra);
-  return await new Promise(function(ok){cv.toBlob(function(b){ok(b);},'image/png');});
+  _imgDibujar(ctx,notas,fotos,obra,[]);
+  if(formato==='pdf')return _pdfDeCanvas(cv,rangos,alto);
+  var mime=formato==='jpg'?'image/jpeg':'image/png';
+  return await new Promise(function(ok){cv.toBlob(function(b){ok(b);},mime,0.93);});
 }
-function _imgNombre(n){return (String(n.titulo||n.texto||'Nota').split('\n')[0].replace(/[\\\/:*?"<>|]+/g,' ').replace(/\s+/g,' ').slice(0,40).trim()||'Nota')+' - '+(n.fecha||td())+'.png';}
+// PDF A4 armado acá mismo: cada página es un pedazo de la imagen, cortado
+// entre una nota y otra (una nota más larga que la hoja se corta donde toque)
+async function _pdfDeCanvas(cv,rangos,alto){
+  var W=_IMG_W,E=_IMG_E,pagH=Math.floor(W*842/595),cortes=[0],ini=0;
+  // Si lo que sobra es poquito (por ejemplo, sólo el pie), entra achicando apenas la hoja
+  while(alto-ini>pagH*1.1){
+    var lim=ini+pagH,mejor=0;
+    rangos.forEach(function(r){if(r.y1+6<=lim&&r.y1+6>ini+60)mejor=Math.max(mejor,r.y1+6);});
+    ini=mejor||lim;cortes.push(ini);
+  }
+  cortes.push(alto);
+  var pags=[];
+  for(var k=0;k<cortes.length-1;k++){
+    var h=cortes[k+1]-cortes[k],pc=document.createElement('canvas');pc.width=W*E;pc.height=Math.ceil(Math.max(pagH,h)*E);
+    var x=pc.getContext('2d');x.fillStyle='#ffffff';x.fillRect(0,0,pc.width,pc.height);
+    x.drawImage(cv,0,Math.round(cortes[k]*E),W*E,Math.round(h*E),0,0,W*E,Math.round(h*E));
+    var du=pc.toDataURL('image/jpeg',0.9),bin=atob(du.split(',')[1]),by=new Uint8Array(bin.length);
+    for(var i=0;i<bin.length;i++)by[i]=bin.charCodeAt(i);
+    pags.push({bytes:by,w:pc.width,h:pc.height});
+  }
+  return _pdfDeJpegs(pags);
+}
+function _pdfDeJpegs(pags){
+  var partes=[],largo=0,offs=[],enc=new TextEncoder();
+  var put=function(x){var b=typeof x==='string'?enc.encode(x):x;partes.push(b);largo+=b.length;};
+  var obj=function(n,cuerpo){offs[n]=largo;put(n+' 0 obj\n');cuerpo();put('\nendobj\n');};
+  put('%PDF-1.4\n%\xE2\xE3\xCF\xD3\n');
+  var n=pags.length,kids=[];for(var i=0;i<n;i++)kids.push((3+i*3)+' 0 R');
+  obj(1,function(){put('<< /Type /Catalog /Pages 2 0 R >>');});
+  obj(2,function(){put('<< /Type /Pages /Count '+n+' /Kids ['+kids.join(' ')+'] >>');});
+  pags.forEach(function(pg,i){
+    var po=3+i*3,co=po+1,io_=po+2;
+    obj(po,function(){put('<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /XObject << /Im'+i+' '+io_+' 0 R >> >> /Contents '+co+' 0 R >>');});
+    var sc=Math.min(595/pg.w,842/pg.h),iw=(pg.w*sc).toFixed(2),ih=(pg.h*sc).toFixed(2);
+    var cmd='q '+iw+' 0 0 '+ih+' '+((595-pg.w*sc)/2).toFixed(2)+' '+(842-pg.h*sc).toFixed(2)+' cm /Im'+i+' Do Q';
+    obj(co,function(){put('<< /Length '+cmd.length+' >>\nstream\n'+cmd+'\nendstream');});
+    obj(io_,function(){put('<< /Type /XObject /Subtype /Image /Width '+pg.w+' /Height '+pg.h+' /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length '+pg.bytes.length+' >>\nstream\n');put(pg.bytes);put('\nendstream');});
+  });
+  var tot=2+n*3,xref=largo,t='xref\n0 '+(tot+1)+'\n0000000000 65535 f \n';
+  for(var j=1;j<=tot;j++)t+=String(offs[j]).padStart(10,'0')+' 00000 n \n';
+  put(t+'trailer\n<< /Size '+(tot+1)+' /Root 1 0 R >>\nstartxref\n'+xref+'\n%%EOF');
+  return new Blob(partes,{type:'application/pdf'});
+}
+function _imgNombre(n,ext){return (String(n.titulo||n.texto||'Nota').split('\n')[0].replace(/[\\\/:*?"<>|]+/g,' ').replace(/\s+/g,' ').slice(0,40).trim()||'Nota')+' - '+(n.fecha||td())+'.'+(ext||'png');}
+var _COMP_MIME={pdf:'application/pdf',png:'image/png',jpg:'image/jpeg'};
 async function _compPreparar(){
   var st=window._compSt;if(!st)return;
   var gen=(st.gen||0)+1;st.gen=gen;st.files=null;
@@ -10284,41 +10400,52 @@ async function _compPreparar(){
   var notas=st.ids.map(function(id){return (D.notas||[]).find(function(x){return x.id===id;});}).filter(Boolean);
   var files=[];
   try{
+    var fmt=st.formato||'pdf',mime=_COMP_MIME[fmt];
     if(st.juntas||notas.length===1){
-      var b=await _imgDeNotas(notas,st.fotos,obra);
-      files.push(new File([b],notas.length===1?_imgNombre(notas[0]):(notas.length+' notas - '+obra.replace(/[\\\/:*?"<>|]+/g,' ')+' - '+td()+'.png'),{type:'image/png'}));
+      var b=await _imgDeNotas(notas,st.fotos,obra,fmt);
+      files.push(new File([b],notas.length===1?_imgNombre(notas[0],fmt):(notas.length+' notas - '+obra.replace(/[\\\/:*?"<>|]+/g,' ')+' - '+td()+'.'+fmt),{type:mime}));
     }else{
-      for(var i=0;i<notas.length;i++){var bb=await _imgDeNotas([notas[i]],st.fotos,obra);files.push(new File([bb],_imgNombre(notas[i]),{type:'image/png'}));}
+      for(var i=0;i<notas.length;i++){var bb=await _imgDeNotas([notas[i]],st.fotos,obra,fmt);files.push(new File([bb],_imgNombre(notas[i],fmt),{type:mime}));}
     }
+    // Vista previa: siempre como imagen (el PDF tiene exactamente lo mismo)
+    st.prev=fmt==='pdf'?await _imgDeNotas(st.juntas||notas.length===1?notas:[notas[0]],st.fotos,obra,'jpg'):files[0];
   }catch(e){if(est)est.textContent='No se pudo armar la imagen: '+((e&&e.message)||e);return;}
   if(st.gen!==gen||!document.getElementById('compM'))return;
   st.files=files;
   var pv=document.getElementById('comp_prev');
-  if(pv){if(st.url)URL.revokeObjectURL(st.url);st.url=URL.createObjectURL(files[0]);pv.innerHTML='<img src="'+st.url+'" style="width:100%;display:block;border-radius:8px;border:1px solid var(--brd)">';}
-  if(est)est.textContent=files.length>1?files.length+' imágenes listas (se muestra la primera)':'Imagen lista · '+Math.round(files[0].size/1024)+' KB';
+  if(pv){if(st.url)URL.revokeObjectURL(st.url);st.url=URL.createObjectURL(st.prev||files[0]);pv.innerHTML='<img src="'+st.url+'" style="width:100%;display:block;border-radius:8px;border:1px solid var(--brd)">';}
+  var _q=(st.formato||'pdf')==='pdf'?'PDF':(st.formato||'').toUpperCase();
+  if(est)est.textContent=files.length>1?files.length+' archivos '+_q+' listos (se muestra el primero)':_q+' listo · '+Math.round(files[0].size/1024)+' KB';
   _compBotones(true);
 }
 function _compBotones(on){document.querySelectorAll('#compM .comp-acc').forEach(function(b){b.disabled=!on;b.style.opacity=on?'1':'.5';});}
 function abrirCompartirNotas(ids){
   ids=(ids||[]).filter(function(id){return (D.notas||[]).some(function(x){return x.id===id;});});
   if(!ids.length){toast('Elegí al menos una nota','var(--orange)',2500);return;}
-  window._compSt={ids:ids,juntas:ids.length<=4,fotos:S.compFotos!==false};
+  window._compSt={ids:ids,juntas:ids.length<=4,fotos:S.compFotos!==false,formato:S.compFormato||'pdf'};
   var st=window._compSt;
   document.getElementById('compM')?.remove();
   var d=document.createElement('div');d.className='mo open';d.id='compM';
   var puede=!!(navigator.canShare&&navigator.canShare({files:[new File(['x'],'x.png',{type:'image/png'})]}));
   d.innerHTML='<div class="mo-c" style="max-width:460px"><div class="mo-h"><h3>'+_nodos(18)+' Compartir '+(ids.length>1?ids.length+' notas':'la nota')+'</h3><button class="tbtn" onclick="document.getElementById(\'compM\').remove()">'+I.x+'</button></div>'
     +(ids.length>1?'<div class="flex gap-6 mb-8"><button class="btn btn-s '+(st.juntas?'btn-p':'btn-sec')+'" style="flex:1" onclick="window._compSt.juntas=true;this.className=\'btn btn-s btn-p\';this.nextElementSibling.className=\'btn btn-s btn-sec\';_compPreparar()">Todas en una imagen</button><button class="btn btn-s '+(!st.juntas?'btn-p':'btn-sec')+'" style="flex:1" onclick="window._compSt.juntas=false;this.className=\'btn btn-s btn-p\';this.previousElementSibling.className=\'btn btn-s btn-sec\';_compPreparar()">Una imagen por nota</button></div>':'')
-    +'<label class="flex items-center gap-8 ts mb-8" style="cursor:pointer"><input type="checkbox" '+(st.fotos?'checked':'')+' onchange="window._compSt.fotos=this.checked;S.compFotos=this.checked;saveUIState();_compPreparar()" style="width:18px;height:18px">📷 Incluir las fotos</label>'
+    +'<div class="txxs tc3 fw6 mb-4" style="text-transform:uppercase;letter-spacing:.05em">Formato</div>'
+    +'<div id="comp_fmt" style="display:flex;gap:4px;background:var(--gray-ll);border-radius:10px;padding:4px;margin-bottom:10px">'+['pdf','png','jpg'].map(function(f){var on=st.formato===f;return '<button data-f="'+f+'" onclick="_compFormato(\''+f+'\')" style="flex:1;border:none;border-radius:8px;padding:8px 4px;font-size:13px;font-weight:'+(on?'600':'500')+';cursor:pointer;background:'+(on?'var(--white)':'transparent')+';color:'+(on?'var(--text)':'var(--text3)')+';box-shadow:'+(on?'0 1px 3px rgba(16,24,40,.12)':'none')+'">'+(f==='pdf'?'📄 PDF':f==='png'?'🖼️ PNG':'🖼️ JPG')+'</button>';}).join('')+'</div>'
+    +'<label class="flex items-center gap-8 ts mb-8" style="cursor:pointer"><input type="checkbox" '+(st.fotos?'checked':'')+' onchange="window._compSt.fotos=this.checked;S.compFotos=this.checked;saveUIState();_compPreparar()" style="width:18px;height:18px">📷 Incluir las fotos con sus comentarios</label>'
     +'<div id="comp_prev" style="max-height:42vh;overflow-y:auto;background:var(--gray-ll);border-radius:10px;padding:6px;margin-bottom:6px;min-height:80px"></div>'
     +'<div id="comp_est" class="txxs tc3 mb-10">Preparando la imagen…</div>'
-    +(puede?'<button class="btn btn-w comp-acc mb-6" style="background:#16a34a;color:#fff;justify-content:center;min-height:46px;font-size:15px;gap:8px" onclick="_compCompartir()"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 2 11 13"/><path d="M22 2 15 22l-4-9-9-4 20-7z"/></svg>Enviar por WhatsApp o mail</button>'
-      :'<div class="txxs mb-6" style="color:#b45309">Este navegador no abre el menú para compartir: descargá la imagen y adjuntala en WhatsApp o en el mail.</div>')
+    +(puede?'<button class="btn btn-w comp-acc mb-6" style="background:#16a34a;color:#fff;justify-content:center;min-height:46px;font-size:15px;gap:8px" title="Se manda directo, sin guardarlo en el teléfono" onclick="_compCompartir()"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 2 11 13"/><path d="M22 2 15 22l-4-9-9-4 20-7z"/></svg>Enviar por WhatsApp o mail</button>'
+      :'<div class="txxs mb-6" style="color:#b45309">Este navegador no abre el menú para compartir: descargá el archivo y adjuntalo en WhatsApp o en el mail. En el celular sí se manda directo.</div>')
     +'<button class="btn btn-sec btn-w mb-6" style="justify-content:center" onclick="_compSumarMas()">＋ Elegir más notas para mandar juntas</button>'
-    +'<button class="btn btn-sec btn-w comp-acc mb-6" style="justify-content:center" onclick="_compDescargar()">'+(ids.length>1?'⬇️ Descargar imágenes':'⬇️ Descargar imagen')+'</button>'
+    +'<button class="btn btn-sec btn-w comp-acc mb-6" style="justify-content:center" onclick="_compDescargar()">'+'⬇️ Descargar (sin compartir)'+'</button>'
     +(ids.length===1?'<button class="btn btn-sec btn-w" style="justify-content:center" onclick="document.getElementById(\'compM\').remove();compartirNotaColab(\''+ids[0]+'\')">👥 Mandar a un colaborador (como antes)</button>':'')
     +'</div>';
   document.body.appendChild(d);
+  _compPreparar();
+}
+function _compFormato(f){
+  var st=window._compSt;if(!st)return;st.formato=f;S.compFormato=f;saveUIState();
+  document.querySelectorAll('#comp_fmt button').forEach(function(b){var on=b.dataset.f===f;b.style.background=on?'var(--white)':'transparent';b.style.color=on?'var(--text)':'var(--text3)';b.style.fontWeight=on?'600':'500';b.style.boxShadow=on?'0 1px 3px rgba(16,24,40,.12)':'none';});
   _compPreparar();
 }
 function _compSumarMas(){
@@ -12881,7 +13008,7 @@ function _cMateriales(pid){
     sinComp[k].qty+=parseFloat(i.qty)||0;if(i.proveedor)sinComp[k].provs[i.proveedor]=1;
   });
   return {filas:filas,sinComp:Object.values(sinComp),
-    pedidos:ings.filter(function(i){return i.estado==='pedido';}),
+    pedidos:ings.filter(function(i){return i.estado==='pedido'||i.estado==='comprado';}),
     aPedir:ings.filter(function(i){return i.estado==='a_pedir';}),
     existentes:ings.filter(function(i){return i.estado==='existente';}),
     historial:ings.filter(esIng).slice().sort(_cOrdenFecha)};
@@ -14809,6 +14936,7 @@ function editEco(id){
     const _uniOpts=UNI.map(function(u){return '<option'+(u===_mi.unit?' selected':'')+'>'+u+'</option>';}).join('');
     const _estOpts=[
       {v:'pedido',l:'\u1F4CB Pedido'},
+      {v:'comprado',l:'🛒 Comprado'},
       {v:'ingresado',l:'\u2713 Comprado/Ingresado'},
       {v:'a_pedir',l:'\u1F4DD A pedir'}
     ].map(function(o){return '<option value="'+o.v+'"'+(_mi.estado===o.v?' selected':'')+'>'+o.l+'</option>';}).join('');
@@ -19357,7 +19485,7 @@ function _envxContar(){
 }
 // Lista de materiales para la bandeja del colaborador (un aviso por sección)
 function _msgMatColab(colId,tipo,items,urg,nota){
-  var label=tipo==='a_pedir'?'A pedir':'Pedidos';
+  var label=tipo==='a_pedir'?'A pedir':tipo==='comprado'?'Comprados':'Pedidos';
   var lista=items.map(function(i){return {id:i.id,nombre:i.matNombre||'Sin nombre',qty:i.qty,unit:i.unit||'',proveedor:i.proveedor||'',grupo:i.grupo||'',estado:i.estado};});
   // Por grupo y los sueltos al final, como en la pantalla
   lista.sort(function(x,y){return (x.grupo?0:1)-(y.grupo?0:1)||String(x.grupo).localeCompare(String(y.grupo));});
