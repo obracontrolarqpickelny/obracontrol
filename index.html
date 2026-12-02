@@ -10262,7 +10262,9 @@ function _imgComentariosFoto(ph){
 async function _imgFotosNota(n,max){
   var fs=(n.photos||[]).filter(function(x){return x&&!x.deletedAt;}),out=[];
   for(var i=0;i<fs.length&&out.length<max;i++){
-    try{var du=await _fotoComoDataUrl(fs[i]);if(du){var im=await _imgCargar(du);if(im)out.push({im:im,coms:_imgComentariosFoto(fs[i])});}}catch(_){}
+    var im=null;
+    try{var du=await _fotoComoDataUrl(fs[i]);if(du)im=await _imgCargar(du);}catch(_){}
+    out.push({im:im,coms:_imgComentariosFoto(fs[i])});
   }
   return {imgs:out,total:fs.length};
 }
@@ -10315,7 +10317,8 @@ function _imgDibujar(ctx,notas,fotos,obra,rangos){
       var acum=[0];filasF.forEach(function(h,r){acum.push(acum[r]+h);});
       fo.imgs.forEach(function(x,i){
         var im=x.im,cx=x0+(i%colsF)*(fw+gap),cy=yy+acum[Math.floor(i/colsF)];
-        if(ctx){
+        if(ctx&&!im){rect(cx,cy,fw,fh,8,'#eef1f5','#e5e8ee');txt('📷 Foto no disponible (sin conexión)',cx+fw/2,cy+fh/2+4,"500 12.5px "+F,'#6b7586','center');}
+        else if(ctx){
           var r=Math.max(fw/im.width,fh/im.height),sw=fw/r,sh=fh/r;
           c.save();c.beginPath();if(c.roundRect)c.roundRect(cx,cy,fw,fh,8);else c.rect(cx,cy,fw,fh);c.clip();
           c.drawImage(im,(im.width-sw)/2,(im.height-sh)/2,sw,sh,cx,cy,fw,fh);c.restore();
@@ -11181,7 +11184,18 @@ async function _fotoComoDataUrl(p){
   var r=_resolveImg(u);if(r&&String(r).indexOf('data:')===0)return r;
   var did=_driveIdDeFoto(p);
   if(did&&GD.accessToken){var du=await _descargarBytesDrive(did);if(du)return du;}
+  // Sin sesión de Google: las fotos están compartidas por link y esta dirección
+  // de Google las entrega aunque el equipo no tenga Google abierto
+  if(did){var dl=await _fotoDriveSinSesion(did);if(dl)return dl;}
   return null;
+}
+async function _fotoDriveSinSesion(id){
+  try{
+    var r=await fetchWithTimeout('https://lh3.googleusercontent.com/d/'+encodeURIComponent(id)+'=w1600',{mode:'cors'},25000);
+    if(!r.ok)return null;
+    var b=await r.blob();if(!/^image\//.test(b.type))return null;
+    return await new Promise(function(ok){var fr=new FileReader();fr.onload=function(){ok(fr.result);};fr.onerror=function(){ok(null);};fr.readAsDataURL(b);});
+  }catch(_){return null;}
 }
 // dest: {k:'nota',nid,i} foto de una nota guardada · {k:'adj',i} del asiento rápido · {k:'edit',i} de la ventana de edición
 async function editarFotoDe(dest){
