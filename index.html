@@ -3181,8 +3181,9 @@ function _anotarConflicto(tbl,version,origen,tipo){
   if(!D.conflictos)D.conflictos=[];
   if(D.conflictos.some(function(c){return c&&c.id===id;}))return false;
   D.conflictos.push({id:id,tbl:tbl,regId:version.id,projectId:version.projectId||(tbl==='projects'?version.id:''),
-    tipo:tipo,origen:origen,ts:nw(),detectadoEn:_nombreEquipo(),version:JSON.parse(JSON.stringify(version)),estado:'nuevo'});
-  GD._conflictosNuevos=(GD._conflictosNuevos||0)+1;
+    // "Lo último manda": queda la versión más nueva sin preguntar. La otra se
+    // guarda en silencio (estado 'auto') por si hiciera falta recuperarla.
+    tipo:tipo,origen:origen,ts:nw(),detectadoEn:_nombreEquipo(),version:JSON.parse(JSON.stringify(version)),estado:'auto'});
   return true;
 }
 function _conflictosNuevos(){return (typeof D!=='undefined'&&D&&D.conflictos||[]).filter(function(c){return c&&c.estado==='nuevo';}).length;}
@@ -5266,6 +5267,8 @@ function render(){
   if(!_accesoAutorizado()){_pantallaAcceso();return;}
   if(!D.user){renderAuth();return;}
   try{_indexarRegistros();}catch(_){}
+  // Los avisos de cambios simultáneos que quedaron abiertos: queda lo de la app (lo más nuevo)
+  if((D.conflictos||[]).some(function(c){return c&&c.estado==='nuevo';})){D.conflictos.forEach(function(c){if(c&&c.estado==='nuevo')c.estado='auto';});setTimeout(sv,0);}
   if(!S.proj){renderProjects();return;}
   if((D.tareas||[]).length&&_migrarTareasANotas())setTimeout(sv,0);
   if(_migrarAvanceNotas())setTimeout(sv,0);
@@ -5937,7 +5940,7 @@ function showDrivePanel() {
     + ((D.eliminadosPend||[]).length ? '<br>\ud83d\uddd1\ufe0f ' + D.eliminadosPend.length + ' eliminado(s) esperando copiarse al respaldo' : '')
     + (GD._ultimoError && status === 'error' ? '<br><span style="color:var(--red)">\u00daltimo error: ' + esc(GD._ultimoError.msg) + '</span>' : '');
   const _ncf = _conflictosNuevos(), _tcf = (D.conflictos||[]).length;
-  const _cfBtn = _tcf ? '<button class="btn btn-s" style="width:100%;margin-bottom:10px;white-space:normal;line-height:1.3;text-align:center;background:'+(_ncf?'#fef2f2;color:#b91c1c;border:1px solid #fecaca':'var(--gray-ll);color:var(--text3);border:1px solid #e2e8f0')+'" onclick="abrirConflictos()">'+(_ncf?'\u26a0\ufe0f Revisar '+_ncf+' cambio(s) hechos a la vez en dos dispositivos':'Cambios simult\u00e1neos ya revisados ('+_tcf+')')+'</button>' : '';
+  const _cfBtn = _tcf ? '<button class="btn btn-s" style="width:100%;margin-bottom:10px;white-space:normal;line-height:1.3;text-align:center;background:'+(_ncf?'#fef2f2;color:#b91c1c;border:1px solid #fecaca':'var(--gray-ll);color:var(--text3);border:1px solid #e2e8f0')+'" onclick="abrirConflictos()">'+(_ncf?'\u26a0\ufe0f Revisar '+_ncf+' cambio(s) hechos a la vez en dos dispositivos':'\ud83d\udd58 Versiones reemplazadas por una m\u00e1s nueva ('+_tcf+')')+'</button>' : '';
   const mLabels = {oauth:'&#x2601; Drive OAuth',null:'&#x2014; Sin sync'};
   const curMethod = mLabels[SYNC.method] || '\u2014 Sin configurar \u2014';
 
