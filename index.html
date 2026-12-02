@@ -13724,6 +13724,7 @@ function _unifManual(){
 
 function rEconomia(mc,p){
   if(!D.economia)D.economia=[];
+  try{var _rf=_repararFotosMovColab();if(_rf){setTimeout(sv,0);toast(_rf+' foto'+(_rf>1?'s':'')+' de colaboradores sumada'+(_rf>1?'s':'')+' a sus movimientos','var(--green)',3500);}}catch(_){}
   const all=pf('economia');
   // Los movimientos privados se VEN acá (con su candado) y suman al saldo: son
   // privados frente al cliente, no frente a vos. Antes esta lista los filtraba y
@@ -13836,7 +13837,7 @@ function rEconomia(mc,p){
         </div>
         <div class="fw8" style="color:${col};font-size:15px;flex-shrink:0;margin-left:8px">${sign}$${(parseFloat(item.monto)||0).toLocaleString('es-AR')}</div>
       </div>
-      ${item.imagen?`<div class="flex gap-4 mt-4 items-center"><button class="btn btn-sec btn-s ts" onclick="verEco('${item.id}')">${I.img} Ver comprobante</button><button class="btn btn-g btn-s" style="color:var(--red)" onclick="delEcoImagen('${item.id}')" title="Eliminar imagen">✕</button></div>`:''}
+      ${item.imagen?`<div class="flex gap-4 mt-4 items-center"><button class="btn btn-sec btn-s ts" onclick="verEco('${item.id}')">${I.img} Ver comprobante${(item.fotosExtra||[]).length?' ('+(1+item.fotosExtra.length)+')':''}</button><button class="btn btn-g btn-s" style="color:var(--red)" onclick="delEcoImagen('${item.id}')" title="Eliminar imagen">✕</button></div>`:''}
       ${(()=>{const _mi=(D.matIngresos||[]).find(i=>i.ecoId===item.id)||(item.matIngresoId?(D.matIngresos||[]).find(i=>i.id===item.matIngresoId):null);if(!_mi)return '';const _mn=_mi.matNombre||((D.materiales||[]).find(m=>m.id===_mi.materialId)||{}).name||'Material';return `<div class="mt-6"><button class="btn btn-s" style="background:var(--green);color:#fff;font-size:10px;padding:2px 8px;max-width:100%" onclick="irAMaterialDesdeEco('${_mi.id}')">&#x1F4E6; Vinculado con materiales</button></div>`;})()}
       <div class="flex gap-4 mt-6">
         <button class="btn btn-g btn-s" onclick="editEco('${item.id}')">${I.edit}</button>
@@ -14070,7 +14071,7 @@ function renderEcoItems(){
         </div>
         <div class="fw8" style="color:${col};font-size:15px;flex-shrink:0;margin-left:8px">${sign}$${(parseFloat(item.monto)||0).toLocaleString('es-AR')}</div>
       </div>
-      ${item.imagen?`<div class="flex gap-4 mt-4 items-center"><button class="btn btn-sec btn-s ts" onclick="verEco('${item.id}')">${I.img} Ver comprobante</button><button class="btn btn-g btn-s" style="color:var(--red)" onclick="delEcoImagen('${item.id}')" title="Eliminar imagen">✕</button></div>`:''}
+      ${item.imagen?`<div class="flex gap-4 mt-4 items-center"><button class="btn btn-sec btn-s ts" onclick="verEco('${item.id}')">${I.img} Ver comprobante${(item.fotosExtra||[]).length?' ('+(1+item.fotosExtra.length)+')':''}</button><button class="btn btn-g btn-s" style="color:var(--red)" onclick="delEcoImagen('${item.id}')" title="Eliminar imagen">✕</button></div>`:''}
       ${(()=>{const _mi=(D.matIngresos||[]).find(i=>i.ecoId===item.id)||(item.matIngresoId?(D.matIngresos||[]).find(i=>i.id===item.matIngresoId):null);if(!_mi)return '';const _mn=_mi.matNombre||((D.materiales||[]).find(m=>m.id===_mi.materialId)||{}).name||'Material';return `<div class="mt-6"><button class="btn btn-s" style="background:var(--green);color:#fff;font-size:10px;padding:2px 8px;max-width:100%" onclick="irAMaterialDesdeEco('${_mi.id}')">&#x1F4E6; Vinculado con materiales</button></div>`;})()}
       <div class="flex gap-4 mt-6">
         <button class="btn btn-g btn-s" onclick="editEco('${item.id}')">${I.edit}</button>
@@ -14697,6 +14698,7 @@ _notaVincularDerivado('economia',_eid,concepto);audit('economia','create',concep
 function verEco(id){
   const item=D.economia.find(x=>x.id===id);if(!item)return;
   if(!item.imagen){toast('Sin imagen adjunta','var(--orange)');return;}
+  if((item.fotosExtra||[]).length){openLB([{url:item.imagen,caption:'Comprobante'}].concat(item.fotosExtra),0);return;}
   // Placeholder: still pending Drive upload
   // Referencia IDB [foto:imgId] — recuperar desde IndexedDB local
   if(item.imagen.startsWith('[foto:')){
@@ -18252,18 +18254,27 @@ function _doIncItemObra(sub,key,pid){
   } else if(type==='mov'){
     var m=(sub.movimientos||[])[idx];if(!m)return;
     D.economia=D.economia||[];
-    // Un movimiento lleva un solo comprobante (imagen): va la primera foto. Las
-    // demás no se pierden: quedan en la carpeta del colaborador.
-    var _fm=_fotosFormItem(m);
-    D.economia.push({id:uid(),projectId:pid,tipo:m.tipo==='ingreso'?'ingreso':'egreso',
+    // Todas las fotos van al movimiento: la primera como comprobante y las demás
+    // en fotosExtra (antes se cargaba sólo la primera).
+    var _fm=_fotosFormItem(m),_ecoId=uid(),_op=window._incMovOpc||null;window._incMovOpc=null;
+    D.economia.push({id:_ecoId,projectId:pid,tipo:m.tipo==='ingreso'?'ingreso':'egreso',
       fecha:(sub.fecha||nw()).slice(0,10),concepto:m.concepto||'Sin concepto',
       monto:parseFloat(m.monto)||0,proveedor:m.proveedor||'',medioPago:'',
       imagen:_fm.length?_fm[0].url:'',
+      fotosExtra:_fm.slice(1).map(function(f){return {url:f.url,caption:f.caption||''};}),
       detalle:_fm.length&&_fm[0].caption?_fm[0].caption:null,
       cargadoPor:by,sourceType:'formulario',sourceName:by,sourceId:sub.id,
       date:nw(),updatedAt:nw()});
-    _fm.slice(1).forEach(function(f,k){_fotoACarpetaColab(pid,sub.token,f.url,'movimiento_'+(m.concepto||'foto').slice(0,15).replace(/[^a-zA-Z0-9áéíóúñ]/g,'_')+'_'+(k+2)+'.jpg','💰 '+(m.concepto||'Movimiento')+(f.caption?' — '+f.caption:''));});
     audit('economia','create','form: '+(m.concepto||''));
+    if(_op&&_op.mat){
+      var _mi={id:uid(),projectId:pid,materialId:null,matNombre:_op.mat.nombre||m.concepto||'Material',qty:_op.mat.qty||0,unit:_op.mat.unit||'u',
+        estado:_op.mat.estado||'ingresado',grupo:_op.mat.grupo||null,proveedor:m.proveedor||'',fecha:(sub.fecha||nw()).slice(0,10),
+        observations:'Cargado desde el movimiento de '+by,photos:_fm.map(function(f){return mkPhoto(f.url,f.caption||'');}),
+        ecoId:_ecoId,cargadoPor:by,sourceType:'formulario',sourceName:by,sourceId:sub.id,date:td(),updatedAt:nw()};
+      (D.matIngresos=D.matIngresos||[]).push(_mi);
+      var _e=D.economia.find(function(x){return x.id===_ecoId;});if(_e)_e.matIngresoId=_mi.id;
+      audit('matIngresos','create','form: '+_mi.matNombre);
+    }
   } else if(type==='tar'){
     var t=(sub.tareas||[])[idx];if(!t)return;
     D.tareas=D.tareas||[];
@@ -18328,9 +18339,71 @@ function _doIncItemObra(sub,key,pid){
     }
   }
 }
+// ── Movimiento de un colaborador: dónde se carga ──
+// Siempre en Economía (con todas sus fotos); si es una compra de materiales,
+// también como ingreso de materiales, con su grupo y vinculado al movimiento.
+function _incMovElegir(formId,key){
+  var sub=(D.formulariosPendientes||[]).find(function(x){return x.id===formId;});if(!sub)return;
+  var m=(sub.movimientos||[])[parseInt(key.split('_')[1])||0];if(!m)return;
+  var nf=_fotosFormItem(m).length,pid=_obraDeForm(sub)||S.proj;
+  var grupos=[...new Set((D.matIngresos||[]).filter(function(i){return i.projectId===pid&&i.grupo;}).map(function(i){return String(i.grupo).trim();}))].sort();
+  window._incMovCtx={formId:formId,key:key,grupos:grupos};
+  document.getElementById('incMovM')?.remove();
+  var d=document.createElement('div');d.className='mo open';d.id='incMovM';d.style.zIndex='2700';
+  d.innerHTML='<div class="mo-c" style="max-width:460px"><div class="mo-h"><h3 style="color:#0d9488">Cargar el movimiento</h3><button class="tbtn" onclick="document.getElementById(\'incMovM\').remove()">'+I.x+'</button></div>'
+    +'<div class="ts fw7">'+esc(m.concepto||'Sin concepto')+'</div><div class="txxs tc3 mb-10">'+(m.tipo==='ingreso'?'Ingreso':'Egreso')+' · $'+(parseFloat(m.monto)||0).toLocaleString('es-AR')+' · '+nf+' foto'+(nf===1?'':'s')+'</div>'
+    +'<div style="border:1px solid var(--brd);border-radius:10px;padding:9px 10px;margin-bottom:8px;background:var(--gray-ll)" class="ts">💰 <b>Economía</b>: siempre, con '+(nf?'las '+nf+' fotos como comprobante':'sus datos')+'.</div>'
+    +'<label class="flex items-center gap-8 ts" style="border:1px solid var(--brd);border-radius:10px;padding:9px 10px;cursor:pointer;margin-bottom:8px"><input type="checkbox" id="im_mat" style="width:18px;height:18px" onchange="document.getElementById(\'im_matbox\').style.display=this.checked?\'\':\'none\'">🧱 También como <b>ingreso de materiales</b></label>'
+    +'<div id="im_matbox" style="display:none;border:1px solid var(--brd);border-radius:10px;padding:10px;margin-bottom:8px">'
+    +'<div class="fg"><label class="fl">Material</label><input class="fi" id="im_nom" value="'+esc(m.concepto||'')+'"></div>'
+    +'<div class="fr"><div class="fg"><label class="fl">Cantidad</label><input class="fi" id="im_qty" type="number" step="any" inputmode="decimal" placeholder="0"></div>'
+    +'<div class="fg"><label class="fl">Unidad</label><input class="fi" id="im_unit" value="u"></div></div>'
+    +'<div class="fg"><label class="fl">Grupo</label><select class="fs" id="im_grupo" onchange="document.getElementById(\'im_gnuevo\').style.display=this.value===\'__nuevo\'?\'\':\'none\'"><option value="">Sin grupo</option>'
+      +grupos.map(function(g,i){return '<option value="'+i+'">'+esc(g)+'</option>';}).join('')+'<option value="__nuevo">✏️ Grupo nuevo…</option></select>'
+      +'<input class="fi" id="im_gnuevo" placeholder="Nombre del grupo nuevo (ej.: Eléctrico)" style="display:none;margin-top:6px"></div>'
+    +'<div class="fg" style="margin-bottom:0"><label class="fl">Estado</label><select class="fs" id="im_est"><option value="ingresado">Ingresado en obra</option><option value="pedido">Pedido</option><option value="a_pedir">A pedir</option><option value="existente">Existente</option></select></div>'
+    +'</div>'
+    +'<button class="btn btn-w" style="background:#0d9488;color:#fff" onclick="_incMovConfirmar()">✓ Cargar</button></div>';
+  document.body.appendChild(d);
+}
+function _incMovConfirmar(){
+  var c=window._incMovCtx;if(!c)return;
+  var v=function(id){var x=document.getElementById(id);return x?String(x.value).trim():'';};
+  var op={};
+  if(document.getElementById('im_mat')?.checked){
+    var g=v('im_grupo'),grupo=g==='__nuevo'?v('im_gnuevo'):(g!==''?c.grupos[+g]:'');
+    if(g==='__nuevo'&&!grupo){toast('Escribí el nombre del grupo nuevo','var(--orange)',2500);return;}
+    if(!v('im_nom')){toast('Falta el nombre del material','var(--orange)',2500);return;}
+    op.mat={nombre:v('im_nom'),qty:parseFloat(v('im_qty'))||0,unit:v('im_unit')||'u',grupo:grupo||null,estado:v('im_est')||'ingresado'};
+  }
+  document.getElementById('incMovM')?.remove();
+  window._incMovOpc=op;window._incMovListo=true;
+  incItem(c.formId,c.key);
+  if(op.mat)toast('Cargado en Economía y en Materiales'+(op.mat.grupo?' («'+op.mat.grupo+'»)':''),'var(--green)',3000);
+}
+// Movimientos de colaboradores ya cargados: se les suman las fotos que faltaron
+function _repararFotosMovColab(){
+  var n=0,fs=D.formulariosPendientes||[];
+  (D.economia||[]).forEach(function(e){
+    if(!e||e.sourceType!=='formulario'||!e.sourceId||e.fotosRev)return;
+    var sub=fs.find(function(x){return x.id===e.sourceId;});if(!sub)return;
+    var m=(sub.movimientos||[]).find(function(x){return (x.concepto||'Sin concepto')===e.concepto&&(parseFloat(x.monto)||0)===(parseFloat(e.monto)||0);});
+    e.fotosRev=1;
+    if(!m)return;
+    var fm=_fotosFormItem(m);if(fm.length<2)return;
+    var ya={};[e.imagen].concat((e.fotosExtra||[]).map(function(x){return x.url;})).forEach(function(u){if(u)ya[u]=1;});
+    var nuevas=fm.slice(1).filter(function(f){return !ya[f.url];});
+    if(!nuevas.length)return;
+    e.fotosExtra=(e.fotosExtra||[]).concat(nuevas.map(function(f){return {url:f.url,caption:f.caption||''};}));
+    e.updatedAt=nw();n+=nuevas.length;
+  });
+  return n;
+}
 function incItem(formId,key){
   var sub=(D.formulariosPendientes||[]).find(function(x){return x.id===formId;});
   if(!sub||sub.estado!=='pendiente')return;
+  if(String(key).indexOf('mov_')===0&&!window._incMovListo){_incMovElegir(formId,key);return;}
+  window._incMovListo=false;
   if(!_asegurarObraForm(sub))return;
   if(!sub.itemsInc)sub.itemsInc=[];
   if(sub.itemsInc.indexOf(key)>=0)return;
