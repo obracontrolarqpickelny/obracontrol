@@ -13913,7 +13913,7 @@ function rEconomia(mc,p){
   const ecoCtxBanner=S.ecoSingleId
     ?`<div style="background:#e0f2fe;border-left:3px solid var(--cyan);border-radius:6px;padding:8px 12px;margin-bottom:12px;display:flex;justify-content:space-between;align-items:center"><span class="txxs fw7" style="color:var(--cyan)">&#x1F4CC; Movimiento vinculado: <strong>${_singleItem?(_singleItem.concepto||''):'?'}</strong></span><button class="btn btn-sec btn-s" onclick="S.ecoSingleId=null;S.ecoResalt=null;S.mod='materiales';render()">&larr; Volver a Materiales</button></div>`
     :S.ecoResalt?'<div style="background:#e0f2fe;border-left:3px solid var(--cyan);border-radius:6px;padding:8px 12px;margin-bottom:12px;display:flex;justify-content:space-between;align-items:center"><span class="txxs fw7" style="color:var(--cyan)">&#x1F4CC; Movimiento vinculado desde Materiales</span><button class="btn btn-sec btn-s" onclick="S.mod=\'materiales\';S.ecoResalt=null;render()">&larr; Volver a Materiales</button></div>':'';
-  mc.innerHTML=`${ecoCtxBanner}${modHeader('economia','Economía',`<div class="mod-acc"><button class="btn btn-s bt" style="--c:#dc2626" onclick="openEcoPDFDialog()">${I.pdf} PDF</button><button class="btn btn-s bt" style="--c:var(--green)" onclick="exportEcoCSV()">${IB.hoja} Excel</button><button class="btn btn-s bt" style="--c:${c}" onclick="openNEM()">${I.plus} Movimiento</button></div>`)}
+  mc.innerHTML=`${ecoCtxBanner}${modHeader('economia','Economía',`<div class="mod-acc"><button class="btn btn-s bt" style="--c:#dc2626" onclick="openEcoPDFDialog()">${I.pdf} PDF</button><button class="btn btn-s bt" style="--c:var(--green)" onclick="exportEcoCSV()">${IB.hoja} Excel</button><button class="btn btn-s bt" style="--c:${c}" onclick="openNEM()">${I.plus} Movimiento</button><button class="btn btn-s bt" style="--c:#7c3aed" title="Me entregaron plata para comprar algo y después la rindo" onclick="nuevoARendir()">💵 A rendir</button></div>`)}
   <!-- FILTROS -->
   ${(function(){
     var n=(S.ecoTipoFilter?1:0)+(S.ecoSort?1:0)+(S.ecoSoloPriv?1:0)+((S.ecoFechaDesde||S.ecoFechaHasta)?1:0),ab=!!S.ecoFiltrosOpen;
@@ -16215,6 +16215,7 @@ function _reintPad(it){return it&&(it.tipo==='egreso'||it.tipo==='ingreso')?'pos
 function _reintegroStrip(it){
   if(it&&it.tipo==='ingreso')return _anticipoStrip(it);
   if(it&&it.tipo==='egreso'&&it.anticipoId&&_anticipoDe(it))return _anticipoStripGasto(it);
+  if(it&&it.tipo==='egreso'&&it.rendir)return _rendirStrip(it);
   if(!it||it.tipo!=='egreso')return '';
   var st=it.reintegro||'';
   var cfg=st==='pendiente'?{bg:'#ffedd5',col:'#c2410c',bd:'#fdba74',t:'A REINTEGRAR',op:1,tit:'A reintegrar. Tocá cuando te lo paguen'}
@@ -16254,12 +16255,152 @@ function marcarAnticipo(id){
   toast('Marcado como anticipo del propietario: ahora asigná los gastos que pagaste con esa plata','#1d4ed8',3500);
   setTimeout(function(){abrirAnticipo(id);},200);
 }
+// ── Plata A RENDIR (te la da el propietario para una compra) ──
+// Se asienta como un egreso por lo entregado: "A rendir — compra de …". Al hacer
+// la compra se RINDE: ese mismo movimiento cambia de nombre y de monto, y la
+// diferencia queda a favor del propietario (recuadro azul) hasta que se aplica
+// a otra cosa (por ejemplo, un anticipo) o se devuelve. Todo queda en las notas.
+var _REN={col:'#7c3aed',bg:'#ede9fe',bd:'#c4b5fd',fondo:'#f5f3ff'};
+function _rendirAplicado(e){return ((e.rendir&&e.rendir.aplicaciones)||[]).reduce(function(s,a){return s+(parseFloat(a.monto)||0);},0);}
+function _rendirPend(e){var r=e.rendir||{};if(r.estado!=='rendido')return 0;return Math.round(((parseFloat(r.entregado)||0)-(parseFloat(r.gastado)||0)-_rendirAplicado(e))*100)/100;}
+function _rendirStrip(it){
+  var r=it.rendir,ab=r.estado!=='rendido',pd=_rendirPend(it);
+  var cfg=ab?{bg:_REN.bg,col:_REN.col,bd:_REN.bd,t:'A RENDIR',tit:'Plata entregada a rendir. Tocá para rendir la compra'}
+    :Math.abs(pd)>=0.01?{bg:_ANT.bg,col:_ANT.col,bd:_ANT.bd,t:'RENDIDO · DIFERENCIA',tit:'Rendido, con diferencia pendiente. Tocá para verlo'}
+    :{bg:'#f1f5f9',col:'#64748b',bd:'#e2e8f0',t:'✓ RENDIDO',tit:'Rendido. Tocá para verlo'};
+  return '<div onclick="event.stopPropagation();rendirMovimiento(\''+it.id+'\')" title="'+cfg.tit+'" style="position:absolute;top:0;right:0;bottom:0;width:24px;cursor:pointer;display:flex;align-items:center;justify-content:center;background:'+cfg.bg+';border-left:1px solid '+cfg.bd+';border-radius:0 var(--r,10px) var(--r,10px) 0">'
+    +'<span style="writing-mode:vertical-rl;transform:rotate(180deg);font-size:9px;font-weight:800;letter-spacing:1.2px;color:'+cfg.col+';white-space:nowrap;user-select:none">'+cfg.t+'</span></div>';
+}
+function _rendirResumenAbiertos(){
+  var l=pf('economia').filter(function(e){return e.rendir&&e.rendir.estado!=='rendido';});
+  if(!l.length)return '';
+  var tot=l.reduce(function(s,e){return s+(parseFloat(e.rendir.entregado)||0);},0);
+  return '<div class="card mb-12" style="border-left:5px solid '+_REN.col+';background:'+_REN.fondo+';padding:10px 12px">'
+    +'<div class="txxs fw7" style="color:'+_REN.col+';text-transform:uppercase;letter-spacing:.8px">A rendir cuenta</div>'
+    +'<div class="fw8" style="font-size:18px;color:'+_REN.col+'">'+_pesos2(tot)+'</div>'
+    +l.map(function(e){return '<div onclick="rendirMovimiento(\''+e.id+'\')" style="cursor:pointer;margin-top:8px;padding:8px 10px;background:#fff;border:1px solid '+_REN.bd+';border-radius:9px">'
+      +'<div class="flex justify-between gap-8"><span class="ts fw6" style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+esc(String(e.concepto||'').replace(/^A rendir — /,''))+'</span><span class="txxs tc3" style="white-space:nowrap">'+esc(fmts(e.rendir.fechaEntrega||e.fecha)||'')+'</span></div>'
+      +'<div class="txxs" style="color:var(--text2);margin-top:2px">Te entregaron <b>'+_pesos2(e.rendir.entregado)+'</b> · <span style="color:'+_REN.col+';font-weight:700">tocá para rendir la compra</span></div></div>';}).join('')
+    +'</div>';
+}
+function _renMod(id,titulo,cuerpo){
+  document.getElementById('renM')?.remove();
+  var d=document.createElement('div');d.className='mo open';d.id='renM';
+  d.innerHTML='<div class="mo-c" style="max-width:460px"><div class="mo-h"><h3 style="color:'+_REN.col+'">'+titulo+'</h3><button class="tbtn" onclick="document.getElementById(\'renM\').remove()">'+I.x+'</button></div>'+cuerpo+'</div>';
+  document.body.appendChild(d);
+}
+function nuevoARendir(){
+  _renMod('','💵 Plata a rendir',
+    '<div class="txxs tc3 mb-8">Lo que te entregó el propietario para una compra. Queda como egreso "A rendir" hasta que rindas la compra.</div>'
+    +'<div class="fg"><label class="fl">Para qué</label><input class="fi" id="ren_para" placeholder="Compra de materiales eléctricos"></div>'
+    +'<div class="fr"><div class="fg"><label class="fl">Monto entregado</label><input class="fi" id="ren_m" type="number" inputmode="decimal" step="any" placeholder="1000000"></div>'
+    +'<div class="fg"><label class="fl">Fecha</label><input class="fi" id="ren_f" type="date" value="'+td()+'"></div></div>'
+    +'<div class="fg"><label class="fl">Cómo te lo dieron</label><input class="fi" id="ren_mp" list="ren_mpl" value="Transferencia"><datalist id="ren_mpl"><option value="Transferencia"><option value="Efectivo"><option value="Cheque"></datalist></div>'
+    +'<div class="fg"><label class="fl">Nota (opcional)</label><textarea class="ft" id="ren_n" rows="2"></textarea></div>'
+    +'<button class="btn btn-w" style="background:'+_REN.col+';color:#fff" onclick="_nuevoARendirOk()">✓ Asentar a rendir</button>');
+}
+function _nuevoARendirOk(){
+  var v=function(id){var x=document.getElementById(id);return x?String(x.value).trim():'';};
+  var para=v('ren_para'),m=parseFloat(v('ren_m'));
+  if(!para){toast('Escribí para qué te lo dieron','var(--orange)',2500);return;}
+  if(!(m>0)){toast('Falta el monto entregado','var(--orange)',2500);return;}
+  var f=v('ren_f')||td();
+  D.economia=D.economia||[];
+  D.economia.push({id:uid(),projectId:S.proj,tipo:'egreso',fecha:f,concepto:'A rendir — '+para,monto:m,medioPago:v('ren_mp'),proveedor:'',
+    detalle:'A RENDIR CUENTA: el '+fmts(f)+' se entregaron '+_pesos2(m)+' para '+para+'.'+(v('ren_n')?'\n'+v('ren_n'):''),
+    rendir:{entregado:m,fechaEntrega:f,para:para,estado:'abierto',aplicaciones:[]},interno:false,date:nw(),updatedAt:nw()});
+  audit('economia','create','A rendir: '+para);
+  document.getElementById('renM')?.remove();sv();render();
+  toast('Asentado: '+_pesos2(m)+' a rendir','#7c3aed',2500);
+}
+function rendirMovimiento(id){
+  var e=(D.economia||[]).find(function(x){return x.id===id;});if(!e||!e.rendir)return;
+  var r=e.rendir,ren=r.estado==='rendido',pd=_rendirPend(e);
+  var hist=(r.aplicaciones||[]).map(function(a){return '<div class="txxs" style="padding:4px 0;border-top:1px solid var(--gray-ll)">'+esc(fmts(a.fecha)||'')+' · '+_pesos2(a.monto)+' '+(a.modo==='devuelto'?'devueltos al propietario':'aplicados como «'+esc(a.concepto||'')+'»')+'</div>';}).join('');
+  _renMod(id,ren?'✓ Rendición':'💵 Rendir la compra',
+    '<div class="txxs tc3 mb-8">Te entregaron <b>'+_pesos2(r.entregado)+'</b> el '+esc(fmts(r.fechaEntrega)||'')+' para '+esc(r.para||'')+'.</div>'
+    +'<div class="fg"><label class="fl">Título de la compra (ej.: el del ticket)</label><input class="fi" id="rr_t" value="'+esc(ren?e.concepto:String(e.concepto||'').replace(/^A rendir — /,''))+'"></div>'
+    +'<div class="fr"><div class="fg"><label class="fl">Monto gastado</label><input class="fi" id="rr_m" type="number" inputmode="decimal" step="any" value="'+(ren?r.gastado:'')+'" placeholder="'+r.entregado+'" oninput="_rendirDif()"></div>'
+    +'<div class="fg"><label class="fl">Fecha de la compra</label><input class="fi" id="rr_f" type="date" value="'+esc(ren?(e.fecha||td()):td())+'"></div></div>'
+    +'<div class="fg"><label class="fl">Proveedor</label><input class="fi" id="rr_p" value="'+esc(e.proveedor||'')+'"></div>'
+    +'<div id="rr_dif" class="ts fw7 mb-8" data-ent="'+r.entregado+'" data-apl="'+_rendirAplicado(e)+'"></div>'
+    +(hist?'<div class="txxs tc3 fw6 mt-4">Aplicaciones de la diferencia</div>'+hist:'')
+    +'<button class="btn btn-w mt-8" style="background:'+_REN.col+';color:#fff" onclick="_rendirOk(\''+id+'\')">'+(ren?'Guardar cambios':'✓ Rendir')+'</button>'
+    +(ren&&pd>0?'<button class="btn btn-w mt-6" style="background:'+_ANT.col+';color:#fff" onclick="aplicarDiferencia(\''+id+'\')">Aplicar la diferencia ('+_pesos2(pd)+')</button>':'')
+    +'<div class="txxs tc3 mt-8">El comprobante se carga como en cualquier movimiento (✏️ en la tarjeta).</div>');
+  _rendirDif();
+}
+function _rendirDif(){
+  var el=document.getElementById('rr_dif');if(!el)return;
+  var g=parseFloat((document.getElementById('rr_m')||{}).value);
+  if(!(g>=0)){el.textContent='';return;}
+  var d=Math.round(((+el.dataset.ent)-g-(+el.dataset.apl))*100)/100;
+  el.innerHTML=d>0?'<span style="color:#1d4ed8">Diferencia: les debés '+_pesos2(d)+' (queda a favor del propietario)</span>':d<0?'<span style="color:#c2410c">Gastaste '+_pesos2(-d)+' más de lo entregado (te deben)</span>':'<span style="color:var(--green)">Sin diferencia</span>';
+}
+function _rendirOk(id){
+  var e=(D.economia||[]).find(function(x){return x.id===id;});if(!e||!e.rendir)return;
+  var v=function(k){var x=document.getElementById(k);return x?String(x.value).trim():'';};
+  var t=v('rr_t'),g=parseFloat(v('rr_m'));
+  if(!t){toast('Falta el título','var(--orange)',2500);return;}
+  if(!(g>=0)){toast('Falta el monto gastado','var(--orange)',2500);return;}
+  var r=e.rendir,eraAbierto=r.estado!=='rendido';
+  e.concepto=t;e.monto=g;e.fecha=v('rr_f')||e.fecha;if(v('rr_p'))e.proveedor=v('rr_p');
+  r.gastado=g;r.estado='rendido';r.fechaRendicion=td();
+  var d=_rendirPend(e);
+  e.detalle=String(e.detalle||'').replace(/\n?RENDICIÓN:[^\n]*/g,'')
+    +'\nRENDICIÓN: se entregaron '+_pesos2(r.entregado)+' y se gastaron '+_pesos2(g)+(d>0?' · diferencia de '+_pesos2(d)+' a favor del propietario, pendiente de aplicar':d<0?' · se gastaron '+_pesos2(-d)+' de más':' · sin diferencia')+'.';
+  e.updatedAt=nw();
+  audit('economia','editar',(eraAbierto?'Rindió ':'Corrigió rendición ')+t);
+  document.getElementById('renM')?.remove();sv();render();
+  toast(d>0?'Rendido. Quedan '+_pesos2(d)+' a favor del propietario':'Rendido ✓','#7c3aed',3500);
+}
+function aplicarDiferencia(id){
+  var e=(D.economia||[]).find(function(x){return x.id===id;});if(!e||!e.rendir)return;
+  var pd=_rendirPend(e);if(!(pd>0))return;
+  _renMod(id,'Aplicar la diferencia',
+    '<div class="txxs tc3 mb-8">De «'+esc(e.concepto||'')+'» quedan <b>'+_pesos2(pd)+'</b> a favor del propietario.</div>'
+    +'<div class="fg"><label class="fl">Aplicar como</label><input class="fi" id="ap_c" placeholder="Pago de anticipo del certificado 3"></div>'
+    +'<div class="fr"><div class="fg"><label class="fl">Monto</label><input class="fi" id="ap_m" type="number" inputmode="decimal" step="any" value="'+pd+'"></div>'
+    +'<div class="fg"><label class="fl">Fecha</label><input class="fi" id="ap_f" type="date" value="'+td()+'"></div></div>'
+    +'<div class="txxs tc3 mb-8">Se asienta un movimiento con ese nombre (pagado con esta diferencia) y queda anotado en los dos.</div>'
+    +'<button class="btn btn-w" style="background:'+_ANT.col+';color:#fff" onclick="_aplicarDifOk(\''+id+'\')">✓ Aplicar</button>');
+}
+function _aplicarDifOk(id){
+  var e=(D.economia||[]).find(function(x){return x.id===id;});if(!e||!e.rendir)return;
+  var v=function(k){var x=document.getElementById(k);return x?String(x.value).trim():'';};
+  var c=v('ap_c'),m=parseFloat(v('ap_m')),f=v('ap_f')||td(),pd=_rendirPend(e);
+  if(!c){toast('Escribí cómo se aplica','var(--orange)',2500);return;}
+  if(!(m>0)||m>pd+0.01){toast('El monto tiene que ser mayor que cero y no más de '+_pesos2(pd),'var(--orange)',3500);return;}
+  var nid=uid();
+  D.economia.push({id:nid,projectId:e.projectId,tipo:'egreso',fecha:f,concepto:c,monto:m,medioPago:'Compensación',proveedor:'',
+    detalle:'Pagado con la diferencia a favor del propietario de «'+(e.concepto||'')+'» ('+fmts(e.fecha||'')+'): se entregaron '+_pesos2(e.rendir.entregado)+', se gastaron '+_pesos2(e.rendir.gastado)+'.',
+    rendirOrigen:e.id,interno:false,date:nw(),updatedAt:nw()});
+  (e.rendir.aplicaciones=e.rendir.aplicaciones||[]).push({monto:m,fecha:f,concepto:c,destinoId:nid,modo:'aplicado'});
+  e.detalle=String(e.detalle||'')+'\nDIFERENCIA APLICADA: '+_pesos2(m)+' el '+fmts(f)+' como «'+c+'».';
+  e.updatedAt=nw();
+  audit('economia','create','Aplicó diferencia a rendir: '+c);
+  document.getElementById('renM')?.remove();sv();render();
+  var q=_rendirPend(e);
+  toast('Aplicado ✓'+(q>0?' Quedan '+_pesos2(q)+' a favor':''),'var(--green)',3000);
+}
+function diferenciaDevuelta(id){
+  var e=(D.economia||[]).find(function(x){return x.id===id;});if(!e||!e.rendir)return;
+  var pd=_rendirPend(e);if(!(pd>0))return;
+  if(!confirm('¿Le devolviste al propietario los '+_pesos2(pd)+'?'))return;
+  (e.rendir.aplicaciones=e.rendir.aplicaciones||[]).push({monto:pd,fecha:td(),modo:'devuelto'});
+  e.detalle=String(e.detalle||'')+'\nDIFERENCIA DEVUELTA: '+_pesos2(pd)+' el '+fmts(td())+'.';
+  e.updatedAt=nw();sv();render();
+  toast('Anotado: diferencia devuelta','var(--green)',2500);
+}
 function _anticipoResumen(){
   var l=pf('economia').filter(function(e){return e.tipo==='ingreso'&&e.anticipo&&e.anticipoEstado!=='cerrado';});
-  if(!l.length)return '';
+  var rd=pf('economia').filter(function(e){return e.rendir&&e.rendir.estado==='rendido'&&Math.abs(_rendirPend(e))>=0.01;});
+  var ab=_rendirResumenAbiertos();
+  if(!l.length&&!rd.length)return ab;
   var filas=l.map(function(a){return {a:a,c:_anticipoCuenta(a)};});
-  var favor=filas.reduce(function(s,f){return s+Math.max(0,f.c.dif);},0),deMas=filas.reduce(function(s,f){return s+Math.max(0,-f.c.dif);},0);
-  return '<div class="card mb-12" style="border-left:5px solid '+_ANT.col+';background:'+_ANT.fondo+';padding:10px 12px">'
+  var favor=filas.reduce(function(s,f){return s+Math.max(0,f.c.dif);},0)+rd.reduce(function(s,e){return s+Math.max(0,_rendirPend(e));},0);
+  var deMas=filas.reduce(function(s,f){return s+Math.max(0,-f.c.dif);},0)+rd.reduce(function(s,e){return s+Math.max(0,-_rendirPend(e));},0);
+  return ab+'<div class="card mb-12" style="border-left:5px solid '+_ANT.col+';background:'+_ANT.fondo+';padding:10px 12px">'
     +'<div class="txxs fw7" style="color:'+_ANT.col+';text-transform:uppercase;letter-spacing:.8px">A favor del propietario</div>'
     +'<div class="fw8" style="font-size:18px;color:'+_ANT.col+'">'+_pesos2(favor)+'</div>'
     +(deMas?'<div class="txxs fw7" style="color:#c2410c">Gastaste '+_pesos2(deMas)+' más de lo que te dieron (a reintegrar)</div>':'')
@@ -16268,6 +16409,14 @@ function _anticipoResumen(){
         +'<div class="flex justify-between gap-8"><span class="ts fw6" style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+esc(f.a.concepto||'Anticipo')+'</span><span class="txxs tc3" style="white-space:nowrap">'+esc(fmts(f.a.fecha||f.a.date)||'')+'</span></div>'
         +'<div class="txxs" style="color:var(--text2);margin-top:2px">Te dieron '+_pesos2(f.c.rec)+' · gastaste '+_pesos2(f.c.gast)+' · '
         +(f.c.dif>=0?'<b style="color:'+_ANT.col+'">quedan '+_pesos2(f.c.dif)+' a favor</b>':'<b style="color:#c2410c">'+_pesos2(-f.c.dif)+' de más</b>')+'</div></div>';
+    }).join('')
+    +rd.map(function(e){
+      var r=e.rendir,pd=_rendirPend(e);
+      return '<div style="margin-top:8px;padding:8px 10px;background:#fff;border:1px solid '+_ANT.bd+';border-radius:9px">'
+        +'<div class="flex justify-between gap-8"><span class="ts fw6" style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+esc(e.concepto||'Compra')+'</span><span class="txxs tc3" style="white-space:nowrap">'+esc(fmts(e.fecha||e.date)||'')+'</span></div>'
+        +'<div class="txxs" style="color:var(--text2);margin-top:2px">Te entregaron '+_pesos2(r.entregado)+' · gastaste '+_pesos2(r.gastado)+(_rendirAplicado(e)?' · ya aplicado '+_pesos2(_rendirAplicado(e)):'')+' · '
+        +(pd>=0?'<b style="color:'+_ANT.col+'">les debés '+_pesos2(pd)+'</b>':'<b style="color:#c2410c">te deben '+_pesos2(-pd)+'</b>')+'</div>'
+        +'<div class="flex gap-6 mt-6">'+(pd>0?'<button class="btn btn-s" style="background:'+_ANT.col+';color:#fff" onclick="aplicarDiferencia(\''+e.id+'\')">Aplicar</button><button class="btn btn-s btn-sec" onclick="diferenciaDevuelta(\''+e.id+'\')">Se devolvió</button>':'<button class="btn btn-s btn-sec" onclick="rendirMovimiento(\''+e.id+'\')">Ver</button>')+'</div></div>';
     }).join('')
     +'</div>';
 }
@@ -16359,7 +16508,7 @@ function toggleReintegro(id){
   e.updatedAt=nw();sv();render();
   toast(e.reintegro==='pendiente'?'Marcado A REINTEGRAR':e.reintegro==='reintegrado'?'✓ Reintegrado':'Marca de reintegro quitada',e.reintegro==='pendiente'?'#c2410c':e.reintegro==='reintegrado'?'var(--green)':'var(--text3)',2000);
 }
-function _reintPendientes(){return pf('economia').filter(function(e){return e.tipo==='egreso'&&e.reintegro==='pendiente'&&!(e.anticipoId&&_anticipoDe(e));}).sort(function(a,b){return String(a.fecha||'').localeCompare(String(b.fecha||''));});}
+function _reintPendientes(){return pf('economia').filter(function(e){return e.tipo==='egreso'&&e.reintegro==='pendiente'&&!(e.anticipoId&&_anticipoDe(e))&&!e.rendir;}).sort(function(a,b){return String(a.fecha||'').localeCompare(String(b.fecha||''));});}
 function _reintegroResumen(){
   var l=_reintPendientes();if(!l.length)return '';
   var tot=l.reduce(function(s,e){return s+(parseFloat(e.monto)||0);},0);
