@@ -7730,7 +7730,7 @@ function rMat(mc){
     const status=comp===0?'':pct>=100?'ok':pct>=80?'limit':'under';
     cats[cat].push({...m,totalIng,pct,status});
   });
-  mc.innerHTML=`${modHeader('materiales','Materiales',`<div class="mod-acc"><button class="btn btn-s bt" style="--c:#8b5cf6" onclick="openM('newAPedirM')">${IB.aPedir} A pedir</button><button class="btn btn-s bt" style="--c:var(--orange)" onclick="openM('newPedidoM')">${IB.pedido} Pedido</button><button class="btn btn-s bt" style="--c:#2563eb" onclick="openM('newIngM')">${I.truck} Ingreso</button><button class="btn btn-s bt" style="--c:#0891b2" onclick="abrirIngresoMultiple()">${IB.caja} Remito</button><button class="btn btn-s bt" style="--c:var(--green)" onclick="openM('newExistenteM')">${IB.tilde} Existente</button><button class="btn btn-s bt" style="--c:#db2777" onclick="openM('newMatM')">${I.plus} Material</button><button class="btn btn-s bt" style="--c:#dc2626" onclick="abrirPdfMateriales()">${I.pdf} PDF</button><button class="btn btn-s bt" style="--c:#ca8a04" id="mat_mic_btn" onclick="startMatVoice()">${IB.mic} Voz</button><button class="btn btn-s bt" style="--c:#4f46e5" onclick="abrirFusionMat()">${IB.fusion} Fusionar</button></div>`)}
+  mc.innerHTML=`${modHeader('materiales','Materiales',`<div class="mod-acc"><button class="btn btn-s bt" style="--c:#8b5cf6" onclick="openM('newAPedirM')">${IB.aPedir} A pedir</button><button class="btn btn-s bt" style="--c:var(--orange)" onclick="openM('newPedidoM')">${IB.pedido} Pedido</button><button class="btn btn-s bt" style="--c:#2563eb" onclick="openM('newIngM')">${I.truck} Ingreso</button><button class="btn btn-s bt" style="--c:#0891b2" onclick="abrirIngresoMultiple()">${IB.caja} Remito</button><button class="btn btn-s bt" style="--c:var(--green)" onclick="openM('newExistenteM')">${IB.tilde} Existente</button><button class="btn btn-s bt" style="--c:#db2777" onclick="openM('newMatM')">${I.plus} Material</button><button class="btn btn-s bt" style="--c:#dc2626" onclick="abrirPdfMateriales()">${I.pdf} PDF</button><button class="btn btn-s bt" style="--c:#10b981" onclick="openM('newCompradoM')">🛒 Comprado</button><button class="btn btn-s bt" style="--c:#4f46e5" onclick="abrirFusionMat()">${IB.fusion} Fusionar</button></div>`)}
   <!-- FILTROS MATERIALES -->
   ${(function(){
     var n=(S.matCatFilter?1:0)+(S.matSort?1:0),ab=!!S.matFiltrosOpen;
@@ -7750,6 +7750,7 @@ function rMat(mc){
   <div class="mo" id="newIngM"><div class="mo-c"><div class="mo-h"><h3 style="color:${c}">Ingreso de Material</h3><button class="tbtn" onclick="closeM('newIngM')">${I.x}</button></div><button class="btn btn-sec btn-s btn-w mb-10" style="color:#7c3aed" onclick="closeM('newIngM');abrirIngresoMultiple()">&#x1F4E6; ¿Llegaron varios? Cargar el remito entero</button>${allItems.length?`<div class="fg"><label class="fl">Material del cómputo</label>${_mcsHtml('ni_mat',allItems,'Buscar material...','— Ninguno (uso nombre libre) —')}<div id="ni_uinfo" style="display:none"></div></div>`:''}<div class="fg"><label class="fl">${allItems.length?'…o nombre libre (sin cómputo)':'Material (sin cómputo)'}</label><div style="display:flex;gap:8px"><div style="flex:2;min-width:0">${_pcHtml('ni_nombre',_sinCompNombres().map(x=>x.nombre),'Escribí o elegí uno ya ingresado','','onchange="_niUnidadSinComp()"')}</div><select class="fs" id="ni_u" style="flex:1;min-width:0">${UNI.map(u=>`<option>${u}</option>`).join('')}</select></div><div class="txxs tc3 mt-2">Al escribir aparecen los ya ingresados sin cómputo: elegí uno para sumarle a ese y no cargarlo dos veces.</div></div><div class="fr"><div class="fg"><label class="fl">Cantidad *</label><input class="fi" id="ni_q" type="number" min="0" oninput="_unidadInfo('ni')"></div><div class="fg"><label class="fl">Fecha</label><input class="fi" id="ni_d" type="date" value="${td()}" onchange="_unidadInfo('ni')"></div></div><div class="fg"><label class="fl">Proveedor</label>${_pcHtml('ni_prov',_provList,'Buscar o escribir proveedor...')}</div><div class="fg"><label class="fl">Remito</label><input class="fi" id="ni_rem"></div><div class="fg"><label class="fl">Observaciones</label><textarea class="ft" id="ni_obs"></textarea></div><div class="fg"><label class="fl">Fotos del ingreso</label><input type="file" accept="image/*" multiple id="ni_ph" class="fi" style="padding:6px"></div><button class="btn btn-w mt-8" style="background:${c};color:#fff" onclick="saveIng()">Registrar</button>
 </div></div>
   <div class="mo" id="newPedidoM"><div class="mo-c"><div class="mo-h"><h3 style="color:var(--orange)">&#x1F4CB; Nuevo Pedido</h3><button class="tbtn" onclick="closeM('newPedidoM')">${I.x}</button></div><button class="btn btn-sec btn-s btn-w mb-10" style="color:var(--orange)" onclick="closeM('newPedidoM');abrirIngresoMultiple('pedido')">&#x1F4DD; ¿Son varios? Cargar por lista</button><div style="background:#fff7ed;border-left:3px solid var(--orange);border-radius:6px;padding:8px 12px;margin-bottom:12px;font-size:12px">Los pedidos <strong>no computan</strong> como ingresados. Se convierten en ingreso con un clic cuando lleguen.</div><div class="fg"><label class="fl">Material del c&oacute;mputo (opcional)</label>${_mcsHtml('np_mat',allItems,'Buscar o dejar vacío...','— Ninguno —')}<div id="np_uinfo" style="display:none"></div></div><div class="fg"><label class="fl">Nombre libre</label><input class="fi" id="np_nombre" placeholder="Si no est&aacute; en el c&oacute;mputo..."></div><div class="fr"><div class="fg"><label class="fl">Cantidad *</label><input class="fi" id="np_q" type="number" min="0" step="0.01" oninput="_unidadInfo('np')"></div><div class="fg"><label class="fl">Unidad</label><select class="fs" id="np_u">${UNI.map(u=>`<option>${u}</option>`).join('')}</select></div></div><div class="fg"><label class="fl">Proveedor</label>${_pcHtml('np_prov',_provList,'Buscar o escribir proveedor...')}</div><div class="fg"><label class="fl">Fecha pedido</label><input class="fi" id="np_fecha" type="date" value="${td()}" onchange="_unidadInfo('np')"></div><div class="fg"><label class="fl">📅 Fecha necesaria en obra</label><input class="fi" id="np_fnec" type="date"></div><div class="fg"><label class="fl">Grupo (opcional)</label>${_pcHtml('np_grupo',_grupoNames,'Buscar o crear un grupo...')}<div class="txxs tc3 mt-2">Agrupá varios materiales bajo el mismo nombre para no ver un listado tan largo.</div></div><div class="fg"><label class="fl">Notas</label><textarea class="ft" id="np_obs"></textarea></div><button class="btn btn-w mt-8" style="background:var(--orange);color:#fff" onclick="savePedido()">Registrar Pedido</button></div></div>
+  <div class="mo" id="newCompradoM"><div class="mo-c"><div class="mo-h"><h3 style="color:#10b981">🛒 Nuevo comprado</h3><button class="tbtn" onclick="closeM('newCompradoM')">${I.x}</button></div><button class="btn btn-sec btn-s btn-w mb-10" style="color:#10b981" onclick="closeM('newCompradoM');abrirIngresoMultiple('comprado')">&#x1F4DD; ¿Son varios? Cargar por lista</button><button class="btn btn-s btn-w mb-10" style="background:#10b981;color:#fff" onclick="closeM('newCompradoM');leerTicketComprado()">📷 Desde la foto del ticket (arma la lista sola)</button><div style="background:#ecfdf5;border-left:3px solid #10b981;border-radius:6px;padding:8px 12px;margin-bottom:12px;font-size:12px">Lo comprado <strong>todavía no llegó a obra</strong>: no computa como ingresado. Pasa a ingresado con un clic cuando llegue.</div><div class="fg"><label class="fl">Material del c&oacute;mputo (opcional)</label>${_mcsHtml('nc_mat',allItems,'Buscar o dejar vacío...','— Ninguno —')}<div id="nc_uinfo" style="display:none"></div></div><div class="fg"><label class="fl">Nombre libre</label><input class="fi" id="nc_nombre" placeholder="Si no est&aacute; en el c&oacute;mputo..."></div><div class="fr"><div class="fg"><label class="fl">Cantidad *</label><input class="fi" id="nc_q" type="number" min="0" step="0.01" oninput="_unidadInfo('nc')"></div><div class="fg"><label class="fl">Unidad</label><select class="fs" id="nc_u">${UNI.map(u=>`<option>${u}</option>`).join('')}</select></div></div><div class="fg"><label class="fl">Proveedor</label>${_pcHtml('nc_prov',_provList,'Buscar o escribir proveedor...')}</div><div class="fg"><label class="fl">Fecha de compra</label><input class="fi" id="nc_fecha" type="date" value="${td()}" onchange="_unidadInfo('nc')"></div><div class="fg"><label class="fl">Grupo (opcional)</label>${_pcHtml('nc_grupo',_grupoNames,'Buscar o crear un grupo...')}<div class="txxs tc3 mt-2">Agrupá varios materiales bajo el mismo nombre para no ver un listado tan largo.</div></div><div class="fg"><label class="fl">Notas</label><textarea class="ft" id="nc_obs"></textarea></div><button class="btn btn-w mt-8" style="background:#10b981;color:#fff" onclick="saveComprado()">Registrar comprado</button></div></div>
   <div class="mo" id="newAPedirM"><div class="mo-c"><div class="mo-h"><h3 style="color:#8b5cf6">&#x1F4DD; A pedir</h3><button class="tbtn" onclick="closeM('newAPedirM')">${I.x}</button></div><button class="btn btn-sec btn-s btn-w mb-10" style="color:#8b5cf6" onclick="closeM('newAPedirM');abrirIngresoMultiple('a_pedir')">&#x1F4DD; ¿Son varios? Cargar por lista</button><div style="background:#f5f3ff;border-left:3px solid #8b5cf6;border-radius:6px;padding:8px 12px;margin-bottom:12px;font-size:12px">Material pendiente de pedido. Pas&aacute;lo a Pedido cuando se solicite.</div><div class="fg"><label class="fl">Material del c&oacute;mputo (opcional)</label>${_mcsHtml('nap_mat',allItems,'Buscar o dejar vacío...','— Ninguno —')}<div id="nap_uinfo" style="display:none"></div></div><div class="fg"><label class="fl">Nombre</label><input class="fi" id="nap_nombre" placeholder="Nombre del material"></div><div class="fr"><div class="fg"><label class="fl">Cantidad</label><input class="fi" id="nap_q" type="number" min="0" step="0.01" oninput="_unidadInfo('nap')"></div><div class="fg"><label class="fl">Unidad</label><select class="fs" id="nap_u">${UNI.map(u=>`<option>${u}</option>`).join('')}</select></div></div><div class="fg"><label class="fl">Proveedor sugerido</label>${_pcHtml('nap_prov',_provList,'Buscar o escribir proveedor...')}</div><div class="fg"><label class="fl">Fecha estimada</label><input class="fi" id="nap_fecha" type="date" value="${td()}" onchange="_unidadInfo('nap')"></div><div class="fg"><label class="fl">📅 Fecha necesaria en obra</label><input class="fi" id="nap_fnec" type="date"></div><div class="fg"><label class="fl">Grupo (opcional)</label>${_pcHtml('nap_grupo',_grupoNames,'Buscar o crear un grupo...')}<div class="txxs tc3 mt-2">Agrupá varios materiales bajo el mismo nombre para no ver un listado tan largo.</div></div><div class="fg"><label class="fl">Notas</label><textarea class="ft" id="nap_obs"></textarea></div><button class="btn btn-w mt-8" style="background:#8b5cf6;color:#fff" onclick="saveAPedir()">Registrar A pedir</button></div></div>
   <div class="mo" id="newExistenteM"><div class="mo-c"><div class="mo-h"><h3 style="color:var(--green)">&#x2713; Registrar Existente</h3><button class="tbtn" onclick="closeM('newExistenteM')">${I.x}</button></div><div style="background:var(--green-bg);border-left:3px solid var(--green);border-radius:6px;padding:8px 12px;margin-bottom:12px;font-size:12px">Material ya disponible en obra — no genera pedido ni ingreso.</div><div class="fg"><label class="fl">Material del c&oacute;mputo (opcional)</label>${_mcsHtml('nex_mat',allItems,'Buscar o dejar vacío...','— Ninguno —')}<div id="nex_uinfo" style="display:none"></div></div><div class="fg"><label class="fl">Nombre</label><input class="fi" id="nex_nombre" placeholder="Nombre del material existente"></div><div class="fr"><div class="fg"><label class="fl">Cantidad</label><input class="fi" id="nex_q" type="number" min="0" step="0.01" oninput="_unidadInfo('nex')"></div><div class="fg"><label class="fl">Unidad</label><select class="fs" id="nex_u">${UNI.map(u=>`<option>${u}</option>`).join('')}</select></div></div><div class="fg"><label class="fl">Fecha</label><input class="fi" id="nex_fecha" type="date" value="${td()}" onchange="_unidadInfo('nex')"></div><div class="fg"><label class="fl">Notas</label><textarea class="ft" id="nex_obs"></textarea></div><button class="btn btn-w mt-8" style="background:var(--green);color:#fff" onclick="saveExistente()">Registrar Existente</button></div></div>`;
   // Sincrónico a propósito. Con setTimeout, entre que rMat deja la lista en
@@ -8755,6 +8756,124 @@ async function savePedido(){
   toast('Pedido registrado — visible en Pedidos');
 }
 
+async function saveComprado(){
+  var v=function(id){var x=document.getElementById(id);return x?String(x.value||''):'';};
+  var mid=v('nc_mat'),nombre=v('nc_nombre').trim(),q=parseFloat(v('nc_q')||'0'),unit=v('nc_u')||'u',fecha=v('nc_fecha')||td();
+  if(!mid&&!nombre){toast('Seleccioná un material o escribí el nombre','var(--red)');return;}
+  if(!q||q<=0){toast('Cantidad obligatoria','var(--red)');return;}
+  if(!D.matIngresos)D.matIngresos=[];
+  var matNombre=nombre;if(mid){var mat=D.materiales.find(function(m){return m.id===mid;});if(mat)matNombre=matNombre||mat.name;}
+  D.matIngresos.push({id:uid(),projectId:S.proj,materialId:mid||null,matNombre:matNombre,qty:q,unit:unit,
+    unitEsNueva:_matUnitAt((D.materiales||[]).find(function(_m){return _m.id===mid;}),fecha).nueva,proveedor:v('nc_prov'),grupo:v('nc_grupo').trim()||null,
+    fecha:fecha,fechaCompra:fecha,observations:v('nc_obs'),estado:'comprado',date:td(),updatedAt:nw()});
+  audit('matIngresos','comprado',matNombre);
+  sv();closeM('newCompradoM');render();
+  toast('Registrado en Comprados','#10b981');
+}
+// ── Foto del ticket → lista de materiales comprados (IA de Claude) ──
+// Usa la misma clave que el asistente de ObraGestión (están en el mismo sitio).
+var _IA_KEY_LS='obragestion_ai_key';
+function leerTicketComprado(){
+  var k='';try{k=localStorage.getItem(_IA_KEY_LS)||'';}catch(_){}
+  if(!k){_iaPedirClave();return;}
+  var i=document.createElement('input');i.type='file';i.accept='image/*';
+  i.onchange=function(){if(i.files&&i.files[0])_ticketProcesar(i.files[0]);};
+  i.click();
+}
+function _iaPedirClave(){
+  document.getElementById('iaKeyM')?.remove();
+  var d=document.createElement('div');d.className='mo open';d.id='iaKeyM';
+  d.innerHTML='<div class="mo-c" style="max-width:440px"><div class="mo-h"><h3>🔑 Clave de la IA</h3><button class="tbtn" onclick="document.getElementById(\'iaKeyM\').remove()">'+I.x+'</button></div>'
+    +'<div class="ts tc3 mb-8" style="line-height:1.5">Para leer el ticket se usa la IA de Claude, con la misma clave del asistente de ObraGestión. En este equipo todavía no está cargada: pegala una vez y queda guardada acá (sirve también para ObraGestión).</div>'
+    +'<input class="fi" id="ia_k" type="password" autocomplete="off" placeholder="sk-ant-…">'
+    +'<button class="btn btn-p btn-w mt-8" onclick="_iaGuardarClave()">Guardar y seguir</button></div>';
+  document.body.appendChild(d);
+}
+function _iaGuardarClave(){
+  var k=String((document.getElementById('ia_k')||{}).value||'').trim();
+  if(k.length<20){toast('La clave parece incompleta','var(--orange)',2500);return;}
+  try{localStorage.setItem(_IA_KEY_LS,k);}catch(_){}
+  document.getElementById('iaKeyM')?.remove();
+  leerTicketComprado();
+}
+async function _ticketProcesar(file){
+  toast('Leyendo el ticket…','var(--pri)',4000);
+  var du=await new Promise(function(ok){var fr=new FileReader();fr.onload=function(){ok(fr.result);};fr.readAsDataURL(file);});
+  try{du=await compressImage(du,1800,0.85);}catch(_){}
+  var b64=String(du).split(',')[1],k='';try{k=localStorage.getItem(_IA_KEY_LS)||'';}catch(_){}
+  var prompt='Esta es la foto de un ticket, factura o remito de compra de materiales de construcción (Argentina). '
+    +'Devolvé SOLO un JSON, sin texto alrededor, con esta forma: {"proveedor":"","fecha":"AAAA-MM-DD","numero":"","total":0,"items":[{"nombre":"","cantidad":0,"unidad":"","precio":0,"subtotal":0}]}. '
+    +'Un ítem por renglón de material. Unidad: u, m, m2, m3, kg, bolsa, rollo, lt, caja, barra, etc. según el ticket; si no dice, "u". Números sin separador de miles, con punto decimal. Lo que no se lea, vacío o 0.';
+  var j=null;
+  try{
+    var r=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',
+      headers:{'Content-Type':'application/json','x-api-key':k,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},
+      body:JSON.stringify({model:'claude-sonnet-5-5',max_tokens:4000,messages:[{role:'user',content:[{type:'image',source:{type:'base64',media_type:'image/jpeg',data:b64}},{type:'text',text:prompt}]}]})});
+    if(r.status===401){try{localStorage.removeItem(_IA_KEY_LS);}catch(_){}toast('La clave de la IA no funciona: cargala de nuevo','var(--red)',5000);_iaPedirClave();return;}
+    if(!r.ok)throw new Error('la IA respondió '+r.status);
+    var data=await r.json(),txt=(data.content||[]).filter(function(c){return c.type==='text';}).map(function(c){return c.text;}).join('\n');
+    var m=txt.match(/\{[\s\S]*\}/);j=m?JSON.parse(m[0]):null;
+  }catch(e){toast('No se pudo leer el ticket: '+((e&&e.message)||e),'var(--red)',6000);return;}
+  if(!j||!Array.isArray(j.items)||!j.items.length){toast('No encontré materiales en la foto. Probá con una foto más nítida o cargalos por lista.','var(--orange)',6000);return;}
+  _ticketRevisar(j,du);
+}
+function _ticketUnidad(u){
+  u=String(u||'').toLowerCase().replace(/\.$/,'').trim();
+  var hit=(UNI||[]).find(function(x){return String(x).toLowerCase()===u;});
+  return hit||(u?u:'u');
+}
+function _ticketMatSug(nombre){
+  var n=_normTxt(nombre||'');if(!n)return '';
+  var ms=(D.materiales||[]).filter(function(m){return m.projectId===S.proj;});
+  var m=ms.find(function(x){var a=_normTxt(x.name||'');return a&&(a===n||n.indexOf(a)>=0||a.indexOf(n)>=0);});
+  return m?m.id:'';
+}
+function _ticketRevisar(j,du){
+  window._ticket={j:j,du:du};
+  var ms=(D.materiales||[]).filter(function(m){return m.projectId===S.proj;});
+  var optM=function(sel){return '<option value="">— Sin cómputo —</option>'+ms.map(function(m){return '<option value="'+m.id+'"'+(m.id===sel?' selected':'')+'>'+esc(m.name)+'</option>';}).join('');};
+  document.getElementById('ticketM')?.remove();
+  var d=document.createElement('div');d.className='mo open';d.id='ticketM';
+  d.innerHTML='<div class="mo-c" style="max-width:560px"><div class="mo-h"><h3 style="color:#10b981">🛒 Revisá lo que leí del ticket</h3><button class="tbtn" onclick="document.getElementById(\'ticketM\').remove()">'+I.x+'</button></div>'
+    +'<div class="flex gap-8 mb-8" style="align-items:flex-start"><img src="'+du+'" style="width:70px;height:90px;object-fit:cover;border-radius:8px;border:1px solid var(--brd);flex:none">'
+    +'<div style="flex:1;min-width:0"><div class="fg" style="margin-bottom:6px"><label class="fl">Proveedor</label><input class="fi" id="tk_prov" value="'+esc(j.proveedor||'')+'"></div>'
+    +'<div class="fr"><div class="fg" style="margin-bottom:0"><label class="fl">Fecha de compra</label><input class="fi" id="tk_fecha" type="date" value="'+esc(/^\d{4}-\d{2}-\d{2}$/.test(j.fecha||'')?j.fecha:td())+'"></div>'
+    +'<div class="fg" style="margin-bottom:0"><label class="fl">Grupo (opcional)</label><input class="fi" id="tk_grupo" list="tk_gl" placeholder="Eléctrico"><datalist id="tk_gl">'+_matGrupoNames().map(function(g){return '<option value="'+esc(g)+'">';}).join('')+'</datalist></div></div></div></div>'
+    +'<div class="txxs tc3 mb-4">'+j.items.length+' renglón(es)'+(j.total?' · total del ticket $'+(+j.total).toLocaleString('es-AR'):'')+'. Corregí lo que haga falta y destildá lo que no sea material.</div>'
+    +'<div style="max-height:46vh;overflow-y:auto;border:1px solid var(--brd);border-radius:10px">'
+    +j.items.map(function(it,i){
+      return '<div style="padding:8px 10px;border-bottom:1px solid var(--gray-ll)">'
+        +'<div class="flex items-center gap-6"><input type="checkbox" id="tk_ok'+i+'" checked style="width:18px;height:18px;flex:none"><input class="fi" id="tk_n'+i+'" value="'+esc(it.nombre||'')+'" style="margin:0;flex:1;min-width:0"></div>'
+        +'<div class="flex gap-6 mt-4" style="padding-left:24px"><input class="fi" id="tk_q'+i+'" type="number" step="any" inputmode="decimal" value="'+(parseFloat(it.cantidad)||'')+'" placeholder="Cant." style="margin:0;width:80px">'
+        +'<input class="fi" id="tk_u'+i+'" value="'+esc(_ticketUnidad(it.unidad))+'" style="margin:0;width:70px">'
+        +'<select class="fs" id="tk_m'+i+'" style="margin:0;flex:1;min-width:0;font-size:12px">'+optM(_ticketMatSug(it.nombre))+'</select></div>'
+        +(it.subtotal||it.precio?'<div class="txxs tc3" style="padding-left:24px;margin-top:2px">'+(it.precio?'$'+(+it.precio).toLocaleString('es-AR')+' c/u':'')+(it.subtotal?' · $'+(+it.subtotal).toLocaleString('es-AR'):'')+'</div>':'')
+        +'</div>';
+    }).join('')
+    +'</div><button class="btn btn-w mt-8" style="background:#10b981;color:#fff" onclick="_ticketCargar()">✓ Cargar en Comprados</button></div>';
+  document.body.appendChild(d);
+}
+async function _ticketCargar(){
+  var t=window._ticket;if(!t)return;
+  var v=function(id){var x=document.getElementById(id);return x?String(x.value||'').trim():'';};
+  var prov=v('tk_prov'),fecha=v('tk_fecha')||td(),grupo=v('tk_grupo')||null,n=0,primero=null;
+  var foto=t.du;
+  if(GD.idbReady){var imgId='img_'+uid();try{await queueImageUpload(imgId,t.du,'ticket_'+fecha+'.jpg',S.proj,null);var ok=await idbGet('images',imgId);if(ok&&ok.data){foto='[foto:'+imgId+']';GD._fotosEnCola=true;}}catch(_){}}
+  if(!D.matIngresos)D.matIngresos=[];
+  t.j.items.forEach(function(it,i){
+    if(!(document.getElementById('tk_ok'+i)||{}).checked)return;
+    var nom=v('tk_n'+i);if(!nom)return;
+    var reg={id:uid(),projectId:S.proj,materialId:v('tk_m'+i)||null,matNombre:nom,qty:parseFloat(v('tk_q'+i))||0,unit:v('tk_u'+i)||'u',
+      proveedor:prov,grupo:grupo,fecha:fecha,fechaCompra:fecha,estado:'comprado',
+      observations:'Cargado desde la foto del ticket'+(t.j.numero?' N° '+t.j.numero:''),date:td(),updatedAt:nw()};
+    if(!primero){reg.photos=[mkPhoto(foto,'Ticket')];primero=reg;}
+    D.matIngresos.push(reg);n++;
+  });
+  if(!n){toast('No quedó ningún renglón tildado','var(--orange)',2500);return;}
+  audit('matIngresos','comprado','Ticket: '+n+' materiales');
+  document.getElementById('ticketM')?.remove();sv();render();
+  toast(n+' materiales cargados en Comprados'+(grupo?' («'+grupo+'»)':''),'#10b981',3500);
+}
 function closeConfirmPed(){ var el=document.getElementById('confirmPedM'); if(el) el.remove(); }
 
 function confirmarPedido(pedidoId){
