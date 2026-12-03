@@ -13185,6 +13185,7 @@ function _cierreInformeHtml(pid,opt,fotos){
   }
   var ecoHtml=function(ec,titulo,marcaPriv){
     var r='<section><h2>'+titulo+'</h2><div class="tri"><div class="ok"><span>Ingresos</span><b>'+_cPesos(ec.ing)+'</b></div><div class="no"><span>Egresos</span><b>'+_cPesos(ec.egr)+'</b></div><div><span>Saldo</span><b style="color:'+(ec.saldo>=0?'#16a34a':'#dc2626')+'">'+_cPesos(ec.saldo)+'</b></div></div>';
+    r+=_rendirPdfHtml(pid);
     var rs=Object.entries(ec.rubros).sort(function(a,b){return b[1].monto-a[1].monto;});
     if(rs.length){
       r+='<h3>Distribución de egresos por rubro e ítem</h3><table><tr><th>Rubro / ítem</th><th class="n">Monto</th><th class="n">% egresos</th></tr>';
@@ -13199,7 +13200,7 @@ function _cierreInformeHtml(pid,opt,fotos){
     r+='<h3>Movimientos ('+ec.items.length+')</h3><table><tr><th>Fecha</th><th>Concepto</th><th>Proveedor</th><th>Rubro / ítem</th><th class="n">Monto</th></tr>';
     ec.items.forEach(function(e){
       var ing=e.tipo==='ingreso';
-      r+='<tr><td>'+fmt(e.fecha||e.date)+'</td><td>'+(marcaPriv&&e.interno?'🔒 ':'')+esc(e.concepto||'')+(e.detalle?'<div class="mut">'+esc(e.detalle)+'</div>':'')+'</td><td>'+esc(e.proveedor||'')+'</td><td>'+esc(e.rubro||'')+(_ecoItemTexto(e)?'<div class="mut">'+esc(_ecoItemTexto(e))+'</div>':'')+'</td><td class="n" style="color:'+(ing?'#16a34a':'#dc2626')+'">'+(ing?'+':'-')+_cPesos(e.monto)+'</td></tr>';
+      r+='<tr><td>'+fmt(e.fecha||e.date)+'</td><td>'+(marcaPriv&&e.interno?'🔒 ':'')+esc(e.concepto||'')+_rendirPdfPastilla(e)+(e.detalle?'<div class="mut">'+esc(e.detalle)+'</div>':'')+'</td><td>'+esc(e.proveedor||'')+'</td><td>'+esc(e.rubro||'')+(_ecoItemTexto(e)?'<div class="mut">'+esc(_ecoItemTexto(e))+'</div>':'')+'</td><td class="n" style="color:'+(ing?'#16a34a':'#dc2626')+'">'+(ing?'+':'-')+_cPesos(e.monto)+'</td></tr>';
     });
     r+='</table>';
     var fac=ec.items.filter(function(e){return e.imagen&&src(e.imagen)&&/^data:image/.test(src(e.imagen));});
@@ -16397,6 +16398,47 @@ function _rendirStrip(it){
   return '<div onclick="event.stopPropagation();rendirMovimiento(\''+it.id+'\')" title="'+cfg.tit+'" style="position:absolute;top:0;right:0;bottom:0;width:24px;cursor:pointer;display:flex;align-items:center;justify-content:center;background:'+cfg.bg+';border-left:1px solid '+cfg.bd+';border-radius:0 var(--r,10px) var(--r,10px) 0">'
     +'<span style="writing-mode:vertical-rl;transform:rotate(180deg);font-size:9px;font-weight:800;letter-spacing:1.2px;color:'+cfg.col+';white-space:nowrap;user-select:none">'+cfg.t+'</span></div>';
 }
+// ── En los PDF: lo que está a rendir y lo que queda a favor del propietario ──
+function _rendirPdfPastilla(e){
+  if(!e||!e.rendir)return '';
+  var ab=e.rendir.estado!=='rendido',pd=_rendirPend(e);
+  var t=ab?'A RENDIR':Math.abs(pd)>=0.01?(pd>0?'RENDIDO · A FAVOR PROP. $'+(+pd).toLocaleString('es-AR'):'RENDIDO · TE DEBEN $'+(-pd).toLocaleString('es-AR')):'RENDIDO';
+  var c=ab?['#ede9fe','#c4b5fd','#6d28d9']:Math.abs(pd)>=0.01?['#dbeafe','#93c5fd','#1d4ed8']:['#f1f5f9','#e2e8f0','#64748b'];
+  return ' <span style="display:inline-block;white-space:nowrap;vertical-align:middle;font-size:6.5pt;background:'+c[0]+';border:1px solid '+c[1]+';border-radius:8px;padding:0 5px;color:'+c[2]+';font-weight:700">💵 '+t+'</span>';
+}
+function _rendirPdfHtml(pid){
+  var eco=(D.economia||[]).filter(function(e){return e&&e.projectId===pid;});
+  var ab=eco.filter(function(e){return e.rendir&&e.rendir.estado!=='rendido';});
+  var rd=eco.filter(function(e){return e.rendir&&e.rendir.estado==='rendido'&&Math.abs(_rendirPend(e))>=0.01;});
+  var an=eco.filter(function(e){return e.tipo==='ingreso'&&e.anticipo&&e.anticipoEstado!=='cerrado';}).map(function(a){return {a:a,c:_anticipoCuenta(a)};}).filter(function(x){return Math.abs(x.c.dif)>=0.01;});
+  if(!ab.length&&!rd.length&&!an.length)return '';
+  var p2=function(n){return '$'+(+n||0).toLocaleString('es-AR',{minimumFractionDigits:2,maximumFractionDigits:2});};
+  var fila=function(t,d){return '<div style="padding:4px 0;border-top:1px solid rgba(0,0,0,.06)"><b>'+esc(t)+'</b><div style="font-size:8pt;color:#475569">'+d+'</div></div>';};
+  var h='';
+  if(ab.length){
+    var tA=ab.reduce(function(s,e){return s+(parseFloat(e.rendir.entregado)||0);},0);
+    h+='<div style="background:#f5f3ff;border-left:4px solid #7c3aed;border-radius:4px;padding:7px 10px;margin-bottom:8px;font-size:9pt;page-break-inside:avoid">'
+      +'<b style="color:#6d28d9;font-size:9.5pt;text-transform:uppercase;letter-spacing:.4px">💵 A rendir cuenta: '+p2(tA)+'</b>'
+      +'<div style="font-size:8pt;color:#475569;margin:2px 0 4px">Dinero entregado por el propietario para compras, pendiente de rendición.</div>'
+      +ab.map(function(e){var r=e.rendir;return fila(r.para||String(e.concepto||'').replace(/^A rendir — /,''),'Entregado '+p2(r.entregado)+' el '+fmt(r.fechaEntrega||e.fecha)+(r.medio||e.medioPago?' ('+esc(e.medioPago||'')+')':'')+' · pendiente de rendir');}).join('')
+      +'</div>';
+  }
+  if(rd.length||an.length){
+    var fav=rd.reduce(function(s,e){return s+Math.max(0,_rendirPend(e));},0)+an.reduce(function(s,x){return s+Math.max(0,x.c.dif);},0);
+    var deb=rd.reduce(function(s,e){return s+Math.max(0,-_rendirPend(e));},0)+an.reduce(function(s,x){return s+Math.max(0,-x.c.dif);},0);
+    h+='<div style="background:#eff6ff;border-left:4px solid #1d4ed8;border-radius:4px;padding:7px 10px;margin-bottom:10px;font-size:9pt;page-break-inside:avoid">'
+      +(fav?'<b style="color:#1d4ed8;font-size:9.5pt;text-transform:uppercase;letter-spacing:.4px">A favor del propietario: '+p2(fav)+'</b>':'')
+      +(deb?'<div><b style="color:#c2410c;font-size:9.5pt;text-transform:uppercase;letter-spacing:.4px">Gastado de más (a reintegrar): '+p2(deb)+'</b></div>':'')
+      +'<div style="font-size:8pt;color:#475569;margin:2px 0 4px">Diferencias de lo rendido, pendientes de aplicar o devolver:</div>'
+      +rd.map(function(e){var r=e.rendir,pd=_rendirPend(e),ap=(r.aplicaciones||[]);
+        return fila(e.concepto||'Compra','Para '+esc(r.para||'')+' · entregado '+p2(r.entregado)+' · gastado '+p2(r.gastado)
+          +(ap.length?' · '+ap.map(function(a){return a.modo==='devuelto'?'devuelto '+p2(a.monto):'aplicado '+p2(a.monto)+' como «'+esc(a.concepto||'')+'»';}).join(' · '):'')
+          +' · <b style="color:'+(pd>0?'#1d4ed8':'#c2410c')+'">'+(pd>0?'saldo a favor del propietario '+p2(pd):'gastado de más '+p2(-pd))+'</b>');}).join('')
+      +an.map(function(x){return fila(x.a.concepto||'Anticipo','Anticipo recibido '+p2(x.c.rec)+' · gastado '+p2(x.c.gast)+' · <b style="color:'+(x.c.dif>0?'#1d4ed8':'#c2410c')+'">'+(x.c.dif>0?'saldo a favor del propietario '+p2(x.c.dif):'gastado de más '+p2(-x.c.dif))+'</b>');}).join('')
+      +'</div>';
+  }
+  return h;
+}
 function _rendirResumenAbiertos(){
   var l=pf('economia').filter(function(e){return e.rendir&&e.rendir.estado!=='rendido';});
   if(!l.length)return '';
@@ -16778,7 +16820,7 @@ function exportEcoPDF(includeDistrib,includeRubroCol,includeMetros,privados,incl
     var rubroTd=includeRubroCol?'<td style="padding:3px 4px;border-bottom:1px solid #eee;font-size:7pt;color:#475569">'+(e.rubro||'')+(_ecoItemTexto(e)?'<br><span style="color:#94a3b8">'+esc(_ecoItemTexto(e))+'</span>':'')+'</td>':'';
     return '<tr>'
       +'<td style="padding:3px 4px;border-bottom:1px solid #eee;font-size:7.5pt">'+fmt(e.fecha||e.date)+'</td>'
-      +'<td style="padding:3px 4px;border-bottom:1px solid #eee;font-size:7.5pt">'+(_compN[e.id]?'<span style="background:#0891b2;color:#fff;border-radius:3px;padding:0 3px;font-size:6.5pt;font-weight:700;margin-right:3px">📎 '+_compN[e.id]+'</span>':'')+(e.concepto||'')+_pdfPastillaColab(e)+(e.tipo==='egreso'&&e.reintegro==='pendiente'?' <span style="display:inline-block;white-space:nowrap;vertical-align:middle;font-size:6.5pt;background:#ffedd5;border:1px solid #fdba74;border-radius:8px;padding:0 5px;color:#c2410c;font-weight:700">A REINTEGRAR</span>':e.tipo==='egreso'&&e.reintegro==='reintegrado'?' <span style="display:inline-block;white-space:nowrap;vertical-align:middle;font-size:6.5pt;background:#f0fdf4;border:1px solid #bbf7d0;border-radius:8px;padding:0 5px;color:#16a34a;font-weight:600">✓ REINTEGRADO</span>':'')+(e.detalle?'<br><span style="color:#94a3b8;font-size:6.5pt">'+e.detalle+'</span>':'')+'</td>'
+      +'<td style="padding:3px 4px;border-bottom:1px solid #eee;font-size:7.5pt">'+(_compN[e.id]?'<span style="background:#0891b2;color:#fff;border-radius:3px;padding:0 3px;font-size:6.5pt;font-weight:700;margin-right:3px">📎 '+_compN[e.id]+'</span>':'')+(e.concepto||'')+_pdfPastillaColab(e)+_rendirPdfPastilla(e)+(e.tipo==='egreso'&&e.reintegro==='pendiente'?' <span style="display:inline-block;white-space:nowrap;vertical-align:middle;font-size:6.5pt;background:#ffedd5;border:1px solid #fdba74;border-radius:8px;padding:0 5px;color:#c2410c;font-weight:700">A REINTEGRAR</span>':e.tipo==='egreso'&&e.reintegro==='reintegrado'?' <span style="display:inline-block;white-space:nowrap;vertical-align:middle;font-size:6.5pt;background:#f0fdf4;border:1px solid #bbf7d0;border-radius:8px;padding:0 5px;color:#16a34a;font-weight:600">✓ REINTEGRADO</span>':'')+(e.detalle?'<br><span style="color:#94a3b8;font-size:6.5pt">'+e.detalle+'</span>':'')+'</td>'
       +'<td style="padding:3px 4px;border-bottom:1px solid #eee;font-size:7.5pt">'+(e.medioPago||'')+'</td>'
       +'<td style="padding:3px 4px;border-bottom:1px solid #eee;font-size:7.5pt">'+(e.proveedor||'')+'</td>'
       +rubroTd
@@ -16891,6 +16933,7 @@ function exportEcoPDF(includeDistrib,includeRubroCol,includeMetros,privados,incl
     +'<div class="res-card" style="background:'+(saldo>=0?'#f0fdf4':'#fef2f2')+'"><div class="lbl">Saldo</div><div class="val" style="color:'+(saldo>=0?'#16a34a':'#dc2626')+';font-size:12pt">'+(saldo<0?'-':'')+'$'+_f2(Math.abs(saldo))+'</div></div>'
     +'</div>'
     +(function(){var _r=items.filter(function(e){return e.tipo==='egreso'&&e.reintegro==='pendiente';});if(!_r.length)return '';var _t=_r.reduce(function(s2,e){return s2+(parseFloat(e.monto)||0);},0);return '<div style="background:#fff7ed;border-left:4px solid #f97316;border-radius:4px;padding:7px 10px;margin-bottom:10px;font-size:9pt"><b style="color:#c2410c;font-size:9.5pt;text-transform:uppercase;letter-spacing:.6px">A reintegrar al profesional: $'+_f2(_t)+'</b> <span style="color:#64748b">('+_r.length+' gasto'+(_r.length>1?'s':'')+' marcado'+(_r.length>1?'s':'')+' A REINTEGRAR)</span></div>';})()
+    +_rendirPdfHtml(p&&p.id)
     +'<table><tr><th>Fecha</th><th>Concepto</th><th>Medio</th><th>Proveedor</th>'+rubroTh+'<th style="text-align:right">Monto</th><th class="th-bal" style="text-align:right">Saldo acum.</th></tr>'+rows+'</table>'
     +(_comps.length?'<div style="margin-top:16px"><h2 style="font-size:9pt;color:#0891b2;border-bottom:1px solid #e5e7eb;padding-bottom:3px;margin-bottom:8px;text-transform:uppercase;letter-spacing:.5px">📎 Comprobantes ('+_comps.length+')</h2>'
       +_comps.map(function(c,i){var e=c.e,esI=e.tipo==='ingreso';
