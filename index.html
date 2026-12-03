@@ -13976,7 +13976,7 @@ function rEconomia(mc,p){
     return `<div class="card" id="eco_item_${item.id}" style="padding:12px;${_reintPad(item)}${_chatTinte("economia",item.id)}border-left:3px solid ${col};${item.id===S.ecoResalt?'outline:2px solid var(--cyan);':''}">${_reintegroStrip(item)}
       <div class="flex justify-between items-start mb-4">
         <div class="flex-1">
-          <div class="ts fw6">${item.concepto||'Sin concepto'}${_notaBadge('economia',item.id,'detalle')}${_desdeNotaTag(item)}${_chatBtns('economia',item)}${item.interno?' <span style="font-size:9px;background:#f1f5f9;border-radius:3px;padding:1px 4px;color:#64748b;white-space:nowrap">&#x1F512; Priv.</span>':''}${(item.sourceType==='formulario'||_esDot)?' <span style="font-size:9px;background:#f0fdf4;border:1px solid #bbf7d0;border-radius:9px;padding:1px 6px;color:#16a34a;white-space:nowrap;display:inline-block;vertical-align:middle">'+(_esDot?'&#x1F4BB; DOT':'&#x1F464; '+(item.cargadoPor||item.sourceName||''))+'</span>':''}</div>
+          <div class="ts fw6">${item.concepto||'Sin concepto'}${_rendirBadge(item)}${_notaBadge('economia',item.id,'detalle')}${_desdeNotaTag(item)}${_chatBtns('economia',item)}${item.interno?' <span style="font-size:9px;background:#f1f5f9;border-radius:3px;padding:1px 4px;color:#64748b;white-space:nowrap">&#x1F512; Priv.</span>':''}${(item.sourceType==='formulario'||_esDot)?' <span style="font-size:9px;background:#f0fdf4;border:1px solid #bbf7d0;border-radius:9px;padding:1px 6px;color:#16a34a;white-space:nowrap;display:inline-block;vertical-align:middle">'+(_esDot?'&#x1F4BB; DOT':'&#x1F464; '+(item.cargadoPor||item.sourceName||''))+'</span>':''}</div>
           <div class="txxs tc3 mt-2">${fmts(item.fecha||item.date)} | ${item.medioPago||''} ${item.proveedor?`| <strong>${item.proveedor}</strong>`:''} ${(item.rubro||_ecoItemTexto(item))?`<span style="background:#f1f5f9;border-radius:3px;padding:1px 5px;margin-left:2px;color:#475569">${item.rubro||'Sin rubro'}${_ecoItemTexto(item)?' / '+_ecoItemTexto(item):''}</span>`:''}</div>
         </div>
         <div class="fw8" style="color:${col};font-size:15px;flex-shrink:0;margin-left:8px">${sign}$${(parseFloat(item.monto)||0).toLocaleString('es-AR')}</div>
@@ -14210,7 +14210,7 @@ function renderEcoItems(){
     return `<div class="card" id="eco_item_${item.id}" style="padding:12px;${_reintPad(item)}${_chatTinte("economia",item.id)}border-left:3px solid ${col};${item.id===S.ecoResalt?'outline:2px solid var(--cyan);':''  }">${_reintegroStrip(item)}
       <div class="flex justify-between items-start mb-4">
         <div class="flex-1">
-          <div class="ts fw6">${item.concepto||'Sin concepto'}${_notaBadge('economia',item.id,'detalle')}${_desdeNotaTag(item)}${_chatBtns('economia',item)}${item.interno?' <span style="font-size:9px;background:#f1f5f9;border-radius:3px;padding:1px 4px;color:#64748b;white-space:nowrap">&#x1F512; Priv.</span>':''}${(item.sourceType==='formulario'||_esDot)?' <span style="font-size:9px;background:#f0fdf4;border:1px solid #bbf7d0;border-radius:9px;padding:1px 6px;color:#16a34a;white-space:nowrap;display:inline-block;vertical-align:middle">'+(_esDot?'&#x1F4BB; DOT':'&#x1F464; '+(item.cargadoPor||item.sourceName||''))+'</span>':''}</div>
+          <div class="ts fw6">${item.concepto||'Sin concepto'}${_rendirBadge(item)}${_notaBadge('economia',item.id,'detalle')}${_desdeNotaTag(item)}${_chatBtns('economia',item)}${item.interno?' <span style="font-size:9px;background:#f1f5f9;border-radius:3px;padding:1px 4px;color:#64748b;white-space:nowrap">&#x1F512; Priv.</span>':''}${(item.sourceType==='formulario'||_esDot)?' <span style="font-size:9px;background:#f0fdf4;border:1px solid #bbf7d0;border-radius:9px;padding:1px 6px;color:#16a34a;white-space:nowrap;display:inline-block;vertical-align:middle">'+(_esDot?'&#x1F4BB; DOT':'&#x1F464; '+(item.cargadoPor||item.sourceName||''))+'</span>':''}</div>
           <div class="txxs tc3 mt-2">${fmts(item.fecha||item.date)} | ${item.medioPago||''} ${item.proveedor?`| <strong>${item.proveedor}</strong>`:''} ${(item.rubro||_ecoItemTexto(item))?`<span style="background:#f1f5f9;border-radius:3px;padding:1px 5px;margin-left:2px;color:#475569">${item.rubro||'Sin rubro'}${_ecoItemTexto(item)?' / '+_ecoItemTexto(item):''}</span>`:''}</div>
         </div>
         <div class="fw8" style="color:${col};font-size:15px;flex-shrink:0;margin-left:8px">${sign}$${(parseFloat(item.monto)||0).toLocaleString('es-AR')}</div>
@@ -16211,9 +16211,9 @@ function _pdfPastillaColab(e){
 // Gastos que pagó el profesional (o la caja chica) y que el propietario tiene que
 // devolver. Se marcan con la franja vertical del costado: A REINTEGRAR → REINTEGRADO.
 // "Registrar pago" asienta el ingreso por el total y los marca como reintegrados.
-function _reintPad(it){return it&&(it.tipo==='egreso'||it.tipo==='ingreso')?'position:relative;padding-right:36px;':'';}
+function _reintPad(it){return it&&(it.tipo==='egreso'||(it.tipo==='ingreso'&&it.anticipo))?'position:relative;padding-right:36px;':'';}
 function _reintegroStrip(it){
-  if(it&&it.tipo==='ingreso')return _anticipoStrip(it);
+  if(it&&it.tipo==='ingreso')return it.anticipo?_anticipoStrip(it):'';
   if(it&&it.tipo==='egreso'&&it.anticipoId&&_anticipoDe(it))return _anticipoStripGasto(it);
   if(it&&it.tipo==='egreso'&&it.rendir)return _rendirStrip(it);
   if(!it||it.tipo!=='egreso')return '';
@@ -16263,6 +16263,13 @@ function marcarAnticipo(id){
 var _REN={col:'#7c3aed',bg:'#ede9fe',bd:'#c4b5fd',fondo:'#f5f3ff'};
 function _rendirAplicado(e){return ((e.rendir&&e.rendir.aplicaciones)||[]).reduce(function(s,a){return s+(parseFloat(a.monto)||0);},0);}
 function _rendirPend(e){var r=e.rendir||{};if(r.estado!=='rendido')return 0;return Math.round(((parseFloat(r.entregado)||0)-(parseFloat(r.gastado)||0)-_rendirAplicado(e))*100)/100;}
+function _rendirBadge(it){
+  if(!it||!it.rendir)return '';
+  var r=it.rendir,pd=_rendirPend(it),ab=r.estado!=='rendido';
+  var t=ab?'💵 A rendir':Math.abs(pd)>=0.01?(pd>0?'💵 Rendido · les debés '+_pesos2(pd):'💵 Rendido · te deben '+_pesos2(-pd)):'💵 Rendido';
+  var c=ab?_REN:Math.abs(pd)>=0.01?_ANT:{bg:'#f1f5f9',col:'#64748b',bd:'#e2e8f0'};
+  return ' <span onclick="event.stopPropagation();rendirMovimiento(\''+it.id+'\')" title="Tocá para rendir o ver la rendición" style="cursor:pointer;font-size:9.5px;background:'+c.bg+';border:1px solid '+c.bd+';border-radius:9px;padding:1px 7px;color:'+c.col+';font-weight:700;white-space:nowrap;display:inline-block;vertical-align:middle">'+t+'</span>';
+}
 function _rendirStrip(it){
   var r=it.rendir,ab=r.estado!=='rendido',pd=_rendirPend(it);
   var cfg=ab?{bg:_REN.bg,col:_REN.col,bd:_REN.bd,t:'A RENDIR',tit:'Plata entregada a rendir. Tocá para rendir la compra'}
@@ -16323,7 +16330,14 @@ function rendirMovimiento(id){
     +'<div class="fr"><div class="fg"><label class="fl">Monto gastado</label><input class="fi" id="rr_m" type="number" inputmode="decimal" step="any" value="'+(ren?r.gastado:'')+'" placeholder="'+r.entregado+'" oninput="_rendirDif()"></div>'
     +'<div class="fg"><label class="fl">Fecha de la compra</label><input class="fi" id="rr_f" type="date" value="'+esc(ren?(e.fecha||td()):td())+'"></div></div>'
     +'<div class="fg"><label class="fl">Proveedor</label><input class="fi" id="rr_p" value="'+esc(e.proveedor||'')+'"></div>'
-    +'<div id="rr_dif" class="ts fw7 mb-8" data-ent="'+r.entregado+'" data-apl="'+_rendirAplicado(e)+'"></div>'
+    +'<div id="rr_dif" class="ts fw7 mb-6" data-ent="'+r.entregado+'" data-apl="'+_rendirAplicado(e)+'"></div>'
+    +'<div id="rr_que" style="display:none;border:1px solid var(--brd);border-radius:10px;padding:8px 10px;margin-bottom:8px">'
+      +'<div class="txxs tc3 fw6 mb-4" style="text-transform:uppercase;letter-spacing:.05em">¿Qué pasa con la diferencia?</div>'
+      +'<label class="flex items-center gap-8 ts" style="padding:4px 0;cursor:pointer"><input type="radio" name="rr_q" value="aplicar" onchange="_rendirQue()" style="width:18px;height:18px">Me la quedo como pago de…</label>'
+      +'<input class="fi" id="rr_ac" placeholder="Anticipo del certificado 3" style="display:none;margin:2px 0 6px 26px;width:calc(100% - 26px)">'
+      +'<label class="flex items-center gap-8 ts" style="padding:4px 0;cursor:pointer"><input type="radio" name="rr_q" value="devolver" onchange="_rendirQue()" style="width:18px;height:18px">La devuelvo al propietario</label>'
+      +'<label class="flex items-center gap-8 ts" style="padding:4px 0;cursor:pointer"><input type="radio" name="rr_q" value="despues" checked onchange="_rendirQue()" style="width:18px;height:18px">Lo decido después (queda a favor del propietario)</label>'
+    +'</div>'
     +(hist?'<div class="txxs tc3 fw6 mt-4">Aplicaciones de la diferencia</div>'+hist:'')
     +'<button class="btn btn-w mt-8" style="background:'+_REN.col+';color:#fff" onclick="_rendirOk(\''+id+'\')">'+(ren?'Guardar cambios':'✓ Rendir')+'</button>'
     +(ren&&pd>0?'<button class="btn btn-w mt-6" style="background:'+_ANT.col+';color:#fff" onclick="aplicarDiferencia(\''+id+'\')">Aplicar la diferencia ('+_pesos2(pd)+')</button>':'')
@@ -16335,7 +16349,12 @@ function _rendirDif(){
   var g=parseFloat((document.getElementById('rr_m')||{}).value);
   if(!(g>=0)){el.textContent='';return;}
   var d=Math.round(((+el.dataset.ent)-g-(+el.dataset.apl))*100)/100;
-  el.innerHTML=d>0?'<span style="color:#1d4ed8">Diferencia: les debés '+_pesos2(d)+' (queda a favor del propietario)</span>':d<0?'<span style="color:#c2410c">Gastaste '+_pesos2(-d)+' más de lo entregado (te deben)</span>':'<span style="color:var(--green)">Sin diferencia</span>';
+  var q=document.getElementById('rr_que');if(q)q.style.display=d>0?'':'none';
+  el.innerHTML=d>0?'<span style="color:#1d4ed8">Diferencia: les debés '+_pesos2(d)+'</span>':d<0?'<span style="color:#c2410c">Gastaste '+_pesos2(-d)+' más de lo entregado (te deben)</span>':'<span style="color:var(--green)">Sin diferencia</span>';
+}
+function _rendirQue(){
+  var x=document.querySelector('input[name="rr_q"]:checked'),i=document.getElementById('rr_ac');
+  if(i){i.style.display=x&&x.value==='aplicar'?'':'none';if(x&&x.value==='aplicar')i.focus();}
 }
 function _rendirOk(id){
   var e=(D.economia||[]).find(function(x){return x.id===id;});if(!e||!e.rendir)return;
@@ -16343,15 +16362,20 @@ function _rendirOk(id){
   var t=v('rr_t'),g=parseFloat(v('rr_m'));
   if(!t){toast('Falta el título','var(--orange)',2500);return;}
   if(!(g>=0)){toast('Falta el monto gastado','var(--orange)',2500);return;}
+  var _q=(document.querySelector('input[name="rr_q"]:checked')||{}).value||'despues',_ac=v('rr_ac');
+  if(_q==='aplicar'&&!_ac){toast('Escribí en concepto de qué te la quedás','var(--orange)',3000);return;}
   var r=e.rendir,eraAbierto=r.estado!=='rendido';
   e.concepto=t;e.monto=g;e.fecha=v('rr_f')||e.fecha;if(v('rr_p'))e.proveedor=v('rr_p');
   r.gastado=g;r.estado='rendido';r.fechaRendicion=td();
   var d=_rendirPend(e);
   e.detalle=String(e.detalle||'').replace(/\n?RENDICIÓN:[^\n]*/g,'')
-    +'\nRENDICIÓN: se entregaron '+_pesos2(r.entregado)+' y se gastaron '+_pesos2(g)+(d>0?' · diferencia de '+_pesos2(d)+' a favor del propietario, pendiente de aplicar':d<0?' · se gastaron '+_pesos2(-d)+' de más':' · sin diferencia')+'.';
+    +'\nRENDICIÓN: se entregaron '+_pesos2(r.entregado)+' y se gastaron '+_pesos2(g)+(d>0?' · diferencia de '+_pesos2(d)+' a favor del propietario'+(_q==='despues'?', pendiente de aplicar':''):d<0?' · se gastaron '+_pesos2(-d)+' de más':' · sin diferencia')+'.';
   e.updatedAt=nw();
   audit('economia','editar',(eraAbierto?'Rindió ':'Corrigió rendición ')+t);
-  document.getElementById('renM')?.remove();sv();render();
+  document.getElementById('renM')?.remove();
+  if(d>0&&_q==='aplicar'){_aplicarDif(e,_ac,d,td());sv();render();toast('Rendido ✓ y '+_pesos2(d)+' aplicados como «'+_ac+'»','var(--green)',3500);return;}
+  if(d>0&&_q==='devolver'){_devolverDif(e,d);sv();render();toast('Rendido ✓ y diferencia de '+_pesos2(d)+' devuelta','var(--green)',3500);return;}
+  sv();render();
   toast(d>0?'Rendido. Quedan '+_pesos2(d)+' a favor del propietario':'Rendido ✓','#7c3aed',3500);
 }
 function aplicarDiferencia(id){
@@ -16371,6 +16395,13 @@ function _aplicarDifOk(id){
   var c=v('ap_c'),m=parseFloat(v('ap_m')),f=v('ap_f')||td(),pd=_rendirPend(e);
   if(!c){toast('Escribí cómo se aplica','var(--orange)',2500);return;}
   if(!(m>0)||m>pd+0.01){toast('El monto tiene que ser mayor que cero y no más de '+_pesos2(pd),'var(--orange)',3500);return;}
+  _aplicarDif(e,c,m,f);
+  audit('economia','create','Aplicó diferencia a rendir: '+c);
+  document.getElementById('renM')?.remove();sv();render();
+  var q=_rendirPend(e);
+  toast('Aplicado ✓'+(q>0?' Quedan '+_pesos2(q)+' a favor':''),'var(--green)',3000);
+}
+function _aplicarDif(e,c,m,f){
   var nid=uid();
   D.economia.push({id:nid,projectId:e.projectId,tipo:'egreso',fecha:f,concepto:c,monto:m,medioPago:'Compensación',proveedor:'',
     detalle:'Pagado con la diferencia a favor del propietario de «'+(e.concepto||'')+'» ('+fmts(e.fecha||'')+'): se entregaron '+_pesos2(e.rendir.entregado)+', se gastaron '+_pesos2(e.rendir.gastado)+'.',
@@ -16378,18 +16409,17 @@ function _aplicarDifOk(id){
   (e.rendir.aplicaciones=e.rendir.aplicaciones||[]).push({monto:m,fecha:f,concepto:c,destinoId:nid,modo:'aplicado'});
   e.detalle=String(e.detalle||'')+'\nDIFERENCIA APLICADA: '+_pesos2(m)+' el '+fmts(f)+' como «'+c+'».';
   e.updatedAt=nw();
-  audit('economia','create','Aplicó diferencia a rendir: '+c);
-  document.getElementById('renM')?.remove();sv();render();
-  var q=_rendirPend(e);
-  toast('Aplicado ✓'+(q>0?' Quedan '+_pesos2(q)+' a favor':''),'var(--green)',3000);
+}
+function _devolverDif(e,m){
+  (e.rendir.aplicaciones=e.rendir.aplicaciones||[]).push({monto:m,fecha:td(),modo:'devuelto'});
+  e.detalle=String(e.detalle||'')+'\nDIFERENCIA DEVUELTA: '+_pesos2(m)+' el '+fmts(td())+'.';
+  e.updatedAt=nw();
 }
 function diferenciaDevuelta(id){
   var e=(D.economia||[]).find(function(x){return x.id===id;});if(!e||!e.rendir)return;
   var pd=_rendirPend(e);if(!(pd>0))return;
   if(!confirm('¿Le devolviste al propietario los '+_pesos2(pd)+'?'))return;
-  (e.rendir.aplicaciones=e.rendir.aplicaciones||[]).push({monto:pd,fecha:td(),modo:'devuelto'});
-  e.detalle=String(e.detalle||'')+'\nDIFERENCIA DEVUELTA: '+_pesos2(pd)+' el '+fmts(td())+'.';
-  e.updatedAt=nw();sv();render();
+  _devolverDif(e,pd);sv();render();
   toast('Anotado: diferencia devuelta','var(--green)',2500);
 }
 function _anticipoResumen(){
