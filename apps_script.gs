@@ -394,6 +394,7 @@ function instalarRespaldoAutomatico() {
 function completarZips() {
   try { _dotDrenarConLock(); } catch (err) {}
   try { _syncRespaldoDiario(); } catch (err) { console.warn('respaldo diario: ' + err); }
+  try { _syncArchivarLogs(); } catch (err) { console.warn('archivo de actividad: ' + err); }
   var raices = DriveApp.getFoldersByName(CARPETA_SISTEMA);
   if (!raices.hasNext()) return;
   var obras = raices.next().getFolders(), props = PropertiesService.getScriptProperties(), inicio = Date.now();
@@ -659,7 +660,7 @@ function _dotAplicarLote(archivo, l) {
     var marca = 'rdot' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
     d._revs = (Array.isArray(d._revs) ? d._revs : []).concat([marca]).slice(-100);
     d.lastSync = _dotAhora();
-    f.setContent(JSON.stringify(d, null, 2));
+    f.setContent(JSON.stringify(d));
     // Se confirma que nadie escribió encima, igual que hace la app
     Utilities.sleep(5000);
     var v = _dotLeerJSON(f);
@@ -854,4 +855,60 @@ function _syncRespaldarAhora(motivo) {
   var txt = '{"version":"9.0","tipo":"respaldo_version","backupDate":"' + _dotAhora() + '","reason":"' + m + '","data":' + f.getBlob().getDataAsString().replace(/^﻿/, '') + '}';
   var nuevo = carp.createFile(Utilities.newBlob(txt, 'application/json', nombre));
   return { id: nuevo.getId(), nombre: nombre, fecha: nuevo.getDateCreated().toISOString(), tam: nuevo.getSize() };
+}
+
+// ─── Archivo de la actividad vieja (que el archivo de datos no crezca sin fin) ───
+// Una vez por hora (desde completarZips): lo de más de 60 días del registro de
+// actividad (auditLog) y del historial de DOT (dotLog) pasa a archivos por mes en
+// SISTEMA_GESTION_OBRAS/🗄️ Actividad, y en los datos queda la fecha de corte
+// (logCorte). Cada equipo, al sincronizar, descarta lo anterior al corte, así
+// nadie lo vuelve a subir. Nada se borra: queda en esos archivos.
+var LOG_DIAS = 60;
+function _syncArchivarLogs() {
+  var s = _dotSistema();
+  if (!s) return 0;
+  var lock = LockService.getScriptLock();
+  if (!lock.tryLock(20000)) return 0;
+  try {
+    var f = _dotArchivoDatos();
+    for (var intento = 1; intento <= 3; intento++) {
+      var version = f.getLastUpdated().getTime(), d = _dotLeerJSON(f);
+      var corte = new Date(Date.now() - LOG_DIAS * 864e5).toISOString();
+      var porMes = {}, n = 0;
+      var separar = function (arr, campo, tipo) {
+        return (Array.isArray(arr) ? arr : []).filter(function (x) {
+          var t = String((x && (x[campo] || x.ts || x.timestamp || x.date)) || '');
+          if (!t || t >= corte) return true;
+          var mes = t.slice(0, 7);
+          (porMes[mes] = porMes[mes] || { auditLog: [], dotLog: [] })[tipo].push(x);
+          n++;
+          return false;
+        });
+      };
+      var aud = separar(d.auditLog, 'timestamp', 'auditLog'), dot = separar(d.dotLog, 'ts', 'dotLog');
+      if (!n) return 0;
+      var carp = _carpeta(s, '🗄️ Actividad');
+      Object.keys(porMes).forEach(function (mes) {
+        var nombre = 'actividad_' + mes + '.json', fa = _archivoPorNombre(carp, nombre), prev = { auditLog: [], dotLog: [] };
+        if (fa) { try { prev = _dotLeerJSON(fa); } catch (err) {} }
+        ['auditLog', 'dotLog'].forEach(function (k) {
+          var ya = {}; (prev[k] || []).forEach(function (x) { if (x && x.id) ya[x.id] = 1; });
+          prev[k] = (prev[k] || []).concat(porMes[mes][k].filter(function (x) { return !(x && x.id && ya[x.id]); }));
+        });
+        prev.mes = mes; prev.actualizado = _dotAhora();
+        var txt = JSON.stringify(prev);
+        if (fa) fa.setContent(txt); else carp.createFile(Utilities.newBlob(txt, 'application/json', nombre));
+      });
+      // Se guarda sólo si nadie escribió mientras tanto; si no, se vuelve a intentar
+      if (f.getLastUpdated().getTime() !== version) { Utilities.sleep(1500); continue; }
+      d.auditLog = aud; d.dotLog = dot;
+      d.logCorte = { fecha: corte, actualizado: _dotAhora() };
+      var marca = 'rarc' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+      d._revs = (Array.isArray(d._revs) ? d._revs : []).concat([marca]).slice(-100);
+      d.lastSync = _dotAhora();
+      f.setContent(JSON.stringify(d));
+      return n;
+    }
+    return 0;
+  } finally { lock.releaseLock(); }
 }

@@ -1174,7 +1174,7 @@ async function _saveViaScript(){
       }
       gen=GD._genCambio||0;
       limpio=buildCleanData();limpio._revs=revs.concat([rev]).slice(-100);
-      res=await _eqApi('sync_escribir',{base:ult.version,rev:rev,datos:JSON.stringify(limpio,null,2)});
+      res=await _eqApi('sync_escribir',{base:ult.version,rev:rev,datos:JSON.stringify(limpio)});
       if(res&&res.conflicto){GD._eqUlt=null;continue;}
       if(!res||!res.ok)throw new Error((res&&res.error)||'no se pudo guardar');
     }
@@ -1423,7 +1423,7 @@ async function _saveToDriveImpl() {
           }
         }
         _genSubido = GD._genCambio || 0;
-        _limpio = buildCleanData(); _limpio._revs = _revsLeidas.concat([_rev]).slice(-100); content = JSON.stringify(_limpio, null, 2);
+        _limpio = buildCleanData(); _limpio._revs = _revsLeidas.concat([_rev]).slice(-100); content = JSON.stringify(_limpio);
         const _verAhora = await _versionDrive(fileId);
         if (_verAhora !== _verLeida) {
           if (_intento < 3) { console.warn('Drive cambió durante el guardado; vuelvo a leer y mezclar'); continue; }
@@ -1431,7 +1431,7 @@ async function _saveToDriveImpl() {
         }
       } else {
         _genSubido = GD._genCambio || 0;
-        _limpio = buildCleanData(); _limpio._revs = [_rev]; content = JSON.stringify(_limpio, null, 2);
+        _limpio = buildCleanData(); _limpio._revs = [_rev]; content = JSON.stringify(_limpio);
       }
       break;
     }
@@ -3240,6 +3240,17 @@ function _silentMerge(driveData){
     D.serverCfg=driveData.serverCfg;changed=true;
   }
   if(driveData.dotCfg&&(!D.dotCfg||(driveData.dotCfg.updatedAt||'')>(D.dotCfg.updatedAt||''))){D.dotCfg=driveData.dotCfg;changed=true;}
+  // Actividad archivada por el script (más de 60 días): lo anterior al corte ya
+  // está en Drive (🗄️ Actividad) y no se vuelve a subir desde ningún equipo
+  var _lc=[driveData.logCorte&&driveData.logCorte.fecha,D.logCorte&&D.logCorte.fecha].filter(Boolean).sort().pop();
+  if(_lc){
+    if(!D.logCorte||D.logCorte.fecha!==_lc){D.logCorte=(driveData.logCorte&&driveData.logCorte.fecha===_lc)?driveData.logCorte:{fecha:_lc};changed=true;}
+    var _viejo=function(x){var t=String((x&&(x.timestamp||x.ts||x.date))||'');return !!t&&t<_lc;};
+    ['auditLog','dotLog'].forEach(function(k){
+      if(Array.isArray(driveData[k]))driveData[k]=driveData[k].filter(function(x){return !_viejo(x);});
+      if(Array.isArray(D[k])){var _n0=D[k].length;D[k]=D[k].filter(function(x){return !_viejo(x);});if(D[k].length!==_n0)changed=true;}
+    });
+  }
   arrKeys.forEach(function(k){
     var dArr=(driveData[k]&&Array.isArray(driveData[k]))?driveData[k]:[];
     var lArr=D[k]||[];
