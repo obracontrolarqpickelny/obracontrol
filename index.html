@@ -5086,6 +5086,7 @@ function render(){
   if(!S.proj){renderProjects();return;}
   if((D.tareas||[]).length&&_migrarTareasANotas())setTimeout(sv,0);
   if(_migrarAvanceNotas())setTimeout(sv,0);
+  if(_migrarEstadoMat())setTimeout(sv,0);
   // Tareas y Comentarios ya no son pestañas: todo vive en Notas
   if(S.mod==='tareas'){S.mod='notas';S.notasTipo='pendiente';}
   else if(S.mod==='comentarios')S.mod='notas';
@@ -9552,6 +9553,12 @@ function _notaTextoBusqueda(n){
 }
 // "Avance de obra" dejó de ser un tipo: esas notas pasan a Registro (una vez, y
 // también las que llegue a cargar un equipo con la versión vieja)
+// Materiales: los ingresos sin estado o con el viejo "recibido" (lo ponía el
+// formulario de colaboradores) pasan a "ingresado", que es como se los cuenta.
+function _migrarEstadoMat(){
+  var n=0;(D.matIngresos||[]).forEach(function(x){if(x&&(!x.estado||x.estado==='recibido')){x.estado='ingresado';x.updatedAt=nw();n++;}});
+  return n;
+}
 function _migrarAvanceNotas(){
   var n=0;(D.notas||[]).forEach(function(x){if(x&&x.tipo==='avance'){x.tipo='registro';x.updatedAt=nw();n++;}});
   if(S.notaTipoNueva==='avance')S.notaTipoNueva='registro';
@@ -17771,7 +17778,7 @@ function _doIncItemObra(sub,key,pid){
     D.matIngresos=D.matIngresos||[];
     D.matIngresos.push({id:uid(),projectId:pid,matNombre:mr.nombre||'Sin nombre',
       qty:parseFloat(mr.cantidad)||0,unit:mr.unidad||'u',
-      estado:'recibido',proveedor:mr.proveedor||'',
+      estado:'ingresado',proveedor:mr.proveedor||'',
       observations:(mr.notas||'')+' ['+by+']',
       photos:_fotosFormItem(mr),
       cargadoPor:by,sourceType:'formulario',sourceName:by,sourceId:sub.id,
