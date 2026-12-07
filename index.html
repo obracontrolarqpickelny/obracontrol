@@ -10247,7 +10247,7 @@ function rNotas(mc){
     +'<div class="flex gap-4 mt-8 items-center" style="flex-wrap:nowrap">'
     +'<button class="btn btn-sec btn-s" id="nota_mic" title="Dictar" style="flex:1;height:38px;font-size:17px;padding:6px 4px;justify-content:center" onclick="dictarNota(\'nota_q\',this)">🎤</button>'
     +'<label class="btn btn-sec btn-s" title="Foto de la galería" style="flex:1;height:38px;font-size:17px;padding:6px 4px;justify-content:center;cursor:pointer">🖼️<input type="file" accept="image/*" multiple style="display:none" onchange="fotosNotaRapida(this)"></label>'
-    +'<label class="btn btn-sec btn-s" title="Sacar una foto: se abre para marcarla y comentarla, y desde ahí podés sacar otra" style="flex:1;height:38px;font-size:17px;padding:6px 4px;justify-content:center;cursor:pointer">📷<input type="file" accept="image/*" capture="environment" style="display:none" onchange="_camDirecto(this,\'adj\')"></label>'
+    +'<button class="btn btn-sec btn-s" title="Cámara: sacá varias fotos seguidas y guardalas todas juntas" style="flex:1;height:38px;font-size:17px;padding:6px 4px;justify-content:center" onclick="abrirRafaga(\'adj\')">📷</button>'
     +'<button class="btn btn-sec btn-s" title="Dibujar" style="flex:1;height:38px;font-size:17px;padding:6px 4px;justify-content:center" onclick="abrirDibujoNota(null)">✏️</button>'
     +'<button class="btn btn-s" title="Asentar la nota" style="flex:1;height:38px;font-size:17px;padding:6px 4px;justify-content:center;background:'+c+';color:#fff" onclick="guardarNotaRapida()">'+I.save.replace('width="14" height="14"','width="22" height="22"')+'</button>'
     +'</div>'
@@ -10524,7 +10524,7 @@ function abrirNota(id){
     +'<div class="nota-herr mb-10">'
     +'<button class="btn btn-sec" onclick="dictarNota(\'nm_tx\',this)">🎤 Dictar</button>'
     +'<label class="btn btn-sec" style="cursor:pointer">🖼️ Galería<input type="file" accept="image/*" multiple style="display:none" onchange="fotosNotaEdit(this)"></label>'
-    +'<label class="btn btn-sec" style="cursor:pointer">📷 Cámara<input type="file" accept="image/*" capture="environment" style="display:none" onchange="_camDirecto(this,\'edit\')"></label>'
+    +'<button class="btn btn-sec" onclick="abrirRafaga(\'edit\')">📷 Cámara</button>'
     +'<button class="btn btn-sec" onclick="abrirDibujoNota(\'edit\')">✏️ Dibujar</button>'
     +'</div>'
     +'<button class="btn btn-w" style="background:'+MC.notas+';color:#fff" onclick="guardarNota()">'+I.save+' Guardar</button>'
@@ -10565,7 +10565,8 @@ function _camHoja(){
     +'<div class="ts" style="font-weight:800;margin-bottom:10px">📷 '+n+' foto'+(n>1?'s':'')+' sacada'+(n>1?'s':'')+'</div>'
     +'<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px">'+_camLista.fotos.map(function(u){return '<img src="'+esc(u)+'" style="width:58px;height:58px;object-fit:cover;border-radius:8px;border:1px solid var(--brd)">';}).join('')+'</div>'
     +'<label class="btn btn-sec btn-w" style="min-height:50px;justify-content:center;font-size:16px;font-weight:800;cursor:pointer;margin-bottom:8px">📷 Sacar otra<input type="file" accept="image/*" capture="environment" style="display:none" onchange="_camCadena(this,_camLista?_camLista.dest:\'adj\')"></label>'
-    +'<button class="btn btn-w" style="min-height:50px;justify-content:center;font-size:16px;font-weight:800;background:var(--green);color:#fff" onclick="_camListo()">✓ Listo, seguir con la nota</button>'
+    +'<button class="btn btn-w" style="min-height:50px;justify-content:center;font-size:16px;font-weight:800;background:var(--green);color:#fff" onclick="_camGuardarTodas()">✓ Guardar '+(n>1?'las '+n:'la foto')+'</button>'
+    +'<button class="btn btn-sec btn-w" style="margin-top:6px;justify-content:center" onclick="_camListo()">✏️ Marcar o comentar una por una</button>'
     +'<button class="btn btn-g btn-w" style="margin-top:6px;justify-content:center;color:var(--red)" onclick="_camDescartar()">Descartar estas fotos</button>'
     +'</div>';
   document.body.appendChild(d);
@@ -10797,6 +10798,104 @@ function _dibComponer(){
 // ── Cámara de las notas: la foto va directo a la edición (marcar y comentar).
 // Desde ahí: "📷 Sacar otra" guarda esta y vuelve a la cámara, y "🖼️ Varias"
 // suma de una vez varias de la galería para ir pasándolas.
+// ── Cámara en ráfaga ──
+// Se sacan varias fotos seguidas sin salir de la cámara y se guardan todas
+// juntas de un toque. Si el navegador no deja usar la cámara, se abre la del
+// teléfono (una por vez, con "Sacar otra").
+var _raf=null;
+async function _rafGuardarEn(dest,dus){
+  if(dest==='edit'&&!document.getElementById('nm_tx'))dest='adj';
+  var ta=$('nota_q');if(dest==='adj'&&ta){S.notaBorrador=ta.value;}
+  var refs=[];
+  for(var i=0;i<dus.length;i++)refs.push(await _guardarImgNota(dus[i]));
+  if(dest==='edit'&&window._notaEdit){refs.forEach(function(r){window._notaEdit.photos.push(mkPhoto(r,''));});_notaEditFotos();}
+  else{S.notaAdj=(S.notaAdj||[]).concat(refs.map(function(r){return {url:r,caption:''};}));saveUIState();render();}
+  toast(refs.length+' foto'+(refs.length>1?'s agregadas':' agregada')+' ✓ · tocá una para marcarla o comentarla','var(--green)',3000);
+}
+// Copia en la galería del teléfono (álbum Descargas), como la cámara del teléfono
+function _rafAGaleria(dus){
+  dus.forEach(function(du,i){
+    setTimeout(function(){
+      try{
+        var d=new Date(),z=function(n){return String(n).padStart(2,'0');};
+        var a=document.createElement('a');a.href=du;a.download='ObraControl_'+d.getFullYear()+z(d.getMonth()+1)+z(d.getDate())+'_'+z(d.getHours())+z(d.getMinutes())+z(d.getSeconds())+'_'+(i+1)+'.jpg';
+        a.style.display='none';document.body.appendChild(a);a.click();a.remove();
+      }catch(_){}
+    },i*250);
+  });
+}
+async function _camGuardarTodas(){
+  var l=_camLista;_camCerrar();
+  if(!l||!l.fotos.length)return;
+  await _rafGuardarEn(l.dest,l.fotos);
+}
+function _rafNativa(dest){
+  var i=document.createElement('input');i.type='file';i.accept='image/*';i.setAttribute('capture','environment');i.style.display='none';
+  i.onchange=function(){_camCadena(this,dest);setTimeout(function(){i.remove();},1000);};
+  document.body.appendChild(i);i.click();
+}
+async function abrirRafaga(dest){
+  if(!(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia)){_rafNativa(dest);return;}
+  var st=null;
+  try{st=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:'environment'},width:{ideal:1920},height:{ideal:1440}}});}
+  catch(e){toast('No pude abrir la cámara acá: se abre la del teléfono','var(--orange)',3000);_rafNativa(dest);return;}
+  _raf={dest:dest,st:st,fotos:[]};
+  var o=document.createElement('div');o.id='rafM';
+  o.style.cssText='position:fixed;inset:0;z-index:3500;background:#000;display:flex;flex-direction:column;touch-action:manipulation';
+  o.innerHTML='<div style="display:flex;align-items:center;justify-content:space-between;padding:10px 12px;color:#fff">'
+    +'<button onclick="_rafCerrar()" style="border:none;background:rgba(255,255,255,.15);color:#fff;border-radius:20px;padding:8px 14px;font-size:15px;font-weight:700">✕ Cancelar</button>'
+    +'<span id="raf_n" style="font-size:15px;font-weight:800">0 fotos</span></div>'
+    +'<div style="flex:1;position:relative;overflow:hidden"><video id="raf_v" autoplay playsinline muted style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover"></video>'
+    +'<div id="raf_flash" style="position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none;transition:opacity .12s"></div>'
+    +'<input id="raf_zoom" type="range" style="display:none;position:absolute;left:12%;right:12%;bottom:14px;accent-color:#facc15"></div>'
+    +'<div id="raf_tira" style="display:flex;gap:6px;overflow-x:auto;padding:8px 10px;min-height:64px"></div>'
+    +'<div style="display:flex;align-items:center;justify-content:space-between;padding:6px 18px 22px">'
+    +'<span style="width:110px"></span>'
+    +'<button id="raf_disp" onclick="_rafSacar()" aria-label="Sacar foto" style="width:76px;height:76px;border-radius:50%;border:5px solid #fff;background:rgba(255,255,255,.25);padding:0"><span style="display:block;width:58px;height:58px;margin:auto;border-radius:50%;background:#fff"></span></button>'
+    +'<button id="raf_ok" onclick="_rafGuardar()" style="width:110px;border:none;border-radius:22px;padding:12px 6px;font-size:15px;font-weight:800;background:#16a34a;color:#fff;opacity:.4">✓ Guardar</button></div>';
+  document.body.appendChild(o);
+  var v=document.getElementById('raf_v');v.srcObject=st;try{await v.play();}catch(_){}
+  // Zoom, si la cámara lo permite
+  try{
+    var tr=st.getVideoTracks()[0],cap=tr.getCapabilities?tr.getCapabilities():{};
+    if(cap.zoom&&cap.zoom.max>cap.zoom.min){
+      var z=document.getElementById('raf_zoom');z.min=cap.zoom.min;z.max=Math.min(cap.zoom.max,cap.zoom.min*8);z.step=cap.zoom.step||0.1;z.value=(tr.getSettings().zoom||cap.zoom.min);z.style.display='';
+      z.oninput=function(){tr.applyConstraints({advanced:[{zoom:parseFloat(z.value)}]}).catch(function(){});};
+    }
+  }catch(_){}
+}
+function _rafSacar(){
+  if(!_raf)return;
+  var v=document.getElementById('raf_v');if(!v||!v.videoWidth)return;
+  var w=v.videoWidth,h=v.videoHeight,mx=1600,k=Math.min(1,mx/Math.max(w,h));
+  var c=document.createElement('canvas');c.width=Math.round(w*k);c.height=Math.round(h*k);
+  c.getContext('2d').drawImage(v,0,0,c.width,c.height);
+  _raf.fotos.push(c.toDataURL('image/jpeg',0.85));
+  try{navigator.vibrate&&navigator.vibrate(25);}catch(_){}
+  var f=document.getElementById('raf_flash');if(f){f.style.opacity='.7';setTimeout(function(){f.style.opacity='0';},90);}
+  _rafTira();
+}
+function _rafTira(){
+  var n=_raf.fotos.length;
+  var t=document.getElementById('raf_tira');
+  if(t){t.innerHTML=_raf.fotos.map(function(u,i){return '<div style="position:relative;flex-shrink:0"><img src="'+u+'" style="width:56px;height:56px;object-fit:cover;border-radius:6px;border:2px solid #fff"><button onclick="_raf.fotos.splice('+i+',1);_rafTira()" style="position:absolute;top:-6px;right:-6px;border:none;background:#dc2626;color:#fff;border-radius:50%;width:20px;height:20px;font-size:11px;padding:0">✕</button></div>';}).join('');t.scrollLeft=t.scrollWidth;}
+  var c=document.getElementById('raf_n');if(c)c.textContent=n+' foto'+(n===1?'':'s');
+  var ok=document.getElementById('raf_ok');if(ok){ok.style.opacity=n?'1':'.4';ok.textContent=n?'✓ Guardar '+n:'✓ Guardar';}
+}
+function _rafParar(){
+  try{if(_raf&&_raf.st)_raf.st.getTracks().forEach(function(t){t.stop();});}catch(_){}
+  document.getElementById('rafM')?.remove();
+}
+function _rafCerrar(){
+  if(_raf&&_raf.fotos.length&&!confirm('¿Descartar las '+_raf.fotos.length+' fotos sacadas?'))return;
+  _rafParar();_raf=null;
+}
+async function _rafGuardar(){
+  if(!_raf||!_raf.fotos.length)return;
+  var r=_raf;_rafParar();_raf=null;
+  _rafAGaleria(r.fotos);
+  await _rafGuardarEn(r.dest,r.fotos);
+}
 async function _camDirecto(input,dest){
   _aGaleria(input);
   var dus=await _leerDataUrlsNota(input);
