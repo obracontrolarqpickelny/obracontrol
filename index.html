@@ -664,18 +664,6 @@ async function fetchWithTimeout(url, opts, ms) {
 }
 
 
-function initGoogleAuth() {
-  return new Promise((resolve) => {
-    // Load GSI (Google Identity Services)
-    if (window.google?.accounts?.oauth2) { resolve(); return; }
-    const script = document.createElement('script');
-    script.src = 'https://accounts.google.com/gsi/client';
-    script.onload = resolve;
-    script.onerror = () => { console.warn('GSI load failed'); resolve(); };
-    document.head.appendChild(script);
-  });
-}
-
 async function ensureAuth(forcePrompt = false) {
   // 1. Token en memoria y no expirado → usar directo
   if (!GD._forzarRenovar && GD.accessToken && GD.tokenExpiry && (GD.tokenExpiry - Date.now()) > 60000) return true;
@@ -936,11 +924,6 @@ function buildCleanData() {
   }
   strip(clean);
   return clean;
-}
-
-// Versión CON fotos base64 — para backup local descargable
-function buildFullData() {
-  return JSON.parse(JSON.stringify(D));
 }
 
 // ── Repara vínculos rotos entre D.economia y D.matIngresos.
@@ -3097,7 +3080,6 @@ function _isUserTyping(){if(window._notaRec)return true;var ae=document.activeEl
 // papeleraDrive: un evento por contenido completo (el mismo driveId puede tener
 // varios eventos legítimos en fechas distintas).
 var _HIST_KEYS=['tareasArchivo','comentariosArchivo','chkHistorial','papeleraDrive','conflictosHistorico','conflictos'];
-function _firmaReg(x){try{return JSON.stringify(x,Object.keys(x).sort());}catch(_){return String(Math.random());}}
 function _firmaProfunda(x){
   if(Array.isArray(x))return '['+x.map(_firmaProfunda).join(',')+']';
   if(x&&typeof x==='object')return '{'+Object.keys(x).sort().map(function(k){return JSON.stringify(k)+':'+_firmaProfunda(x[k]);}).join(',')+'}';
@@ -3616,8 +3598,8 @@ async function readPhotos(inputId, modKey){
 // MÓDULO: FOTOS / EDITOR DE IMÁGENES
 // Funciones: mkPhoto, photoGrid, getLBP, openLB, closeLB,
 //            drawLB, lbPrev, lbNext, addLBCmt,
-//            openPhotoEditor, peGetPoint, peDrawArrow,
-//            setPETool, pe_undo, pe_clear, pe_save,
+//            
+//            
 //            delPhoto, delVisitaArchivo
 // ═══════════════════════════════════════════════════════════════
 
@@ -3771,13 +3753,6 @@ function _docHref(d){
   if(typeof d.fileData==='string'&&d.fileData.indexOf('[foto:')===0)return _resolveImg(d.fileData)||'';
   return '';
 }
-function viewDoc(docId){
-  var doc=(D.documentos||[]).find(function(x){return x.id===docId;});
-  if(!doc){toast('Documento no encontrado','var(--orange)');return;}
-  var url=_docHref(doc);
-  if(!url){toast('Sin archivo adjunto para este documento','var(--orange)');return;}
-  openFileData(url,doc.name||'documento');
-}
 async function delArchivoCmt(cmId,archId){
   var cm=(D.comentarios||[]).find(function(x){return x.id===cmId;});
   if(!cm||!cm.archivos)return;
@@ -3822,201 +3797,6 @@ async function delPhoto(tbl, itemId, idx){
   toast('Foto eliminada','var(--green)',2500);
   _papeleraDriveDespues(driveId,'foto de '+tbl);
 }
-
-function openPhotoEditor(tbl, itemId, idx){
-  var item=(D[tbl]||[]).find(function(x){return x.id===itemId;});
-  idx=_idxFotoReal(tbl,item,idx);
-  if(!item||!item.photos||!item.photos[idx])return;
-  var photo=item.photos[idx];
-  var url=typeof photo==='string'?photo:photo.url;
-  // Crear el editor de markup
-  var d=document.createElement('div');
-  d.id='photoEditorM';
-  d.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.9);z-index:3000;display:flex;flex-direction:column;align-items:center;justify-content:center;';
-  var toolbarHTML=(
-    '<div style="display:flex;gap:8px;margin-bottom:10px;flex-wrap:wrap;justify-content:center;padding:0 12px">'
-    +'<button id="pe_pencil" class="pe-tool pe-active" onclick="setPETool(\'pencil\')" style="background:#3b82f6">✏ Dibujar</button>'
-    +'<button id="pe_arrow" class="pe-tool" onclick="setPETool(\'arrow\')" style="background:#6b7280">➜ Flecha</button>'
-    +'<button id="pe_rect" class="pe-tool" onclick="setPETool(\'rect\')" style="background:#6b7280">▭ Recuadro</button>'
-    +'<input type="color" id="pe_color" value="#ef4444" style="width:36px;height:36px;border-radius:6px;border:2px solid #fff;cursor:pointer;background:none">'
-    +'<input type="range" id="pe_size" min="2" max="20" value="4" style="width:80px" title="Grosor">'
-    +'<button onclick="pe_undo()" style="background:#374151;color:#fff;border:none;padding:6px 12px;border-radius:6px;cursor:pointer;font-size:12px">↩ Deshacer</button>'
-    +'<button onclick="pe_clear()" style="background:#374151;color:#fff;border:none;padding:6px 12px;border-radius:6px;cursor:pointer;font-size:12px">🗑 Limpiar</button>'
-    +'</div>'
-  );
-  d.innerHTML=(
-    toolbarHTML
-    +'<div style="position:relative;max-width:94vw;max-height:70vh">'
-    +'<canvas id="pe_canvas" style="display:block;max-width:94vw;max-height:70vh;touch-action:none;border-radius:8px;cursor:crosshair"></canvas>'
-    +'</div>'
-    +'<div style="display:flex;gap:10px;margin-top:10px">'
-    +'<button onclick="pe_save(\''+tbl+'\',\''+itemId+'\','+idx+')" style="background:#16a34a;color:#fff;border:none;padding:10px 24px;border-radius:8px;font-size:14px;font-weight:700;cursor:pointer">💾 Guardar edición</button>'
-    +'<button onclick="document.getElementById(\'photoEditorM\').remove()" style="background:#374151;color:#fff;border:none;padding:10px 20px;border-radius:8px;font-size:14px;cursor:pointer">✕ Cancelar</button>'
-    +'</div>'
-  );
-  document.body.appendChild(d);
-  // Inicializar canvas
-  setTimeout(function(){
-    var canvas=document.getElementById('pe_canvas');
-    if(!canvas)return;
-    var img=new Image();
-    img.crossOrigin='anonymous'; // permite canvas con URLs de Drive
-    img.onload=function(){
-      // Escalar para que quepa en la pantalla
-      var maxW=Math.min(window.innerWidth*0.92,900);
-      var maxH=window.innerHeight*0.68;
-      var scale=Math.min(maxW/img.width, maxH/img.height, 1);
-      canvas.width=Math.round(img.width*scale);
-      canvas.height=Math.round(img.height*scale);
-      var ctx=canvas.getContext('2d');
-      ctx.drawImage(img,0,0,canvas.width,canvas.height);
-      // Guardar estado base
-      window._pe={tbl:tbl,itemId:itemId,idx:idx,scale:scale,tool:'pencil',
-        drawing:false,startX:0,startY:0,history:[],ctx:ctx,canvas:canvas,
-        snapshot:ctx.getImageData(0,0,canvas.width,canvas.height)};
-      // Eventos
-      ['mousedown','touchstart'].forEach(function(ev){
-        canvas.addEventListener(ev,function(e){
-          e.preventDefault();
-          var pt=peGetPoint(e,canvas);
-          var pe=window._pe;
-          pe.drawing=true;
-          pe.startX=pt.x;pe.startY=pt.y;
-          if(pe.tool==='pencil'){
-            pe.ctx.beginPath();
-            pe.ctx.moveTo(pt.x,pt.y);
-          }
-          pe.snapshot=pe.ctx.getImageData(0,0,canvas.width,canvas.height);
-        },{passive:false});
-      });
-      ['mousemove','touchmove'].forEach(function(ev){
-        canvas.addEventListener(ev,function(e){
-          e.preventDefault();
-          var pe=window._pe;
-          if(!pe||!pe.drawing)return;
-          var pt=peGetPoint(e,canvas);
-          var col=document.getElementById('pe_color')?.value||'#ef4444';
-          var sz=parseInt(document.getElementById('pe_size')?.value||'4');
-          pe.ctx.strokeStyle=col;pe.ctx.lineWidth=sz;pe.ctx.lineCap='round';pe.ctx.lineJoin='round';
-          if(pe.tool==='pencil'){
-            pe.ctx.lineTo(pt.x,pt.y);
-            pe.ctx.stroke();
-          } else {
-            // Para flecha y recuadro: restaurar snapshot y redibujar
-            pe.ctx.putImageData(pe.snapshot,0,0);
-            if(pe.tool==='rect'){
-              pe.ctx.strokeRect(pe.startX,pe.startY,pt.x-pe.startX,pt.y-pe.startY);
-            } else if(pe.tool==='arrow'){
-              peDrawArrow(pe.ctx,pe.startX,pe.startY,pt.x,pt.y,col,sz);
-            }
-          }
-        },{passive:false});
-      });
-      ['mouseup','touchend','mouseleave'].forEach(function(ev){
-        canvas.addEventListener(ev,function(e){
-          var pe=window._pe;
-          if(!pe||!pe.drawing)return;
-          pe.drawing=false;
-          // Guardar en historial
-          pe.history.push(pe.ctx.getImageData(0,0,canvas.width,canvas.height));
-          if(pe.history.length>30)pe.history.shift();
-        });
-      });
-    };
-    img.onerror=function(){
-      // CORS o URL inválida: mostrar aviso en el canvas
-      var c2=document.getElementById('pe_canvas');
-      if(c2){
-        var ctx2=c2.getContext('2d');
-        c2.width=600;c2.height=400;
-        ctx2.fillStyle='#1e293b';
-        ctx2.fillRect(0,0,600,400);
-        ctx2.fillStyle='#f8fafc';
-        ctx2.font='16px Arial';
-        ctx2.textAlign='center';
-        ctx2.fillText('Imagen en Drive. Descargá primero para editar.',300,180);
-        ctx2.fillText('O eliminá esta foto y volvé a subirla.',300,210);
-        window._pe={tbl:tbl,itemId:itemId,idx:idx,canvas:c2,ctx:ctx2,
-                    history:[],drawing:false,tool:'pencil',driveBlocked:true};
-      }
-    };
-    img.src=url;
-  },80);
-}
-
-function peGetPoint(e,canvas){
-  var rect=canvas.getBoundingClientRect();
-  var scaleX=canvas.width/rect.width;
-  var scaleY=canvas.height/rect.height;
-  var src=e.touches?e.touches[0]:e;
-  return {x:(src.clientX-rect.left)*scaleX, y:(src.clientY-rect.top)*scaleY};
-}
-
-function peDrawArrow(ctx,x1,y1,x2,y2,col,sz){
-  var headlen=Math.max(12,sz*3);
-  var angle=Math.atan2(y2-y1,x2-x1);
-  ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);
-  ctx.moveTo(x2,y2);
-  ctx.lineTo(x2-headlen*Math.cos(angle-Math.PI/6),y2-headlen*Math.sin(angle-Math.PI/6));
-  ctx.moveTo(x2,y2);
-  ctx.lineTo(x2-headlen*Math.cos(angle+Math.PI/6),y2-headlen*Math.sin(angle+Math.PI/6));
-  ctx.strokeStyle=col;ctx.lineWidth=sz;ctx.lineCap='round';ctx.stroke();
-}
-
-function setPETool(tool){
-  window._pe.tool=tool;
-  ['pe_pencil','pe_arrow','pe_rect'].forEach(function(id){
-    var btn=document.getElementById(id);
-    if(btn)btn.style.background='#6b7280';
-  });
-  var active=document.getElementById('pe_'+tool);
-  if(active)active.style.background='#3b82f6';
-}
-
-function pe_undo(){
-  var pe=window._pe;if(!pe||!pe.history.length)return;
-  pe.history.pop();
-  if(pe.history.length>0){
-    pe.ctx.putImageData(pe.history[pe.history.length-1],0,0);
-  } else {
-    pe.ctx.clearRect(0,0,pe.canvas.width,pe.canvas.height);
-    var img=new Image();
-    img.onload=function(){pe.ctx.drawImage(img,0,0,pe.canvas.width,pe.canvas.height);};
-    var item=(D[pe.tbl]||[]).find(function(x){return x.id===pe.itemId;});
-    var photo=item&&item.photos&&item.photos[pe.idx];
-    img.src=typeof photo==='string'?photo:photo.url;
-  }
-}
-
-function pe_clear(){
-  var pe=window._pe;if(!pe)return;
-  if(!confirm('\u00bfLimpiar todos los trazos?'))return;
-  pe.ctx.clearRect(0,0,pe.canvas.width,pe.canvas.height);
-  pe.history=[];
-  var img=new Image();
-  img.onload=function(){pe.ctx.drawImage(img,0,0,pe.canvas.width,pe.canvas.height);};
-  var item=(D[pe.tbl]||[]).find(function(x){return x.id===pe.itemId;});
-  var photo=item&&item.photos&&item.photos[pe.idx];
-  img.src=typeof photo==='string'?photo:photo.url;
-}
-
-function pe_save(tbl, itemId, idx){
-  var pe=window._pe;
-  if(!pe){toast('Editor no inicializado — cargá la foto primero','var(--red)');return;}
-  if(pe.driveBlocked){toast('No se puede editar foto en Drive con CORS. Eliminá y volvé a subir.','var(--orange)',4000);return;}
-
-  var newUrl=pe.canvas.toDataURL('image/png'); // lossless — sin pérdida de calidad
-  var item=(D[tbl]||[]).find(function(x){return x.id===itemId;});
-  if(!item||!item.photos||!item.photos[idx])return;
-  var photo=item.photos[idx];
-  if(typeof photo==='string'){item.photos[idx]=newUrl;}
-  else{photo.url=newUrl;photo.edited=true;}
-  sv();
-  document.getElementById('photoEditorM').remove();
-  render();
-  toast('Foto guardada con marcas \u2713','var(--green)');
-}
-
 
 function openLB(photos,idx,tbl,itemId){S._lbP=photos;S._lbI=idx||0;S._lbTbl=tbl||null;S._lbId=itemId||null;drawLB();}
 function _lbCmtsHtml(cmts){
@@ -4301,8 +4081,8 @@ function requireWrite(){
 // MÓDULO: RENDER / SHELL / NAVEGACIÓN
 // Funciones: openM, closeM, modHeader, render, renderShell,
 //            renderModule, renderAuth, renderProjects,
-//            renderSearchModal, renderSR, renderCmtItems,
-//            renderConfigSize, confirmDel, badge, progress
+//            renderSR, renderCmtItems
+//            confirmDel, badge, progress
 // ═══════════════════════════════════════════════════════════════
 
 
@@ -5607,55 +5387,6 @@ async function syncViaAppsScript(data) {
   return true;
 }
 
-async function loadViaAppsScript() {
-  if (!SYNC.appsScriptUrl) return null;
-  try {
-    const url = SYNC.appsScriptUrl + '?action=load&project=' + encodeURIComponent(S.proj || '');
-    const res = await fetch(url);
-    if (!res.ok) return null;
-    const json = await res.json();
-    return json.data || null;
-  } catch(e) { return null; }
-}
-
-// ─── MÉTODO 2: Dropbox API ───────────────────────────────────────────
-async function syncViaDropbox(data) {
-  if (!SYNC.dropboxToken) throw new Error('Token de Dropbox no configurado');
-  const p = D.projects?.find(x => x.id === S.proj);
-  const fileName = '/ObraControl_' + (p?.name || S.proj || 'obra').replace(/\s+/g, '_') + '.json';
-  const res = await fetch('https://content.dropboxapi.com/2/files/upload', {
-    method: 'POST',
-    headers: {
-      'Authorization': 'Bearer ' + SYNC.dropboxToken,
-      'Content-Type': 'application/octet-stream',
-      'Dropbox-API-Arg': JSON.stringify({ path: fileName, mode: 'overwrite', autorename: false, mute: true }),
-    },
-    body: JSON.stringify(data, null, 2),
-  });
-  if (!res.ok) {
-    const err = await res.json().catch(() => ({}));
-    throw new Error(err.error_summary || 'Error Dropbox ' + res.status);
-  }
-  return await res.json();
-}
-
-async function loadViaDropbox() {
-  if (!SYNC.dropboxToken) return null;
-  try {
-    const p = D.projects?.find(x => x.id === S.proj);
-    const fileName = '/ObraControl_' + (p?.name || S.proj || 'obra').replace(/\s+/g, '_') + '.json';
-    const res = await fetch('https://content.dropboxapi.com/2/files/download', {
-      method: 'POST',
-      headers: {
-        'Authorization': 'Bearer ' + SYNC.dropboxToken,
-        'Dropbox-API-Arg': JSON.stringify({ path: fileName }),
-      },
-    });
-    if (!res.ok) return null;
-    return await res.json();
-  } catch(e) { return null; }
-}
-
 // ─── DISPATCHER PRINCIPAL ────────────────────────────────────────────
 async function cloudSave() {
   updateSyncIndicator('syncing');
@@ -5666,12 +5397,6 @@ async function cloudSave() {
       D.lastSync = nw(); sv();
       updateSyncIndicator('ok');
       toast('Guardado en Drive via Apps Script \u2713', 'var(--green)');
-
-    } else if (SYNC.method === 'dropbox' && SYNC.dropboxToken) {
-      await syncViaDropbox(cleanData);
-      D.lastSync = nw(); sv();
-      updateSyncIndicator('ok');
-      toast('Guardado en Dropbox \u2713', 'var(--green)');
 
     } else if (!GD.accessToken && _eqOk()) {
       // Equipo vinculado: guarda por el script, sin pedir Google
@@ -5696,8 +5421,6 @@ async function cloudSave() {
     toast('Error: ' + e.message, 'var(--red)', 4000);
   }
 }
-
-async function doFullDriveSave(drv) { await cloudSave(); }
 
 // ─── PANEL DE SINCRONIZACIÓN ─────────────────────────────────────────
 var _TBL_NOMBRE={visitas:'Visitas',tareas:'Tareas',materiales:'Materiales',matIngresos:'Materiales (ingresos y pedidos)',alertas:'Alertas',checklists:'Checklists',documentos:'Documentos',enlaces:'Enlaces',comentarios:'Comentarios',colaboradores:'Colaboradores',economia:'Economía',formulariosPendientes:'Formularios',projects:'Datos de la obra',mensajesColab:'Mensajes',carpetas:'Carpetas de colaboradores',notas:'Notas',cuadernosNotas:'Cuadernos de notas',chkHistorial:'Historial de checklists'};
@@ -6029,29 +5752,6 @@ function showDrivePanel() {
 }
 
 // ─── CONFIGURADORES ───────────────────────────────────────────────────
-function configureSyncAppsScript() {
-  const url = document.getElementById('sync_as_url')?.value?.trim();
-  if (!url || !url.includes('script.google.com')) {
-    toast('Peg\u00e1 una URL v\u00e1lida de Apps Script', 'var(--red)'); return;
-  }
-  SYNC.method = 'appsscript'; SYNC.appsScriptUrl = url;
-  saveSyncConfig();
-  document.getElementById('drvPanel')?.remove();
-  toast('Apps Script configurado \u2713', 'var(--green)');
-  cloudSave();
-}
-
-function configureSyncDropbox() {
-  const token = document.getElementById('sync_dbx_token')?.value?.trim();
-  if (!token || token.length < 20) {
-    toast('Peg\u00e1 tu Access Token de Dropbox', 'var(--red)'); return;
-  }
-  SYNC.method = 'dropbox'; SYNC.dropboxToken = token;
-  saveSyncConfig();
-  document.getElementById('drvPanel')?.remove();
-  toast('Dropbox configurado \u2713 \u2014 probando...', 'var(--green)');
-  cloudSave();
-}
 
 function configureSyncOAuth() {
   SYNC.method = 'oauth'; saveSyncConfig();
@@ -6067,7 +5767,6 @@ function configureSyncOAuth() {
 
 
 // ═══════ SEARCH ═══════
-function renderSearchModal(){return `<div class="mo open" onclick="S.searchOpen=false;render();"><div class="mo-c" style="max-width:600px" onclick="event.stopPropagation()"><div class="mo-h"><h3>${I.search} Buscador</h3><button class="tbtn" onclick="S.searchOpen=false;render();">${I.x}</button></div><div class="searchbar"><span style="position:absolute;left:12px;top:50%;transform:translateY(-50%);color:var(--gray-l)">${I.search}</span><input class="fi" style="padding-left:38px" id="searchInput" placeholder="Buscar..." value="${S.searchQ||''}" oninput="S.searchQ=this.value;renderSR();"></div><div id="searchResults"></div></div></div>`;}
 function renderSR(){
   const q=(S.searchQ||'').toLowerCase().trim();
   const el=$('searchResults');if(!el)return;
@@ -6823,7 +6522,7 @@ function saveEMV(mid){
 //            pasarAPedido, confirmarPedido, editAPedir,
 //            editPedidoRegistrado, editExistente, saveEditExistente,
 //            delMatItem, abrirFusionMat, previewFusionMat,
-//            ejecutarFusionMat, startMatVoice
+//            ejecutarFusionMat
 // ═══════════════════════════════════════════════════════════════
 
 function lmMatSelChange(){
@@ -6915,17 +6614,15 @@ function saveLMIEdit(id){
 // MÓDULO: CHECKLIST
 // Funciones: rChecklist, togC, saveChkItem, editChkItem,
 //            showChkHistorial, closeChkHist, saveCk,
-//            saveLA, saveLD, saveLCk, linkChkToVisita, aCI, dCI
+//            saveLD, saveLCk, aCI, dCI
 // ═══════════════════════════════════════════════════════════════
 
-function saveLA(vid){const m=$('la_m').value.trim();if(!m){toast('Mensaje obligatorio','var(--red)');return;}D.alertas.push({id:uid(),projectId:S.proj,visitaId:vid,message:m,priority:$('la_p').value||'media',resolved:false,dueDate:$('la_due')?.value||'',date:td(),updatedAt:nw()});audit('alertas','create','[V]');sv();closeM('lkAM');render();toast('Alerta vinculada');}
 function saveLD(vid){const n=$('ld_n').value.trim();if(!n){toast('Nombre obligatorio','var(--red)');return;}D.documentos.push({id:uid(),projectId:S.proj,visitaId:vid,name:n,category:$('ld_c').value,url:$('ld_u').value,date:td(),updatedAt:nw()});audit('documentos','create','[V] '+n);sv();closeM('lkDM');render();toast('Adjunto vinculado');}
 function saveLCk(vid){const t=$('lck_t').value.trim();if(!t){toast('Titulo obligatorio','var(--red)');return;}const lines=($('lck_i').value||'').split('\n').filter(l=>l.trim());D.checklists.push({id:uid(),projectId:S.proj,visitaId:vid,title:t,priority:'media',date:td(),updatedAt:nw(),items:lines.map(l=>({id:uid(),text:l.trim(),done:false}))});audit('checklists','create','[V] '+t);sv();closeM('lkCkM');render();toast('Checklist creada en visita');}
-function linkChkToVisita(chkId,vid){if(!confirm('Vincular esta checklist a la visita? Los cambios se reflejarán en ambos lados.'))return;const src=D.checklists.find(x=>x.id===chkId);if(!src)return;src.visitaId=vid;src.updatedAt=nw();audit('checklists','link','[V] '+src.title);sv();render();toast('Checklist vinculada a visita');}
 function unlinkChkFromVisita(chkId){const ch=D.checklists.find(x=>x.id===chkId);if(!ch)return;ch.visitaId=null;ch.updatedAt=nw();sv();render();toast('Checklist desvinculada');}
 // ═══════════════════════════════════════════════════════════════
 // MÓDULO: EXPORTACIONES (PDF / CSV / EXCEL)
-// Funciones: exportVisitaPDF, exportMatPDF, exportTareasPDF,
+// Funciones: exportVisitaPDF, exportMatPDF
 //            exportEcoPDF, exportEcoCSV, dlBackup
 // ═══════════════════════════════════════════════════════════════
 
@@ -7223,29 +6920,6 @@ function exportMatPDF(incluirSinComp,incluirHist){
 }
 // ═══════ TAREAS — con edicion completa ═══════
 // ═══════════════════════════════════════════════════════════════
-// MÓDULO: TAREAS
-// Funciones: rTareas, saveTarea, updT, editTarea, saveET
-function _taskChkHtml(t){
-  if(!t.checklistId)return '';
-  var ch=(D.checklists||[]).find(function(x){return x.id===t.checklistId;});
-  if(!ch)return '';
-  var done=ch.items.filter(function(i){return i.done;}).length;
-  var tot=ch.items.length;
-  var itemsH=ch.items.map(function(it){
-    var bs='display:inline-flex;align-items:center;justify-content:center;width:17px;height:17px;min-width:17px;border-radius:3px;cursor:pointer;font-size:12px;flex-shrink:0;';
-    bs+=it.done?'background:#16a34a;color:#fff;':'background:#fff;border:1.5px solid #94a3b8;color:transparent;';
-    return '<div style="display:flex;align-items:center;gap:8px;padding:4px 0">'
-      +'<span style="'+bs+'" onclick="event.stopPropagation();togC(\''+ch.id+'\',\''+it.id+'\')">'+(it.done?'&#10003;':'&nbsp;')+'</span>'
-      +'<span style="font-size:12px;'+(it.done?'text-decoration:line-through;color:#94a3b8':'color:var(--text1)')+'">'+it.text+'</span>'
-      +'</div>';
-  }).join('');
-  return '<div style="margin:8px 0;background:var(--gray-ll);border-radius:6px;padding:8px 10px">'
-    +'<div style="display:flex;align-items:center;gap:8px;margin-bottom:8px">'
-    +'<button class="link-tag" style="font-size:11px;font-weight:700;color:var(--pink);padding:0" onclick="event.stopPropagation();S.mod=\'checklist\';render();">&#x2611; '+ch.title+'</button>'
-    +'<span style="font-size:9px;color:var(--gray-l)">'+done+'/'+tot+'</span>'
-    +'</div>'
-    +itemsH+'</div>';
-}
 // ═══════════════════════════════════════════════════════════════
 
 
@@ -7264,7 +6938,6 @@ function _renderEncChips(inputId,chipsId){
     return '<button type="button" class="btn btn-sec btn-s" style="font-size:11px;padding:3px 8px" onclick="document.getElementById(\''+inputId+'\').value=\''+e.replace(/'/g,"\\'")+'\';this.parentElement.querySelectorAll(\'button\').forEach(b=>b.style.background=\'\');this.style.background=\'var(--cyan)\';this.style.color=\'#fff\'">'+e+'</button>';
   }).join('');
 }
-function setTaskEncFilter(enc){S.taskEncFilter=(S.taskEncFilter===enc)?'':enc;render();}
 function rTareas(mc){
   if(_migrarTareasANotas()){sv();toast('Las tareas pasaron a Notas ✓','var(--green)',3000);}
   var nT=pf('notas').filter(function(n){return n.tipo==='pendiente';}),nP=nT.filter(function(n){return !_notaHecha(n);}).length;
@@ -7274,150 +6947,6 @@ function rTareas(mc){
     +'<div class="txs" style="color:var(--text2);line-height:1.5">Son notas del tipo <b>☑️ Tareas / pendientes</b>, con su prioridad, vencimiento, responsable, fotos, visita y conversaciones. Lo nuevo se asienta directamente en Notas.</div>'
     +'<div class="txs mt-6" style="color:var(--text2)">'+nP+' pendiente'+(nP===1?'':'s')+' de '+nT.length+'.</div>'
     +'<button class="btn btn-w mt-10" style="background:#ca8a04;color:#fff" onclick="S.mod=\'notas\';S.notasTipo=\'pendiente\';S.notasEstado=\'vig\';saveUIState();render()">Ver las tareas en Notas</button></div>';
-}
-function _rTareasViejo(mc){
-  const items=pf('tareas');const c=MC.tareas;
-  // Filtro por estado
-  let filtered=S.taskFilter?items.filter(t=>t.status===S.taskFilter):items;
-  // Construir mapa de encargados (basado en filtered por estado, antes de filtrar por encargado)
-  const _encMap={};filtered.forEach(t=>{const e=(t.encargado||'').trim();if(e){_encMap[e]=(_encMap[e]||0)+1;}});
-  const _encList=Object.keys(_encMap).sort();
-  // Filtro por encargado
-  if(S.taskEncFilter)filtered=filtered.filter(t=>(t.encargado||'').trim()===S.taskEncFilter);
-  const sorted=[...filtered].sort((a,b)=>{
-    if(S.taskSort==='fecha_asc')return (a.date||'').localeCompare(b.date||'');
-    if(S.taskSort==='fecha_desc')return (b.date||'').localeCompare(a.date||'');
-    const po={urgente:0,alta:1,media:2,baja:3};
-    if(S.taskSort==='pri_desc')return (po[b.priority]??2)-(po[a.priority]??2);
-    return(po[a.priority]??2)-(po[b.priority]??2);
-  });
-  const cts={};TST.forEach(s=>{cts[s]=items.filter(t=>t.status===s).length;});
-  // Auto-alertas de tareas vencidas / próximas a vencer
-  const pT=items;const autoAlerts=[];
-  pT.filter(t=>t.dueDate&&(t.status==='pendiente'||t.status==='en curso')).forEach(t=>{const _d=dd(td(),t.dueDate);if(_d<0)autoAlerts.push({type:'Tarea vencida',msg:t.title+' — '+Math.abs(_d)+'d',cls:'alrt-r'});else if(_d<=2)autoAlerts.push({type:'Vence pronto',msg:t.title+(_d===0?' — hoy':' — '+_d+'d'),cls:'alrt-y'});});
-  // Chip de encargado activo
-  const _encChip=S.taskEncFilter?`<div style="display:flex;align-items:center;gap:6px;padding:5px 10px;background:#e0f2fe;border-radius:8px;margin-bottom:8px;border:1px solid #bae6fd"><span class="txxs fw7" style="color:#0369a1">&#x1F464; ${S.taskEncFilter}</span><button onclick="S.taskEncFilter='';render()" style="background:none;border:none;cursor:pointer;font-size:12px;color:#0369a1;padding:0 2px;line-height:1">✕</button></div>`:'';
-  mc.innerHTML=`${modHeader('tareas','Tareas',`<div class="flex gap-4"><button class="btn btn-sec btn-s" onclick="exportTareasPDF()">&#x1F4C4; PDF</button><button class="btn btn-s" style="background:${c};color:#fff" onclick="openM('newTareaM')">${I.plus} Nueva</button></div>`)}
-  ${autoAlerts.length?`<div class="mb-12"><div class="txs fw6 tc3 mb-8">Alertas automáticas</div>${autoAlerts.map(a=>`<div class="alrt ${a.cls}">${I.warn}<div class="flex-1"><div class="ts fw6">${a.type}</div><div class="txxs">${a.msg}</div></div></div>`).join('')}</div>`:''}
-  <div class="filters"><button class="btn btn-s ${!S.taskFilter?'btn-p':'btn-sec'}" onclick="S.taskFilter='';render();">Todas (${items.length})</button>${TST.map(s=>`<button class="btn btn-s ${S.taskFilter===s?'btn-p':'btn-sec'}" onclick="S.taskFilter='${s}';render();">${s} (${cts[s]||0})</button>`).join('')}</div>
-  ${_encList.length?`<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:10px;padding:6px 0"><span class="txxs fw6 tc3" style="white-space:nowrap">&#x1F464; Encargado:</span>${_encList.map(enc=>{const _encEnc=encodeURIComponent(enc);const _act=S.taskEncFilter===enc;return `<button class="btn btn-s" style="${_act?'background:var(--cyan);color:#fff;border-color:var(--cyan)':'background:var(--gray-ll);color:var(--text2);border:1px solid var(--brd)'}" onclick="setTaskEncFilter(decodeURIComponent('${_encEnc}'))">&#x1F464; ${enc} <span style="opacity:.7">(${_encMap[enc]})</span></button>`;}).join('')}${S.taskEncFilter?`<button class="btn btn-sec btn-s" style="color:var(--red)" onclick="S.taskEncFilter='';render()">✕ Limpiar</button>`:''}</div>`:''}
-  <div style="display:flex;align-items:center;gap:6px;margin-bottom:10px"><span class="txxs fw6 tc3" style="white-space:nowrap">Ordenar:</span><select class="fs" style="font-size:12px;padding:4px 8px 4px 6px;min-width:150px;max-width:100%" onchange="S.taskSort=this.value;render()"><option value="" ${(!S.taskSort||S.taskSort==='pri_asc')?'selected':''}>&#x26A1; Mayor prioridad</option><option value="pri_desc" ${S.taskSort==='pri_desc'?'selected':''}>&#x26A1; Menor prioridad</option><option value="fecha_desc" ${S.taskSort==='fecha_desc'?'selected':''}>&#x1F4C5; Más reciente</option><option value="fecha_asc" ${S.taskSort==='fecha_asc'?'selected':''}>&#x1F4C5; Más antiguo</option></select><span class="txxs tc3">${sorted.length} tarea${sorted.length!==1?'s':''}</span></div>
-  ${_encChip}${!sorted.length?`<div class="empty"><span style="color:${c}">${I.list}</span><div class="ts mt-8">${S.taskEncFilter?`Sin tareas para "${S.taskEncFilter}"<br><button class="btn btn-sec btn-s mt-8" onclick="S.taskEncFilter='';render()">Ver todas</button>`:'Sin tareas'}</div></div>`:sorted.map(t=>{
-    const over=t.dueDate&&(t.status==='pendiente'||t.status==='en curso')&&dd(td(),t.dueDate)<0;const vN=t.visitaId?D.visitas.find(v=>v.id===t.visitaId)?.title:null;
-    const _esDot=/^dot$/i.test(String(t.cargadoPor||t.sourceName||'').trim());
-    const _tcl=!!(S.taskCollapsed&&S.taskCollapsed[t.id]);return `<div class="card" style="${_chatTinte('tareas',t.id)}border-left:3px solid ${over?'var(--red)':({urgente:'var(--red)',alta:'var(--orange)',media:'var(--pri)',baja:'var(--green)'}[t.priority]||c)}"><div style="display:flex;align-items:flex-start;gap:6px;cursor:pointer" onclick="toggleTaskCollapsed('${t.id}')"><div class="ts fw6 flex-1" style="${t.status==='completada'?'text-decoration:line-through;color:var(--gray-l)':''}">${t.title}${t.pdfGenerado?' <span style="font-size:9px;background:#f1f5f9;border-radius:3px;padding:1px 4px;color:#64748b">PDF</span>':''}${((t.sourceType==='formulario'&&t.cargadoPor)||_esDot)?' <span style="font-size:9px;background:#f0fdf4;border:1px solid #bbf7d0;border-radius:9px;padding:1px 6px;color:#16a34a;font-weight:700">'+(_esDot?'&#x1F4BB; DOT':'&#x1F464; '+esc(t.cargadoPor))+'</span>':''}${_getEnvBadge(t.id,'tarea')}${_alertTag(t)}${_desdeNotaTag(t)}${_chatBtns('tareas',t)}</div><span style="font-size:12px;color:var(--gray-l);padding:0 2px;user-select:none;flex-shrink:0">${_tcl?'&#x25BC;':'&#x25B2;'}</span></div>${_tcl?'':(`${t.description?`<div class="ts tc3 mt-4" style="white-space:pre-wrap">${t.description}</div>`:''}${t.comment?`<div style="font-size:11px;color:var(--text2);font-style:italic;margin-top:4px;white-space:pre-wrap">&#x1F4DD; ${esc(t.comment)}</div>`:''}${_taskChkHtml(t)}<div class="flex gap-4 mt-6 wrap items-center">${priBadge(t.priority||'media',true)} ${stBadge(t.status||'pendiente',true)}${t.dueDate?`<span class="txxs" style="color:${over?'var(--red)':'var(--gray-l)'}">${fmts(t.dueDate)}${over?' VENCIDA':''}</span>`:''}${t.encargado?`<span class="txxs" style="color:var(--cyan)">👤 ${t.encargado}</span>`:''}${vN?`<span class="link-tag" onclick="event.stopPropagation();S.visitaDetail='${t.visitaId}';S.mod='visitas';render();">${I.link} ${vN}</span>`:!vN&&t.date?`<span class="txxs tc3">📅 Creado: ${fmts(t.date)}</span>`:''}</div>${t.photos&&t.photos.length?photoGrid(t.photos,'tareas',t.id):''} ${t.archivos&&t.archivos.length?`<div class="mt-4">${t.archivos.map(f=>`<div class="flex items-center gap-6 txxs tc3"><span>${I.file}</span><span style="color:var(--slate);flex:1">${f.name}</span><button class="btn btn-sec btn-s" onclick="event.stopPropagation();viewArchivo('tareas','${t.id}','${f.id||f.name||''}')">👁</button><button class="btn btn-sec btn-s" onclick="event.stopPropagation();delArchivo('tareas','${t.id}','${f.id||f.name||''}')" style="color:var(--red)">${I.trash}</button></div>`).join('')}</div>`:''}<div class="flex gap-4 mt-8 wrap">${t.status!=='completada'?`<button class="btn btn-ok btn-s" onclick="updT('${t.id}','completada')">${I.check}</button>`:''}<button class="btn btn-sec btn-s" onclick="editTarea('${t.id}')">${I.edit} Editar</button><button class="btn btn-sec btn-s" style="color:var(--blue)" title="Vincular con una visita" onclick="vincularVisitaItem('tareas','${t.id}')">&#x1F4CB;</button><button class="btn btn-g btn-s" title="Agregar al calendario" onclick="exportTareaGCal('${t.id}')">&#128197;</button><button class="btn btn-sec btn-s" title="Enviar a bandeja del colaborador" onclick="shareToInbox('tarea','${t.id}')">${I.share}</button>${_alertBtn('tareas',t.id,t.alerta)}<button class="btn btn-g btn-s" style="color:var(--red)" onclick="if(confirmDel())delI('tareas','${t.id}')">${I.trash}</button></div>`)}</div>`;
-  }).join('')}
-  <div class="mo" id="newTareaM"><div class="mo-c"><div class="mo-h"><h3 style="color:${c}">Nueva Tarea</h3><button class="tbtn" onclick="closeM('newTareaM')">${I.x}</button></div><div class="fg"><label class="fl">Titulo *</label><input class="fi" id="nt_t"></div><div class="fg"><label class="fl">Descripcion</label><textarea class="ft" id="nt_de"></textarea></div>${priSelector('nt_p','media')}<div class="fr"><div class="fg"><label class="fl">Rubro</label><select class="fs" id="nt_r"><option value="">-</option>${RUB.map(r=>`<option>${r}</option>`).join('')}</select></div><div class="fg"><label class="fl">Vencimiento</label><input class="fi" id="nt_d" type="date"></div></div><div class="fg"><label class="fl">Encargado</label><div class="ac-wrap"><input class="fi" id="nt_enc" placeholder="Nombre o rol del encargado" autocomplete="off" oninput="_renderEncChips('nt_enc','nt_enc_chips')"></div><div id="nt_enc_chips" class="flex gap-4 wrap mt-4"></div></div><div class="fg"><label class="fl">Fotos</label><input type="file" accept="image/*" multiple id="nt_ph" class="fi" style="padding:6px"></div><div class="fg"><label class="fl">Archivos adjuntos</label><input type="file" multiple id="nt_af" class="fi" style="padding:6px"></div><div class="fg"><label class="fl">Vincular checklist (opcional)</label><select class="fs" id="nt_chk"><option value="">Sin checklist</option>${pf('checklists').map(ch=>`<option value="${ch.id}">${ch.title}</option>`).join('')}</select></div><button class="btn btn-w mt-8" style="background:${c};color:#fff" onclick="saveTarea()">Crear</button></div></div>`;
-  setTimeout(function(){_renderEncChips('nt_enc','nt_enc_chips');},80);
-}
-function exportTareasPDF(){
-  try{
-  const _allT=pf('tareas');
-  // Aplicar los mismos filtros que están activos en pantalla
-  let _vis=S.taskFilter?_allT.filter(function(t){return t.status===S.taskFilter;}):_allT;
-  if(S.taskEncFilter)_vis=_vis.filter(function(t){return (t.encargado||'').trim()===S.taskEncFilter;});
-  if(!_vis.length){toast('Sin tareas en el filtro actual','var(--orange)');return;}
-  const all=_vis; // usar solo las visibles
-  const p=D.projects.find(function(x){return x.id===S.proj;});
-  const priCol={urgente:'#dc2626',alta:'#ea580c',media:'#D97706',baja:'#16a34a'};
-  const stCol={pendiente:'#94a3b8','en curso':'#3b82f6',completada:'#16a34a',cancelada:'#ef4444'};
-  // Ordenar igual que en pantalla
-  const sorted=[].concat(all).sort(function(a,b){
-    if(S.taskSort==='fecha_asc')return (a.date||'').localeCompare(b.date||'');
-    if(S.taskSort==='fecha_desc')return (b.date||'').localeCompare(a.date||'');
-    const po={urgente:0,alta:1,media:2,baja:3};
-    if(S.taskSort==='pri_desc')return (po[b.priority]!=null?po[b.priority]:2)-(po[a.priority]!=null?po[a.priority]:2);
-    return (po[a.priority]!=null?po[a.priority]:2)-(po[b.priority]!=null?po[b.priority]:2);
-  });
-  // Nota de filtros activos para el encabezado del PDF
-  var _filtros=[];
-  if(S.taskFilter)_filtros.push('Estado: '+S.taskFilter);
-  if(S.taskEncFilter)_filtros.push('Encargado: '+S.taskEncFilter);
-  var _filtroTxt=_filtros.length?' — Filtro: '+_filtros.join(' | '):'';
-  var _tHtml='';
-  sorted.forEach(function(t){
-    const col=priCol[t.priority]||'#D97706';
-    const sc=stCol[t.status]||'#94a3b8';
-    const over=t.dueDate&&(t.status==='pendiente'||t.status==='en curso')&&new Date(t.dueDate)<new Date(td());
-    _tHtml+='<div style="padding:9px 10px;margin-bottom:6px;border-radius:6px;border-left:3px solid '+col+';background:#fafafa;break-inside:avoid;page-break-inside:avoid">';
-    // Línea 1: badges + título
-    _tHtml+='<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:4px">';
-    _tHtml+='<span style="background:'+col+';color:#fff;font-size:8px;font-weight:700;padding:2px 6px;border-radius:3px;white-space:nowrap">'+(t.priority||'media').toUpperCase()+'</span>';
-    _tHtml+='<span style="background:'+sc+';color:#fff;font-size:8px;font-weight:600;padding:2px 6px;border-radius:3px;white-space:nowrap">'+(t.status||'pendiente')+'</span>';
-    _tHtml+='<span style="font-weight:700;font-size:10.5px;'+(t.status==='completada'?'text-decoration:line-through;color:#94a3b8':'')+'">'+(t.title||'')+'</span>';
-    _tHtml+='</div>';
-    // Línea 2: metadatos
-    var _meta=[];
-    if(t.dueDate)_meta.push('<span style="color:'+(over?'#dc2626':'#475569')+';font-weight:'+(over?'700':'400')+'">&#128197; Vence: '+fmt(t.dueDate)+(over?' &#9888; VENCIDA':'')+'</span>');
-    if(t.encargado)_meta.push('<span style="color:#0891b2">&#128100; '+t.encargado+'</span>');
-    if(t.rubro)_meta.push('<span style="color:#64748b">Rubro: '+t.rubro+'</span>');
-    if(_meta.length)_tHtml+='<div style="font-size:9px;margin-bottom:4px;display:flex;gap:12px;flex-wrap:wrap">'+_meta.join('')+'</div>';
-    // Descripción
-    if(t.description)_tHtml+='<div style="color:#374151;font-size:9.5px;margin-bottom:4px;line-height:1.5;white-space:pre-wrap">'+t.description+'</div>';
-    // Nota/comentario
-    if(t.comment)_tHtml+='<div style="font-size:9px;color:#64748b;background:#f1f5f9;border-radius:4px;padding:4px 7px;margin-bottom:4px;line-height:1.4"><em>Nota: '+t.comment+'</em></div>';
-    // Checklist vinculada
-    if(t.checklistId){var _chPdf=(D.checklists||[]).find(function(x){return x.id===t.checklistId;});if(_chPdf){var _dnPdf=_chPdf.items.filter(function(i){return i.done;}).length;_tHtml+='<div style="margin:4px 0;background:#fdf4ff;border-radius:4px;padding:5px 8px;border-left:2px solid #db2777"><div style="font-size:9px;font-weight:700;color:#db2777;margin-bottom:4px">&#x2611; '+_chPdf.title+' ('+_dnPdf+'/'+_chPdf.items.length+')</div>';_chPdf.items.forEach(function(it){_tHtml+='<div style="display:flex;align-items:center;gap:5px;padding:1.5px 0"><span style="display:inline-flex;align-items:center;justify-content:center;width:11px;height:11px;border-radius:2px;'+(it.done?'background:#16a34a;color:#fff;':'background:#fff;border:1px solid #94a3b8;')+'font-size:8px">'+(it.done?'&#10003;':'')+'</span><span style="font-size:9px;'+(it.done?'text-decoration:line-through;color:#94a3b8;':'color:#374151;')+'">'+it.text+'</span></div>';});_tHtml+='</div>';}}
-    // Fotos
-    const tPh=(t.photos||[]).filter(function(ph){const u=typeof ph==='string'?ph:ph.url;return u&&u.length>4&&!u.startsWith('[');});
-    if(tPh.length){
-      _tHtml+='<div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:5px">';
-      tPh.forEach(function(ph){
-        const u=typeof ph==='string'?ph:ph.url;
-        const cmts=typeof ph==='object'&&ph.comments&&ph.comments.length?ph.comments:[];
-        _tHtml+='<div style="display:inline-block;vertical-align:top">';
-        _tHtml+='<img src="'+u+'" style="width:75px;height:75px;object-fit:cover;border-radius:3px;border:1px solid #ddd;display:block">';
-        if(cmts.length){_tHtml+='<div style="max-width:75px;margin-top:2px">';cmts.forEach(function(c){_tHtml+='<div style="font-size:7px;color:#374151;line-height:1.3;word-break:break-word">\u{1F4AC} '+c.text+(c.author?'<span style="color:#94a3b8"> — '+c.author+'</span>':'')+'</div>';});_tHtml+='</div>';}
-        _tHtml+='</div>';
-      });
-      _tHtml+='</div>';
-    }
-    _tHtml+=_chatPdfHtml('tareas',t.id);
-    _tHtml+='</div>';
-  });
-  const pend=all.filter(function(t){return t.status==='pendiente'||t.status==='en curso';}).length;
-  const comp=all.filter(function(t){return t.status==='completada';}).length;
-  const h='<!DOCTYPE html><html><head><meta charset="UTF-8"><title>Tareas &mdash; '+(p?p.name:'')+'</title>'
-    +'<style>@page{size:A4;margin:18mm 18mm 22mm 18mm}*{-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important;box-sizing:border-box}'
-    +'body{font-family:Arial,sans-serif;padding:0;color:#1a1a1a;max-width:210mm;margin:0 auto;font-size:8.5pt;line-height:1.4}'
-    +'.no-print{display:none!important}h1{font-size:14px;border-bottom:3px solid #D97706;padding-bottom:6px;margin:0 0 8px}'
-    +'h2{font-size:10px;color:#D97706;margin:14px 0 6px;border-bottom:1px solid #e5e7eb;padding-bottom:3px;text-transform:uppercase;letter-spacing:.5px}'
-    +'.meta{color:#555;font-size:9px;margin-bottom:12px;line-height:1.6}'
-    +'.r{display:flex;gap:10px;margin:0 0 14px}.rc{flex:1;border-radius:6px;padding:7px;text-align:center}'
-    +'.rc .n{font-size:13px;font-weight:800}.rc .l{font-size:7.5pt;color:#666;margin-top:1px}'
-    +'@media print{.no-print{display:none!important}}</style></head>'
-    +'<body>'
-    +'<h1>Tareas &mdash; '+(p?p.name:'')+(_filtroTxt?'<span style="font-size:10px;font-weight:400;color:#666">'+_filtroTxt+'</span>':'')+'</h1>'
-    +'<div class="meta">'+all.length+' tarea'+(all.length!==1?'s':'')+(_filtros.length?' (filtradas)':'')+' de '+_allT.length+' totales</div>'
-    +'<div class="r">'
-    +'<div class="rc" style="background:#fef3c7"><div class="n" style="color:#D97706">'+pend+'</div><div class="l">En curso / Pendientes</div></div>'
-    +'<div class="rc" style="background:#f0fdf4"><div class="n" style="color:#16a34a">'+comp+'</div><div class="l">Completadas</div></div>'
-    +'<div class="rc" style="background:#eff6ff"><div class="n" style="color:#3b82f6">'+all.length+'</div><div class="l">Total</div></div>'
-    +'</div>'
-    +'<h2>Tareas ('+sorted.length+')</h2>'
-    +_tHtml
-    +'<div style="margin-top:32px;border-top:2px solid #eee;padding-top:16px;font-size:11px;color:#999;text-align:center">ObraControl Pro v9.0</div>'
-    +'<div class="page-footer" style="display:flex;justify-content:space-between;align-items:flex-end;margin-top:24px;border-top:2px solid #D97706;padding-top:12px">'
-    +'<div><div style="font-size:15px;font-weight:800;color:#D97706">FEDERICO PICKELNY</div><div style="font-size:10pt;font-weight:700;color:#555;margin-top:1px">ARQUITECTO</div><div style="font-size:9pt;color:#666;margin-top:1px">MP 2304</div></div>'
-    +'<div style="text-align:right"><div style="font-size:9pt;color:#666">&#9742; 264 4397772</div><div style="font-size:9pt;color:#666">&#9993; federicopickelny@gmail.com</div><div style="font-size:9pt;color:#666">&#127968; B. Rivadavia Oeste 114</div></div></div>'
-    +'</body></html>';
-  const w=window.open('','_blank');
-  if(!w){toast('Activá ventanas emergentes','var(--orange)');return;}
-  w.document.write(_pdfSinEncabezado(h));w.document.close();
-  _imprimirConFotos(w).then(function(){
-    const btn=w.document.createElement('button');
-    btn.textContent='Imprimir / Guardar PDF (A4)';
-    btn.style.cssText='position:fixed;top:10px;right:10px;background:#D97706;color:#fff;border:none;padding:10px 18px;border-radius:8px;font-size:14px;font-weight:700;cursor:pointer;z-index:9999;box-shadow:0 4px 12px rgba(0,0,0,.2)';
-    btn.className='no-print';btn.onclick=function(){w.print();};
-    w.document.body.appendChild(btn);w.print();
-  });
-  all.forEach(function(t){t.pdfGenerado=true;});
-  sv();render();
-  toast('PDF generado');
-  }catch(e){
-    console.error('PDF error:',e);
-    toast('Error al generar PDF: '+e.message,'var(--red)',5000);
-  }
 }
 
 function exportTareaGCal(id){
@@ -7515,17 +7044,9 @@ function desvinculaMat(ecoId){
 
 
 // ── HELPERS DE ROL ──────────────────────────────────────────────
-function canEdit(){
-  var rol=(D.user&&D.user.rol)||'director';
-  return rol==='director'||rol==='admin'||rol==='capataz';
-}
 function canDelete(){
   var rol=(D.user&&D.user.rol)||'director';
   return rol==='director'||rol==='admin';
-}
-function requireEdit(){
-  if(!canEdit()){toast('Sin permisos para editar','var(--red)');return false;}
-  return true;
 }
 function requireDelete(){
   if(!canDelete()){toast('Sin permisos para eliminar','var(--red)');return false;}
@@ -7883,30 +7404,6 @@ function delMatIngreso(id){
 }
 
 
-function setMatSort(val){
-  S.matSort=val;
-  // Immediately update all sort buttons without waiting for full re-render
-  document.querySelectorAll('[data-matsort]').forEach(function(b){
-    var active=b.dataset.matsort===val;
-    b.style.background=active?'var(--orange)':'';
-    b.style.color=active?'#fff':'';
-    b.className='btn btn-s '+(active?'btn-p':'btn-sec');
-  });
-  renderMatItems();
-}
-// Los botones de categoría los dibuja rMat(), pero el clic solo redibujaba la
-// lista: quedaban con el resaltado viejo aunque el filtro sí se aplicara.
-function setMatCat(val){
-  S.matCatFilter=(S.matCatFilter===val)?'':(val||'');
-  document.querySelectorAll('[data-matcat]').forEach(function(b){
-    var active=(b.dataset.matcat||'')===S.matCatFilter;
-    b.style.background=active?'var(--orange)':'';
-    b.style.color=active?'#fff':'';
-    b.style.borderColor=active?'var(--orange)':'';
-    b.className='btn btn-s '+(active?'btn-p':'btn-sec');
-  });
-  renderMatItems();
-}
 function renderMatItems(){
   saveUIState();
   const allItems=pf('materiales').filter(m=>!m.visitaId);
@@ -8143,189 +7640,6 @@ function renderMatItems(){
 
 
 // ─── MICRÓFONO EN MATERIALES ────────────────────────────────────────
-function showMatVoiceInput() {
-  // Fallback: panel de texto cuando el mic no está disponible (file://, sin HTTPS)
-  const ex = document.getElementById('matVoicePanel'); if (ex) { ex.remove(); return; }
-  const allItems = pf('materiales').filter(m => !m.visitaId);
-  const d = document.createElement('div');
-  d.id = 'matVoicePanel';
-  d.style.cssText = 'position:fixed;bottom:80px;left:12px;right:12px;background:#fff;border:1px solid #e2e8f0;border-radius:14px;padding:16px;box-shadow:0 8px 32px rgba(0,0,0,.15);z-index:600;animation:modalIn .2s';
-  d.innerHTML =
-    '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">' +
-      '<div style="font-size:13px;font-weight:800">🎤 Dictado de material</div>' +
-      '<button onclick="document.getElementById(\'matVoicePanel\').remove()" style="background:none;border:none;font-size:20px;color:#94a3b8;cursor:pointer;line-height:1">×</button>' +
-    '</div>' +
-    '<div style="font-size:11px;color:var(--text3);margin-bottom:10px">Escribí como si hablaras: <em>"cemento 50 bolsas"</em> o <em>"ingreso cemento 30"</em></div>' +
-    '<div style="display:flex;gap:8px;margin-bottom:8px">' +
-      '<input id="mat_voice_input" class="fi" placeholder="ej: arena gruesa 2 m3" style="flex:1;font-size:13px" autofocus>' +
-      '<button class="btn btn-p btn-s" onclick="submitMatVoiceInput()" style="white-space:nowrap">→ Cargar</button>' +
-    '</div>' +
-    '<div style="font-size:10px;color:var(--text3);background:var(--gray-ll);border-radius:6px;padding:6px 8px">' +
-      '<strong>Ejemplos:</strong><br>' +
-      '• <em>cemento portland 50 bolsas</em> → nuevo material<br>' +
-      '• <em>ingreso cemento 30</em> → ingreso de material existente' +
-    '</div>';
-  document.body.appendChild(d);
-  setTimeout(() => {
-    const inp = document.getElementById('mat_voice_input');
-    if (inp) { inp.focus(); inp.addEventListener('keydown', e => { if (e.key === 'Enter') submitMatVoiceInput(); }); }
-    const close = (e) => { if (!d.contains(e.target) && e.target.id !== 'mat_mic_btn') { d.remove(); document.removeEventListener('click', close); } };
-    document.addEventListener('click', close);
-  }, 100);
-}
-
-function submitMatVoiceInput() {
-  const inp = document.getElementById('mat_voice_input');
-  const texto = inp?.value?.trim().toLowerCase();
-  if (!texto) return;
-  document.getElementById('matVoicePanel')?.remove();
-  parseMatVoice(texto);
-}
-
-function startMatVoice() {
-  const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
-
-  // Sin API de voz → avisamos sin abrir ningún panel
-  if (!SpeechRecognition) { toast('Reconocimiento de voz no disponible en este navegador','var(--orange)',3500); return; }
-
-  const micBtn = document.getElementById('mat_mic_btn');
-  const rec = new SpeechRecognition();
-  rec.lang = 'es-AR';
-  rec.interimResults = false;
-  rec.maxAlternatives = 1;
-
-  rec.onstart = () => {
-    if (micBtn) { micBtn.textContent = '🔴'; micBtn.title = 'Escuchando...'; }
-    toast('🎤 Escuchando — decí: "cemento 50 bolsas" o "ingreso cemento 30"', 'var(--pri)', 3000);
-  };
-
-  rec.onend = () => {
-    if (micBtn) { micBtn.innerHTML = IB.mic+' Voz'; micBtn.title = 'Dictar material o ingreso'; }
-  };
-
-  rec.onerror = (e) => {
-    if (micBtn) { micBtn.innerHTML = IB.mic+' Voz'; micBtn.title = 'Dictar material o ingreso'; }
-    if (e.error === 'not-allowed' || e.error === 'service-not-allowed') {
-      toast('Micrófono no disponible en archivo local — usá el formulario de texto','var(--orange)',3500);
-      showMatVoiceInput();
-    } else {
-      toast('Micrófono no disponible: ' + e.error, 'var(--orange)', 3000);
-      showMatVoiceInput();
-    }
-  };
-
-  rec.onresult = (e) => {
-    const texto = e.results[0][0].transcript.toLowerCase().trim();
-    toast('🎤 Escuché: "' + texto + '"', 'var(--pri)', 2500);
-    parseMatVoice(texto);
-  };
-
-  try { rec.start(); } catch(err) { toast('Error al iniciar el micrófono','var(--orange)',3000); }
-}
-
-function parseMatVoice(texto) {
-  // ── 1. Detectar modo: ingreso vs nuevo material ─────────────────────
-  const esIngreso = /\b(ingreso|ingres[oó]|entr[oó]|llegaron?|ingres[aá]r?)\b/.test(texto);
-
-  // ── 2. Tabla de unidades reconocidas ────────────────────────────────
-  const UNIDADES = [
-    { re: /\bbolsa[s]?\s*(?:de\s*)?\s*50\s*kg\b/,       val: 'bolsa 50kg' },
-    { re: /\bbolsa[s]?\s*(?:de\s*)?\s*40\s*kg\b/,       val: 'bolsa 40kg' },
-    { re: /\bbolsa[s]?\s*(?:de\s*)?\s*25\s*kg\b/,       val: 'bolsa 25kg' },
-    { re: /\bbolsa[s]?\b/,                               val: 'bolsa 25kg' },
-    { re: /\bkilogramos?\b|\bkilo[s]?\b|\bkg\b/,         val: 'kg'         },
-    { re: /\blitros?\b/,                                 val: 'l'          },
-    { re: /\bm(?:etros?)?\s*c(?:uadrados?|2)\b|\bm2\b/,  val: 'm2'         },
-    { re: /\bm(?:etros?)?\s*c(?:\u00fabicos?|3)\b|\bm3\b/, val: 'm3'       },
-    { re: /\bmetros?\b/,                                 val: 'm'          },
-    { re: /\bunidades?\b/,                               val: 'u'          },
-    { re: /\bcajas?\b/,                                  val: 'caja'       },
-    { re: /\brollos?\b/,                                 val: 'rollo'      },
-    { re: /\bbarras?\b/,                                 val: 'barra'      },
-    { re: /\bbaldes?\b/,                                 val: 'balde'      },
-    { re: /\bpaquetes?\b|\bpaq\b/,                       val: 'paq'        },
-    { re: /\bgalones?\b|\bgl\b/,                         val: 'gl'         },
-  ];
-
-  // ── 3. Extraer cantidad y unidad por separado ────────────────────────
-  let qty = 0;
-  let unit = 'u';
-  let textoLimpio = texto;
-
-  // Número: puede haber coma/punto decimal, puede estar separado de la unidad
-  const numRe = /(\d+(?:[.,]\d+)?)/;
-  const numMatch = textoLimpio.match(numRe);
-  if (numMatch) {
-    qty = parseFloat(numMatch[1].replace(',', '.'));
-    textoLimpio = textoLimpio.replace(numMatch[0], ' ');
-  }
-
-  // Unidad: buscar en el texto ORIGINAL (antes de quitar el número)
-  for (const u of UNIDADES) {
-    if (u.re.test(texto)) {
-      unit = u.val;
-      textoLimpio = textoLimpio.replace(u.re, ' ');
-      break;
-    }
-  }
-
-  // ── 4. Limpiar nombre ────────────────────────────────────────────────
-  let nombre = textoLimpio
-    .replace(/\b(ingreso|ingres[oó]|entr[oó]|llegaron?|ingres[aá]r?|nuevo|nueva|material|agregar|a\u00f1adir|de|del|con|el|la|los|las|un|una)\b/gi, ' ')
-    .replace(/[.,;:!?]/g, ' ')
-    .replace(/\s{2,}/g, ' ')
-    .trim();
-
-  if (nombre) nombre = nombre.charAt(0).toUpperCase() + nombre.slice(1);
-
-  if (!nombre) {
-    toast('No entend\u00ed el nombre del material. Intent\u00e1: "cemento 50 bolsas"', 'var(--orange)', 4000);
-    return;
-  }
-
-  // ── 5. INGRESO: buscar material computado y llenar modal ─────────────
-  if (esIngreso) {
-    const allItems = pf('materiales').filter(m => !m.visitaId);
-    const found = allItems.find(m => {
-      const mn = m.name.toLowerCase();
-      const dn = nombre.toLowerCase();
-      return mn.includes(dn) || dn.includes(mn) ||
-        dn.split(' ').some(w => w.length > 3 && mn.includes(w));
-    });
-    if (!found) {
-      toast('\u26a0 "' + nombre + '" no est\u00e1 en el c\u00f3mputo. Cre\u00e1lo primero.', 'var(--orange)', 4000);
-      return;
-    }
-    openM('newIngM');
-    setTimeout(() => {
-      const selMat = document.getElementById('ni_mat');
-      if (selMat) { selMat.value = found.id; selMat.dispatchEvent(new Event('change')); }
-      const qInput = document.getElementById('ni_q');
-      if (qInput) { qInput.value = qty || ''; if (!qty) qInput.focus(); }
-      const dateInput = document.getElementById('ni_d');
-      if (dateInput && !dateInput.value) dateInput.value = td();
-      toast('\ud83c\udfa4 Ingreso: ' + found.name + (qty ? ' \u2014 ' + qty + ' ' + unit : ' (complet\u00e1 la cantidad)'), 'var(--green)', 3500);
-    }, 250);
-
-  // ── 6. NUEVO MATERIAL: llenar nombre + cantidad + unidad ─────────────
-  } else {
-    openM('newMatM');
-    setTimeout(() => {
-      const nInput = document.getElementById('nm_n');
-      if (nInput) nInput.value = nombre;
-      const compInput = document.getElementById('nm_comp');
-      if (compInput && qty) compInput.value = qty;
-      const uSelect = document.getElementById('nm_u');
-      if (uSelect) {
-        for (let i = 0; i < uSelect.options.length; i++) {
-          if (uSelect.options[i].value === unit) { uSelect.selectedIndex = i; break; }
-        }
-      }
-      if (nInput) nInput.focus();
-      toast('\ud83c\udfa4 ' + nombre + (qty ? ' \u2014 ' + qty + ' ' + unit : '') + ' (revis\u00e1 y guard\u00e1)', 'var(--green)', 3500);
-    }, 250);
-  }
-}
 
 // ═══════ MATERIALES PEDIDOS ═══════════════════════════════════
 async function saveAPedir(){
@@ -9791,7 +9105,6 @@ async function saveEditChk(ci){
   render();toast('Checklist actualizada','var(--green)');
 }
 function toggleChkCollapsed(id){if(!S.chkCollapsed)S.chkCollapsed={};S.chkCollapsed[id]=!S.chkCollapsed[id];try{localStorage.setItem('_cc',JSON.stringify(S.chkCollapsed));}catch(e){}render();}
-function toggleTaskCollapsed(id){if(!S.taskCollapsed)S.taskCollapsed={};S.taskCollapsed[id]=!S.taskCollapsed[id];try{localStorage.setItem('_tc',JSON.stringify(S.taskCollapsed));}catch(e){}render();}
 function saveChkNote(id,val){var ch=(D.checklists||[]).find(function(x){return x.id===id;});if(!ch)return;ch.note=val.trim();ch.updatedAt=nw();sv();}
 // Una sola nota por checklist: se crea o se edita, nunca se duplica.
 function openChkNote(id){
@@ -9887,7 +9200,6 @@ function dCI(ci,ii){const c=D.checklists.find(x=>x.id===ci);if(c){c.items=c.item
 
 /* ===== MÓDULO: DOCUMENTOS ===== */
 function toggleDocStar(tbl,id){var item=(D[tbl]||[]).find(function(x){return x.id===id;});if(!item)return;item.starred=!item.starred;item.updatedAt=nw();sv();render();}
-function openEnlace(id){var e=(D.enlaces||[]).find(function(x){return x.id===id;});if(e&&e.url)_abrirEnlaceUrl(e.url);}
 function _abrirEnlaceUrl(u){
   u=String(u||'').trim();
   if(!/^https?:\/\//i.test(u)){toast('Este enlace no tiene un link válido: tocá ✏️ y pegá el link','var(--orange)',4500);return;}
@@ -10901,16 +10213,6 @@ async function _leerDataUrlsNota(input){
   try{input.value='';}catch(_){}
   return out;
 }
-async function _leerFotosNota(input){
-  var files=Array.from((input&&input.files)||[]),out=[];
-  for(var i=0;i<files.length;i++){
-    var du=await new Promise(function(res){var r=new FileReader();r.onload=function(e){res(e.target.result);};r.onerror=function(){res(null);};r.readAsDataURL(files[i]);});
-    if(!du)continue;
-    try{du=await compressImage(du,1280,0.75);}catch(_){}
-    out.push(await _guardarImgNota(du));
-  }
-  return out;
-}
 function guardarNotaRapida(){
   if(typeof requireWrite==='function'&&!requireWrite())return;
   var ta=$('nota_q');var tx=((ta&&ta.value)||'').trim();
@@ -11387,18 +10689,6 @@ async function _dibGuardar(){
   else{var ta=$('nota_q');if(ta)S.notaBorrador=ta.value;S.notaAdj=(S.notaAdj||[]).concat([ref]);saveUIState();render();}
   toast('Dibujo agregado ✓','var(--green)');
 }
-// ── Pasar una nota a otra pestaña ──
-function derivarNotaMenu(id){
-  document.getElementById('derNotaM')?.remove();
-  var d=document.createElement('div');d.className='mo open';d.id='derNotaM';
-  var b=function(t,fn,sub){return '<button class="btn btn-sec btn-w mb-8" style="justify-content:flex-start;text-align:left" onclick="document.getElementById(\'derNotaM\').remove();'+fn+'"><div><div class="ts fw7">'+t+'</div><div class="txxs tc3">'+sub+'</div></div></button>';};
-  d.innerHTML='<div class="mo-c" style="max-width:420px"><div class="mo-h"><h3>↪ Pasar la nota a…</h3><button class="tbtn" onclick="document.getElementById(\'derNotaM\').remove()">'+I.x+'</button></div>'
-    +b('📋 Tarea',"derivarNota('"+id+"','tareas')",'Se crea una tarea pendiente con el texto y las fotos')
-    +b('✅ Checklist',"derivarNota('"+id+"','checklists')",'Cada renglón de la nota pasa a ser un ítem')
-    +b('💰 Movimiento',"derivarNota('"+id+"','economia')",'Se abre el formulario de Economía ya completado para que revises el monto')
-    +'<div class="txxs tc3 mt-4">La nota queda en el libro, con el vínculo a lo que se creó.</div></div>';
-  document.body.appendChild(d);
-}
 // ── Vínculo nota ↔ lo que se creó desde ella ──
 // Lo creado guarda origenNota; la nota guarda derivados. Alerta y "hecho" se
 // mantienen iguales de los dos lados.
@@ -11477,43 +10767,6 @@ function _notaVincular(n,tbl,id,titulo){
   if(!n.derivados)n.derivados=[];
   n.derivados.push({tbl:tbl,id:id||null,titulo:titulo||'',ts:nw()});
   n.updatedAt=nw();
-}
-function derivarNota(id,tbl){
-  var n=(D.notas||[]).find(function(x){return x.id===id;});if(!n)return;
-  var lineas=String(n.texto||'').split('\n').map(function(l){return l.replace(/^\s*([-•*·]|\d+[.)])\s*/,'').trim();}).filter(Boolean);
-  var tit=(n.titulo||lineas[0]||'Nota del '+fmts(n.fecha)).slice(0,90);
-  var fotos=(n.photos||[]).filter(function(p){return p&&!p.deletedAt;}).map(function(p){return mkPhoto(p.url,p.caption||'');});
-  if(tbl==='tareas'){
-    var t={id:uid(),projectId:S.proj,title:tit,description:n.texto||'',priority:'media',status:_notaHecha(n)?'completada':'pendiente',rubro:'',dueDate:'',encargado:'',photos:fotos,archivos:[],checklistId:'',origenNota:n.id,alerta:!!n.alerta,alertaAt:n.alerta?(n.alertaAt||nw()):null,date:nw(),updatedAt:nw()};
-    D.tareas.push(t);_notaVincular(n,'tareas',t.id,t.title);
-    sv();render();toast('Tarea creada ✓','var(--green)');return;
-  }
-  if(tbl==='checklists'){
-    // Sin título, el primer renglón es el título y el resto, los ítems
-    var ckTit=n.titulo||(lineas.length>1?lineas[0]:'Checklist '+fmts(n.fecha));
-    var items=(!n.titulo&&lineas.length>1)?lineas.slice(1):lineas;
-    if(!items.length){toast('La nota no tiene renglones para armar un checklist','var(--orange)');return;}
-    var ck={id:uid(),projectId:S.proj,title:ckTit,priority:'media',date:td(),updatedAt:nw(),origenNota:n.id,alerta:!!n.alerta,alertaAt:n.alerta?(n.alertaAt||nw()):null,items:items.map(function(l){return {id:uid(),text:l,done:false};})};
-    if(!D.checklists)D.checklists=[];
-    D.checklists.push(ck);_notaVincular(n,'checklists',ck.id,ck.title);
-    sv();render();toast('Checklist creado con '+ck.items.length+' ítem'+(ck.items.length>1?'s':'')+' ✓','var(--green)');return;
-  }
-  if(tbl==='comentarios'){
-    var cm={id:uid(),projectId:S.proj,text:(n.titulo?n.titulo+'\n':'')+(n.texto||''),tipo:'general',rubro:'General',etapa:'',tareaId:'',photos:fotos,archivos:[],origenNota:n.id,cumplido:_notaHecha(n),alerta:!!n.alerta,alertaAt:n.alerta?(n.alertaAt||nw()):null,date:nw(),updatedAt:nw()};
-    D.comentarios.push(cm);_notaVincular(n,'comentarios',cm.id,tit);
-    sv();render();toast('Comentario creado ✓','var(--green)');return;
-  }
-  if(tbl==='economia'){
-    window._notaDerivando={id:n.id,ts:Date.now()};
-    var m=/\$\s*([\d.]+(?:,\d{1,2})?)/.exec(n.texto||'')||/\b(\d{1,3}(?:\.\d{3})+(?:,\d{1,2})?)\b/.exec(n.texto||'');
-    S.mod='economia';render();
-    setTimeout(function(){
-      openM('newEcoM');
-      var set=function(i,v){var x=document.getElementById(i);if(x&&v!=null){x.value=v;x.dispatchEvent(new Event('input'));}};
-      set('eco_concepto',tit);set('eco_detalle',n.texto||'');set('eco_fecha',n.fecha||td());
-      if(m)set('eco_monto',String(m[1]).replace(/\./g,'').replace(',','.'));
-    },150);
-  }
 }
 // Al guardar el movimiento que salió de una nota, queda el vínculo
 function _notaVincularDerivado(tbl,id,titulo){
@@ -11827,11 +11080,6 @@ function _chatReaccionar(cid){
   _chatPintar();
   setTimeout(function(){sv();_publicarBandejaColab(m.colabId,m.proyectoId||S.proj);},30);
 }
-function toggleLikeChat(){
-  var m=_chatAsegurarMsg();
-  m.likeArq=m.likeArq?null:nw();m.updatedAt=nw();
-  sv();_publicarBandejaColab(m.colabId,m.proyectoId||S.proj);_chatPintar();
-}
 // Conversación en los PDF de tareas y comentarios
 function _chatPdfHtml(tbl,id){
   var hs=_chatMsgsDe(tbl,id).filter(function(m){return (m.chat||[]).length;});
@@ -11843,26 +11091,6 @@ function _chatPdfHtml(tbl,id){
       +'</div>'
       +_chatBurbujas(m,true)+'</div>';
   }).join('');
-}
-// Todas las conversaciones de la obra, para el historial de la Bandeja
-function _chatHistorialHtml(){
-  var l=(D.mensajesColab||[]).filter(function(m){return m.proyectoId===S.proj&&(m.chat||[]).length;});
-  if(!l.length)return '';
-  var ult=function(m){return (m.chat||[]).reduce(function(a,c){return String(c.ts)>a?String(c.ts):a;},'');};
-  l.sort(function(a,b){return ult(b).localeCompare(ult(a));});
-  return '<div class="txs fw7 mb-8" style="color:#0d9488">💬 Conversaciones ('+l.length+')</div>'
-    +l.map(function(m){
-      var co=(D.colaboradores||[]).find(function(c){return c.id===m.colabId;})||{};
-      var u=m.chat[m.chat.length-1]||{},cerr=_chatCerrado(m),nl=m.chatNoLeidoArq||0;
-      var quien=u.de==='arq'?'Vos':(co.name||'Colaborador').split(' ')[0];
-      return '<div class="card" style="border-left:3px solid '+(cerr?'var(--gray-l)':'#0d9488')+';padding:10px 12px;margin-bottom:8px;cursor:pointer;'+(nl?'background:#ecfdf5;box-shadow:0 0 0 2px #6ee7b7;':'')+'" onclick="abrirChatMsg(\''+m.id+'\')">'
-        +'<div class="flex justify-between items-center gap-8"><div style="flex:1;min-width:0">'
-        +'<div class="ts fw7">'+(m.tipo==='tarea'?'📋 ':m.movimientoId?'💰 ':'💬 ')+esc(String(m.titulo||'').replace(/^(💬|💰)\s*(Comentario:|Movimiento:)?\s*/,'').slice(0,70))+'</div>'
-        +'<div class="txxs tc3 mt-2">👤 '+esc(co.name||'Colaborador')+' · '+m.chat.length+' mensaje'+(m.chat.length>1?'s':'')+' · '+esc(fmts(ult(m))||'')+(cerr?' · <span style="color:var(--green);font-weight:700">✓ cerrada</span>':'')+'</div>'
-        +'<div class="txs mt-4" style="color:var(--text2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+esc(quien)+': '+(u.texto?esc(u.texto):((u.fotos||[]).length?'📷 Foto':''))+'</div>'
-        +'</div>'+(cerr?'<button class="btn btn-sec btn-s" style="flex-shrink:0;font-size:11px" title="Volver a abrir la conversación" onclick="event.stopPropagation();chatSiguePendiente(\''+m.id+'\')">↩ Reabrir</button>':nl?'<span style="background:#0d9488;color:#fff;border-radius:10px;padding:1px 8px;font-size:10px;font-weight:700;flex-shrink:0">'+nl+'</span>':'<span class="tc3" style="flex-shrink:0">›</span>')+'</div></div>';
-    }).join('')
-    +'<div class="txs fw7 mb-8 mt-12" style="color:var(--text2)">📋 Informes procesados</div>';
 }
 // 🗨️ = mensajes de la conversación (azul); 📷 = fotos; 🆕 = sin leer
 function _chipsChat(n,nl,fotos){
@@ -11887,11 +11115,6 @@ function _chatResumenForm(sub){
   var r={fotos:0,n:0,nl:0};
   _chatsDeForm(sub).forEach(function(m){r.n+=(m.chat||[]).length;r.nl+=(m.chatNoLeidoArq||0);r.fotos+=_fotosChat(m);});
   return r;
-}
-function _chipsChatForm(sub){
-  var ms=_chatsDeForm(sub),n=0,nl=0,ft=0;
-  ms.forEach(function(m){n+=(m.chat||[]).length;nl+=(m.chatNoLeidoArq||0);ft+=_fotosChat(m);});
-  return _chipsChat(n,nl,ft);
 }
 // Conversación dentro de la tarjeta, para seguirla ahí mismo
 function _chatInlineHtml(m){
@@ -11967,61 +11190,6 @@ function rComentarios(mc){
     +'<div class="ts fw7 mb-6">📝 Los comentarios ahora están en Notas</div>'
     +'<div class="txs" style="color:var(--text2);line-height:1.5">Los del propietario quedaron como <b>🤝 Reunión / acuerdo</b> y los generales, decisiones y recordatorios como <b>📝 Registro</b>, con sus fotos, fechas y conversaciones. Lo nuevo se asienta directamente en Notas.</div>'
     +'<button class="btn btn-w mt-10" style="background:#ca8a04;color:#fff" onclick="S.mod=\'notas\';render()">Ir a Notas</button></div>';
-}
-function _rComentariosViejo(mc){
-  const _dir=(S.cmtSort==='asc')?1:-1;
-  const allItems=[...pf('comentarios')].sort((a,b)=>_dir*(a.date||'').localeCompare(b.date||''));
-  const c=MC.comentarios;
-  let items=allItems;
-  if(S.cmtSearch){
-    const q=S.cmtSearch.toLowerCase();
-    items=items.filter(x=>_busqOk([x.text,x.rubro,x.etapa].join(' '),q));
-  }
-  let filtered=S.cmtFilter?items.filter(x=>x.rubro===S.cmtFilter):items;
-  if(S.cmtState==='vigente')filtered=filtered.filter(x=>!x.cumplido);
-  else if(S.cmtState==='cumplido')filtered=filtered.filter(x=>x.cumplido);
-  const propietario=filtered.filter(x=>x.tipo==='propietario');
-  const general=filtered.filter(x=>x.tipo!=='propietario');
-  if(!S.cmtSelected)S.cmtSelected={};
-  mc.innerHTML=`${modHeader('comentarios','Comentarios',`<div class="flex gap-4"><div id="cmt_pdf_btns"></div><button class="btn btn-s" style="background:${c};color:#fff" onclick="openM('newCmtM')">${I.plus} Nuevo</button></div>`)}
-  <!-- BUSCADOR -->
-  <div class="flex gap-6 mb-8 items-center">
-    <input class="fi" id="cmt_search" placeholder="Buscar en comentarios..." value="${S.cmtSearch||''}" oninput="S.cmtSearch=this.value;renderCmtItems()" style="flex:1">
-    ${S.cmtSearch?`<button class="btn btn-sec btn-s" onclick="S.cmtSearch='';if($('cmt_search'))$('cmt_search').value='';renderCmtItems()">✕</button>`:''}
-  </div>
-  <!-- FILTRO RUBRO -->
-  <div class="filters mb-6"><button class="btn btn-s ${!S.cmtFilter?'btn-p':'btn-sec'}" data-cmtrub="" onclick="S.cmtFilter='';renderCmtItems()">Todos</button>${RUB.slice(0,6).map(r=>`<button class="btn btn-s ${S.cmtFilter===r?'btn-p':'btn-sec'}" data-cmtrub="${esc(r)}" onclick="S.cmtFilter='${r}';renderCmtItems()">${r}</button>`).join('')}</div>
-  <!-- ORDEN + ESTADO -->
-  <div style="display:flex;flex-direction:column;gap:6px;margin-bottom:10px">
-    <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
-      <span style="font-size:10px;color:var(--text3);font-weight:600;min-width:42px">Orden</span>
-      <button id="cmt_sd" class="btn btn-s btn-sec" onclick="S.cmtSort='desc';renderCmtItems()">↓ Recientes</button>
-      <button id="cmt_sa" class="btn btn-s btn-sec" onclick="S.cmtSort='asc';renderCmtItems()">↑ Antiguos</button>
-    </div>
-    <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
-      <span style="font-size:10px;color:var(--text3);font-weight:600;min-width:42px">Estado</span>
-      <button id="cmt_all" class="btn btn-s btn-sec" onclick="S.cmtState='all';renderCmtItems()">Todos</button>
-      <button id="cmt_vig" class="btn btn-s btn-sec" onclick="S.cmtState='vigente';renderCmtItems()">Vigentes</button>
-      <button id="cmt_cum" class="btn btn-s btn-sec" onclick="S.cmtState='cumplido';renderCmtItems()">✓ Realizados</button>
-    </div>
-    <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
-      <span style="font-size:10px;color:var(--text3);font-weight:600;min-width:42px">Tipo</span>
-      <button id="cmt_tp_all" class="btn btn-s btn-sec" onclick="S.cmtTipoFilter='';renderCmtItems()">Todos</button>
-      <button id="cmt_tp_pro" class="btn btn-s btn-sec" onclick="S.cmtTipoFilter='propietario';renderCmtItems()">&#x1F464; Propietario</button>
-      <button id="cmt_tp_gen" class="btn btn-s btn-sec" onclick="S.cmtTipoFilter='general';renderCmtItems()">&#x1F4AC; General</button>
-    </div>
-  </div>
-  <div id="cmt_items_list"></div>
-  <div class="mo" id="newCmtM"><div class="mo-c"><div class="mo-h"><h3 style="color:${c}">Nuevo Comentario</h3><button class="tbtn" onclick="closeM('newCmtM')">${I.x}</button></div>
-  <div class="fg"><label class="fl">Tipo</label><select class="fs" id="nc_tipo"><option value="general">General / Decisión / Recordatorio</option><option value="propietario">Comentario del Propietario</option></select></div>
-  <div class="fg"><label class="fl">Comentario *</label><textarea class="ft" id="nc_t" placeholder="Escribir..."></textarea></div>
-  <div class="fr"><div class="fg"><label class="fl">Rubro *</label><select class="fs" id="nc_r">${RUB.map(r=>`<option>${r}</option>`).join('')}</select></div><div class="fg"><label class="fl">Etapa</label><select class="fs" id="nc_e"><option value="">-</option>${ETAPAS.map(e=>`<option>${e}</option>`).join('')}</select></div></div>
-  <div class="fg"><label class="fl">📅 Fecha del comentario</label><input class="fi" id="nc_date" type="date" value="${td()}"></div>
-  <div class="fg"><label class="fl">Vincular a tarea (opcional)</label><select class="fs" id="nc_al"><option value="">Sin tarea</option>${pf('tareas').filter(x=>x.status!=='completada'&&x.status!=='cancelada').map(t=>`<option value="${t.id}">${t.title.slice(0,60)}</option>`).join('')}</select></div>
-  <div class="fg"><label class="fl">Fotos</label><input type="file" accept="image/*" multiple id="nc_ph" class="fi" style="padding:6px"></div>
-  <div class="fg"><label class="fl">Archivos</label><input type="file" multiple id="nc_af" class="fi" style="padding:6px"></div>
-  <button class="btn btn-w mt-8" style="background:${c};color:#fff" onclick="saveCmt()">Guardar</button></div></div>`;
-  renderCmtItems();
 }
 function renderCmtItems(){saveUIState();
   const el=$('cmt_items_list');if(!el)return;
@@ -12347,237 +11515,6 @@ function dlReport(){
     toast('Error al generar informe: '+e.message,'var(--red)',5000);
   }
 }
-function openInformeMixto(){
-  var p=D.projects.find(function(x){return x.id===S.proj;});if(!p)return;
-  var tareas=pf('tareas');
-  var comentarios=pf('comentarios');
-  var checklists=pf('checklists');
-  var hasMat=pf('materiales').length>0;
-  var hasIngs=pf('matIngresos').length>0;
-  var hasEco=pf('economia').length>0;
-  // Remove any previous modal
-  var _old=document.getElementById('informeMixtoM');if(_old)_old.remove();
-  var d=document.createElement('div');
-  d.id='informeMixtoM';d.className='mo open';
-  var tHtml='';
-  if(tareas.length){
-    tHtml='<div class="ts fw7 mb-6" style="color:var(--cyan)">📋 Tareas</div>';
-    tHtml+='<div style="display:flex;gap-6;margin-bottom:6px"><label style="font-size:11px;cursor:pointer"><input type="checkbox" id="imx_t_all" onchange="document.querySelectorAll(\'.imx-t\').forEach(function(c){c.checked=this.checked;},this)"> Seleccionar todas</label></div>';
-    tareas.forEach(function(t){
-      var sc={pendiente:'🔘',completada:'✅','en curso':'🔵',cancelada:'❌'};
-      tHtml+='<label style="display:flex;align-items:flex-start;gap:8px;padding:7px 0;border-bottom:1px solid var(--gray-ll);cursor:pointer;font-size:12px">';
-      tHtml+='<input type="checkbox" class="imx-t" name="imx_tarea" value="'+t.id+'" style="margin-top:2px;flex-shrink:0">';
-      tHtml+='<span>'+(sc[t.status]||'🔘')+' '+esc(t.title||'Sin título')+'<span style="color:var(--text3);font-size:10px;margin-left:6px">'+(t.status||'')+'</span></span></label>';
-    });
-  }
-  var cHtml='';
-  if(comentarios.length){
-    cHtml='<div class="ts fw7 mb-6 mt-12" style="color:var(--orange)">💬 Comentarios</div>';
-    cHtml+='<div style="margin-bottom:6px"><label style="font-size:11px;cursor:pointer"><input type="checkbox" id="imx_c_all" onchange="document.querySelectorAll(\'.imx-c\').forEach(function(c){c.checked=this.checked;},this)"> Seleccionar todos</label></div>';
-    comentarios.slice(0,30).forEach(function(c){
-      var _txt=(c.text||c.content||'').slice(0,60)+(c.text&&c.text.length>60?'…':'');
-      cHtml+='<label style="display:flex;align-items:flex-start;gap:8px;padding:7px 0;border-bottom:1px solid var(--gray-ll);cursor:pointer;font-size:12px">';
-      cHtml+='<input type="checkbox" class="imx-c" name="imx_com" value="'+c.id+'" style="margin-top:2px;flex-shrink:0">';
-      cHtml+='<span>'+esc(_txt||'Comentario')+'<span style="color:var(--text3);font-size:10px;margin-left:6px">'+fmts(c.date||c.fecha||'')+'</span></span></label>';
-    });
-  }
-  var chHtml='';
-  if(checklists.length){
-    chHtml='<div class="ts fw7 mb-6 mt-12" style="color:var(--pink)">✅ Checklists</div>';
-    chHtml+='<div style="margin-bottom:6px"><label style="font-size:11px;cursor:pointer"><input type="checkbox" id="imx_ch_all" onchange="document.querySelectorAll(\'.imx-ch\').forEach(function(c){c.checked=this.checked;},this)"> Seleccionar todas</label></div>';
-    checklists.forEach(function(ch){
-      var dn=(ch.items||[]).filter(function(i){return i.done;}).length;
-      var tot=(ch.items||[]).length;
-      chHtml+='<label style="display:flex;align-items:flex-start;gap:8px;padding:7px 0;border-bottom:1px solid var(--gray-ll);cursor:pointer;font-size:12px">';
-      chHtml+='<input type="checkbox" class="imx-ch" name="imx_chk" value="'+ch.id+'" style="margin-top:2px;flex-shrink:0">';
-      chHtml+='<span>'+esc(ch.title||'Sin título')+'<span style="color:var(--text3);font-size:10px;margin-left:6px">'+dn+'/'+tot+' completados</span></span></label>';
-    });
-  }
-  d.innerHTML='<div class="mo-c" style="max-width:520px"><div class="mo-h"><h3>📄 Informe Mixto</h3><button class="tbtn" onclick="this.closest(\'.mo\').remove()">'+I.x+'</button></div>'
-    +'<div style="margin-bottom:12px;font-size:12px;color:var(--text3)">Seleccioná qué incluir en el PDF. Podés mezclar ítems de distintas secciones.</div>'
-    +'<div style="max-height:55vh;overflow-y:auto;padding-right:4px">'
-    +(tHtml||'')+(cHtml||'')+(chHtml||'')
-    +'<div class="ts fw7 mb-6 mt-12" style="color:var(--purple)">📦 Secciones globales</div>'
-    +(hasMat?'<label style="display:flex;align-items:center;gap-8;padding:8px 0;border-bottom:1px solid var(--gray-ll);cursor:pointer;font-size:12px"><input type="checkbox" id="imx_mat" style="margin-right:8px"> Resumen de materiales y avance</label>':'')
-    +(hasIngs?'<label style="display:flex;align-items:center;gap-8;padding:8px 0;border-bottom:1px solid var(--gray-ll);cursor:pointer;font-size:12px"><input type="checkbox" id="imx_ing" style="margin-right:8px"> Historial de ingresos de materiales</label>':'')
-    +(hasEco?'<label style="display:flex;align-items:center;gap-8;padding:8px 0;border-bottom:1px solid var(--gray-ll);cursor:pointer;font-size:12px"><input type="checkbox" id="imx_eco" style="margin-right:8px"> Resumen económico (ingresos/egresos)</label>':'')
-    +'</div>'
-    +'<div class="fg mt-12"><label class="fl">Título del informe (opcional)</label><input class="fi" id="imx_titulo" placeholder="Ej: Avance semanal, Informe de obra..."></div>'
-    +'<button class="btn btn-p btn-w mt-8" style="background:#dc2626;color:#fff" onclick="generarInformeMixto()">📄 Generar PDF</button></div>';
-  document.body.appendChild(d);
-}
-
-function generarInformeMixto(){
-  try{
-    var p=D.projects.find(function(x){return x.id===S.proj;});if(!p)return;
-    var titulo=($('imx_titulo')&&$('imx_titulo').value.trim())||('Informe Mixto — '+p.name);
-    // Collect selections
-    var selTareas=[].slice.call(document.querySelectorAll('input[name="imx_tarea"]:checked')).map(function(c){return c.value;});
-    var selComs=[].slice.call(document.querySelectorAll('input[name="imx_com"]:checked')).map(function(c){return c.value;});
-    var selChks=[].slice.call(document.querySelectorAll('input[name="imx_chk"]:checked')).map(function(c){return c.value;});
-    var incMat=$('imx_mat')&&$('imx_mat').checked;
-    var incIng=$('imx_ing')&&$('imx_ing').checked;
-    var incEco=$('imx_eco')&&$('imx_eco').checked;
-    if(!selTareas.length&&!selComs.length&&!selChks.length&&!incMat&&!incIng&&!incEco){
-      toast('Seleccioná al menos un ítem','var(--orange)');return;
-    }
-    var priCol={urgente:'#dc2626',alta:'#ea580c',media:'#D97706',baja:'#16a34a'};
-    var body='';
-    // ── Tareas
-    if(selTareas.length){
-      var stCol={pendiente:'#94a3b8','en curso':'#3b82f6',completada:'#16a34a',cancelada:'#ef4444'};
-      body+='<h2>Tareas ('+selTareas.length+')</h2>';
-      selTareas.forEach(function(id){
-        var t=(D.tareas||[]).find(function(x){return x.id===id;});if(!t)return;
-        var col=priCol[t.priority]||'#D97706';var sc=stCol[t.status]||'#94a3b8';
-        var over=t.dueDate&&(t.status==='pendiente'||t.status==='en curso')&&new Date(t.dueDate)<new Date(td());
-        body+='<div style="padding:9px 10px;margin-bottom:6px;border-radius:6px;border-left:3px solid '+col+';background:#fafafa;break-inside:avoid;page-break-inside:avoid">';
-        body+='<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:4px">';
-        body+='<span style="background:'+col+';color:#fff;font-size:8px;font-weight:700;padding:2px 6px;border-radius:3px">'+(t.priority||'media').toUpperCase()+'</span>';
-        body+='<span style="background:'+sc+';color:#fff;font-size:8px;font-weight:600;padding:2px 6px;border-radius:3px">'+(t.status||'pendiente')+'</span>';
-        body+='<span style="font-weight:700;font-size:10.5px;'+(t.status==='completada'?'text-decoration:line-through;color:#94a3b8':'')+'">'+(t.title||'')+'</span></div>';
-        var _meta=[];
-        if(t.dueDate)_meta.push('<span style="color:'+(over?'#dc2626':'#475569')+';font-weight:'+(over?'700':'400')+'">📅 Vence: '+fmt(t.dueDate)+(over?' ⚠ VENCIDA':'')+'</span>');
-        if(t.encargado)_meta.push('👤 '+t.encargado);
-        if(t.rubro)_meta.push('Rubro: '+t.rubro);
-        if(_meta.length)body+='<div style="font-size:9px;margin-bottom:4px;display:flex;gap:12px;flex-wrap:wrap">'+_meta.join('')+'</div>';
-        if(t.description)body+='<div style="color:#374151;font-size:9.5px;margin-bottom:4px;line-height:1.5;white-space:pre-wrap">'+esc(t.description)+'</div>';
-        if(t.comment)body+='<div style="font-size:9px;color:#64748b;background:#f1f5f9;border-radius:4px;padding:4px 7px;margin-bottom:4px"><em>'+esc(t.comment)+'</em></div>';
-        var tPh=(t.photos||[]).filter(function(ph){var u=typeof ph==='string'?ph:ph.url;return u&&u.length>4&&!u.startsWith('[');});
-        if(tPh.length){body+='<div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:6px">';tPh.forEach(function(ph){var u=typeof ph==='string'?ph:ph.url;var cap=typeof ph==='object'&&ph?ph.caption||'':'';body+='<div style="text-align:center"><img src="'+u+'" style="max-width:110px;max-height:110px;width:auto;height:auto;border-radius:4px;border:1px solid #ddd;display:block">'+(cap?'<div style="font-size:7px;color:#64748b;margin-top:2px;max-width:110px;word-break:break-word">'+esc(cap)+'</div>':'')+'</div>';});body+='</div>';}
-        body+='</div>';
-      });
-    }
-    // ── Comentarios
-    if(selComs.length){
-      body+='<h2>Comentarios ('+selComs.length+')</h2>';
-      selComs.forEach(function(id){
-        var c=(D.comentarios||[]).find(function(x){return x.id===id;});if(!c)return;
-        var _txt=c.text||c.content||'';
-        var _done=c.cumplido||c.done||false;
-        var _tipo=(c.tipo||c.category||'').toUpperCase();
-        var _tipoBg=_tipo==='PROPIETARIO'?'#0891b2':'#7c3aed';
-        var _tarea=c.tareaId?(D.tareas||[]).find(function(t){return t.id===c.tareaId;}):null;
-        body+='<div style="padding:9px 10px;margin-bottom:6px;border-radius:6px;border-left:3px solid #ea580c;background:#fafafa;break-inside:avoid;page-break-inside:avoid">';
-        body+='<div style="display:flex;align-items:center;gap:5px;flex-wrap:wrap;margin-bottom:5px">';
-        if(_tipo)body+='<span style="font-size:8px;background:'+_tipoBg+';color:#fff;padding:2px 6px;border-radius:3px;font-weight:700">'+_tipo+'</span>';
-        if(c.rubro)body+='<span style="font-size:8px;background:#f1f5f9;color:#475569;padding:2px 6px;border-radius:3px;border:1px solid #e2e8f0">'+esc(c.rubro)+'</span>';
-        if(c.etapa)body+='<span style="font-size:8px;background:#f0fdf4;color:#16a34a;padding:2px 6px;border-radius:3px;border:1px solid #bbf7d0">'+esc(c.etapa)+'</span>';
-        if(_done)body+='<span style="font-size:8px;background:#16a34a;color:#fff;padding:2px 6px;border-radius:3px;font-weight:700">✓ REALIZADO</span>';
-        body+='<span style="font-size:9px;color:#64748b;margin-left:auto">'+fmts(c.date||c.fecha||'')+'</span>';
-        body+='</div>';
-        body+='<div style="font-size:10px;line-height:1.5;white-space:pre-wrap;'+(_done?'color:#94a3b8;text-decoration:line-through':'')+'">'+esc(_txt)+'</div>';
-        if(_tarea)body+='<div style="font-size:8.5px;color:#0891b2;margin-top:4px;padding:3px 7px;background:#f0f9ff;border-radius:4px">↳ Tarea: '+esc(_tarea.title||'')+'</div>';
-        var cPh=(c.photos||[]).filter(function(ph){var u=typeof ph==='string'?ph:ph.url;return u&&u.length>4&&!u.startsWith('[');});
-        if(cPh.length){body+='<div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:6px">';cPh.forEach(function(ph){var u=typeof ph==='string'?ph:ph.url;var cap=typeof ph==='string'?'':ph.caption||'';body+='<div style="text-align:center"><img src="'+u+'" style="max-width:110px;max-height:110px;width:auto;height:auto;border-radius:4px;border:1px solid #ddd;display:block">'+(cap?'<div style="font-size:7px;color:#64748b;margin-top:2px;max-width:110px;word-break:break-word">'+esc(cap)+'</div>':'')+'</div>';});body+='</div>';}
-        body+='</div>';
-      });
-    }
-    // ── Checklists
-    if(selChks.length){
-      body+='<h2>Checklists ('+selChks.length+')</h2>';
-      selChks.forEach(function(id){
-        var ch=(D.checklists||[]).find(function(x){return x.id===id;});if(!ch)return;
-        var dn=(ch.items||[]).filter(function(i){return i.done;}).length;
-        var tot=(ch.items||[]).length;
-        body+='<div style="padding:9px 10px;margin-bottom:8px;border-radius:6px;border-left:3px solid #db2777;background:#fafafa;break-inside:avoid;page-break-inside:avoid">';
-        var _chkPriCol={urgente:'#dc2626',alta:'#ea580c',media:'#D97706',baja:'#16a34a'};
-        var _chkPri=ch.priority||'media';
-        var _chkProg=dn===tot&&tot>0?'#16a34a':dn>0?'#D97706':'#dc2626';
-        body+='<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:5px">';
-        body+='<span style="font-weight:700;font-size:10.5px">'+esc(ch.title||'Sin título')+'</span>';
-        body+='<span style="font-size:8px;background:'+_chkPriCol[_chkPri]+';color:#fff;padding:2px 6px;border-radius:3px;font-weight:700">'+_chkPri.toUpperCase()+'</span>';
-        body+='<span style="font-size:9px;color:#64748b">'+fmts(ch.date||ch.updatedAt||'')+'</span>';
-        body+='<span style="font-size:9px;font-weight:700;color:'+_chkProg+'">'+dn+'/'+tot+'</span>';
-        body+='</div>';
-        if(ch.note)body+='<div style="font-size:9px;color:#475569;background:#f8fafc;border-radius:4px;padding:4px 8px;margin-bottom:6px;font-style:italic;white-space:pre-wrap">📝 '+esc(ch.note)+'</div>';
-        (ch.items||[]).forEach(function(it){
-          body+='<div style="display:flex;align-items:flex-start;gap:5px;padding:3px 0;font-size:9px;'+(it.done?'color:#94a3b8;text-decoration:line-through':'')+'">';
-          body+='<span style="color:'+(it.done?'#16a34a':'#94a3b8')+';flex-shrink:0">'+(it.done?'☑':'☐')+'</span>';
-          body+=esc(it.text||'')+'</div>';
-        });
-        body+='</div>';
-      });
-    }
-    // ── Materiales resumen
-    if(incMat){
-      var mats=pf('materiales');var ings=pf('matIngresos');
-      body+='<h2>Resumen de Materiales</h2>';
-      body+='<table style="width:100%;border-collapse:collapse;font-size:9px;margin-bottom:8px"><tr><th style="background:#7c3aed;color:#fff;padding:4px 5px;text-align:left">Material</th><th style="background:#7c3aed;color:#fff;padding:4px 5px;text-align:center">Computado</th><th style="background:#7c3aed;color:#fff;padding:4px 5px;text-align:center">Ingresado</th><th style="background:#7c3aed;color:#fff;padding:4px 5px;text-align:center">Falta</th><th style="background:#7c3aed;color:#fff;padding:4px 5px;text-align:center">Avance</th></tr>';
-      mats.forEach(function(m){
-        var totalIng=ings.filter(function(i){return i.materialId===m.id&&(i.estado==='ingresado'||!i.estado);}).reduce(function(s,i){return s+_qtyEq(m,i);},0);
-        var comp=m.computado||0;var pct=comp>0?Math.round(totalIng/comp*100):null;
-        var col=pct===null?'#64748b':pct>=100?'#16a34a':pct>=80?'#ea580c':'#3b82f6';
-        body+='<tr><td style="padding:3px 5px;border-bottom:1px solid #eee">'+esc(m.name)+'</td><td style="padding:3px 5px;border-bottom:1px solid #eee;text-align:center">'+comp+' '+(m.unit||'')+'</td><td style="padding:3px 5px;border-bottom:1px solid #eee;text-align:center;color:#3b82f6">'+totalIng+'</td><td style="padding:3px 5px;border-bottom:1px solid #eee;text-align:center;color:#ea580c">'+Math.max(comp-totalIng,0)+'</td><td style="padding:3px 5px;border-bottom:1px solid #eee;text-align:center;font-weight:700;color:'+col+'">'+(pct!==null?pct+'%':'-')+'</td></tr>';
-      });
-      body+='</table>';
-    }
-    // ── Ingresos
-    if(incIng){
-      var allIngs=pf('matIngresos').slice().sort(function(a,b){return (b.fecha||b.date||'').localeCompare(a.fecha||a.date||'');});
-      body+='<h2>Historial de Ingresos de Materiales ('+allIngs.length+')</h2>';
-      body+='<table style="width:100%;border-collapse:collapse;font-size:9px;margin-bottom:8px"><tr><th style="background:#7c3aed;color:#fff;padding:4px 5px;text-align:left">Fecha</th><th style="background:#7c3aed;color:#fff;padding:4px 5px;text-align:left">Material</th><th style="background:#7c3aed;color:#fff;padding:4px 5px;text-align:center">Cantidad</th><th style="background:#7c3aed;color:#fff;padding:4px 5px;text-align:left">Proveedor</th></tr>';
-      var _allMatsRef=D.materiales||[];
-      allIngs.forEach(function(i){
-        var _matRef=i.materialId?_allMatsRef.find(function(m){return m.id===i.materialId;}):null;
-        var _mName=i.matNombre||(_matRef&&_matRef.name)||'-';
-        var _mUnit=i.unit||(_matRef&&_matRef.unit)||'';
-        body+='<tr><td style="padding:3px 5px;border-bottom:1px solid #eee">'+fmt(i.fecha||i.date||'')+'</td><td style="padding:3px 5px;border-bottom:1px solid #eee">'+esc(_mName)+'</td><td style="padding:3px 5px;border-bottom:1px solid #eee;text-align:center">'+i.qty+' '+_mUnit+'</td><td style="padding:3px 5px;border-bottom:1px solid #eee">'+esc(i.proveedor||'-')+'</td></tr>';
-      });
-      body+='</table>';
-    }
-    // ── Economía
-    if(incEco){
-      var ecos=pf('economia').filter(function(e){return !e.interno;});
-      var totalIng2=ecos.filter(function(e){return e.tipo==='ingreso';}).reduce(function(s,e){return s+(parseFloat(e.monto)||0);},0);
-      var totalEgr2=ecos.filter(function(e){return e.tipo==='egreso';}).reduce(function(s,e){return s+(parseFloat(e.monto)||0);},0);
-      body+='<h2>Resumen Económico</h2>';
-      body+='<div style="display:flex;gap:12px;margin-bottom:8px">';
-      body+='<div style="background:#f0fdf4;border-radius:6px;padding:8px 12px;flex:1;text-align:center"><div style="font-size:8px;color:#64748b;font-weight:700">INGRESOS</div><div style="font-size:13px;font-weight:800;color:#16a34a">$'+totalIng2.toLocaleString('es-AR')+'</div></div>';
-      body+='<div style="background:#fef2f2;border-radius:6px;padding:8px 12px;flex:1;text-align:center"><div style="font-size:8px;color:#64748b;font-weight:700">EGRESOS</div><div style="font-size:13px;font-weight:800;color:#dc2626">$'+totalEgr2.toLocaleString('es-AR')+'</div></div>';
-      body+='<div style="background:#f8fafc;border-radius:6px;padding:8px 12px;flex:1;text-align:center"><div style="font-size:8px;color:#64748b;font-weight:700">SALDO</div><div style="font-size:13px;font-weight:800;color:'+(totalIng2-totalEgr2>=0?'#16a34a':'#dc2626')+'">$'+(totalIng2-totalEgr2).toLocaleString('es-AR')+'</div></div>';
-      body+='</div>';
-      body+='<table style="width:100%;border-collapse:collapse;font-size:9px;margin-bottom:8px"><tr><th style="background:#0891b2;color:#fff;padding:4px 5px;text-align:left">Fecha</th><th style="background:#0891b2;color:#fff;padding:4px 5px;text-align:left">Concepto</th><th style="background:#0891b2;color:#fff;padding:4px 5px;text-align:left">Tipo</th><th style="background:#0891b2;color:#fff;padding:4px 5px;text-align:right">Monto</th></tr>';
-      ecos.slice().sort(function(a,b){return (b.fecha||b.date||'').localeCompare(a.fecha||a.date||'');}).forEach(function(e){
-        var col=e.tipo==='ingreso'?'#16a34a':'#dc2626';
-        body+='<tr><td style="padding:3px 5px;border-bottom:1px solid #eee">'+fmt(e.fecha||e.date||'')+'</td><td style="padding:3px 5px;border-bottom:1px solid #eee">'+esc(e.concepto||'')+(e.detalle?'<br><span style="color:#94a3b8;font-size:0.9em">'+esc(e.detalle)+'</span>':'')+'</td><td style="padding:3px 5px;border-bottom:1px solid #eee;color:'+col+'">'+esc(e.tipo)+'</td><td style="padding:3px 5px;border-bottom:1px solid #eee;text-align:right;font-weight:700;color:'+col+'">$'+(parseFloat(e.monto)||0).toLocaleString('es-AR')+'</td></tr>';
-      });
-      body+='</table>';
-    }
-    // ── Assemble HTML
-    var html='<!DOCTYPE html><html><head><meta charset="UTF-8"><title>'+esc(titulo)+'</title>'
-      +'<style>@page{size:A4;margin:18mm 18mm 22mm 18mm}*{-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important;box-sizing:border-box}'
-      +'body{font-family:Arial,sans-serif;padding:0;color:#1a1a1a;max-width:210mm;margin:0 auto;font-size:8.5pt;line-height:1.4}'
-      +'.no-print{display:none!important}h1{font-size:14px;border-bottom:3px solid #D97706;padding-bottom:6px;margin:0 0 8px}'
-      +'h2{font-size:10px;color:#D97706;margin:14px 0 6px;border-bottom:1px solid #e5e7eb;padding-bottom:3px;text-transform:uppercase;letter-spacing:.5px}'
-      +'.meta{color:#555;font-size:9px;margin-bottom:12px;line-height:1.6}'
-      +'table th{-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important}'
-      +'@media print{body{padding:0}}</style></head><body>'
-      +'<h1>'+esc(titulo)+'</h1>'
-      +'<div class="meta"><strong>Obra:</strong> '+esc(p.name)+(p.client?' | <strong>Cliente:</strong> '+esc(p.client):'')+'</div>'
-      +body
-      +'<div style="margin-top:32px;border-top:2px solid #D97706;padding-top:12px;display:flex;justify-content:space-between;align-items:flex-end">'
-      +'<div><div style="font-size:15px;font-weight:800;color:#D97706">FEDERICO PICKELNY</div><div style="font-size:10pt;font-weight:700;color:#555;margin-top:1px">ARQUITECTO</div><div style="font-size:9pt;color:#666;margin-top:1px">MP 2304</div></div>'
-      +'<div style="text-align:right"><div style="font-size:9pt;color:#666">&#9742; 264 4397772</div><div style="font-size:9pt;color:#666">&#9993; federicopickelny@gmail.com</div><div style="font-size:9pt;color:#666">&#127968; B. Rivadavia Oeste 114</div></div></div>'
-      +'</body></html>';
-    var _old=document.getElementById('informeMixtoM');if(_old)_old.remove();
-    var w=window.open('','_blank');
-    if(!w){toast('Activá ventanas emergentes para ver el PDF','var(--orange)',4000);return;}
-    w.document.write(_pdfSinEncabezado(html));w.document.close();
-    _imprimirConFotos(w).then(function(){
-      var btn=w.document.createElement('button');
-      btn.textContent='Imprimir / Guardar PDF (A4)';
-      btn.style.cssText='position:fixed;top:10px;right:10px;background:#D97706;color:#fff;border:none;padding:10px 18px;border-radius:8px;font-size:14px;font-weight:700;cursor:pointer;z-index:9999;box-shadow:0 4px 12px rgba(0,0,0,.2)';
-      btn.className='no-print';
-      btn.onclick=function(){w.print();};
-      w.document.body.appendChild(btn);
-      w.print();
-    });
-  }catch(e){
-    console.error('Informe mixto error:',e);
-    toast('Error al generar informe: '+e.message,'var(--red)',5000);
-  }
-}
 
 function dlBackup(){
   // Advertir si hay fotos base64 sin sincronizar con Drive
@@ -12775,7 +11712,7 @@ async function importHistorial(input) {
             }
             driveOk = true;
           }
-        } else if (SYNC.method === 'appsscript' || SYNC.method === 'dropbox') {
+        } else if (SYNC.method === 'appsscript') {
           setProgress(88, 'Sincronizando...');
           await cloudSave();
           driveOk = true;
@@ -12826,19 +11763,10 @@ async function importHistorial(input) {
 
 
 
-function getLocalStorageSize(){
-  try{
-    var data=localStorage.getItem('obracontrol-v4')||'';
-    var kb=Math.round(data.length*2/1024);
-    return kb;
-  }catch(e){return 0;}
-}
-
-
 // ═══════════════════════════════════════════════════════════════
 // MÓDULO: CONFIGURACIÓN
 // Funciones: rConfig, saveEP, deleteProj,
-//            descargarHTMLApp, restoreB, toggleGuide
+//            restoreB
 // ═══════════════════════════════════════════════════════════════
 
 // Restaura una obra desde un backup. Acepta el JSON de "Descargar" (una obra) y
@@ -12882,27 +11810,6 @@ function rConfig(mc,p){
     (it.photos||[]).forEach(function(p){var u=typeof p==='string'?p:(p.url||'');if(u.startsWith('data:'))_b64n++;});
   });
 mc.innerHTML=`${modHeader('config','Configuración')}${_dotCardHtml()}<div class="card mb-12"><div class="flex justify-between items-center mb-8"><div class="ts fw7">Datos de la obra</div><button class="btn btn-sec btn-s" onclick="openM('editProjM')">${I.edit} Editar</button></div><div class="ts tc3 lh18"><strong>Nombre:</strong> ${p.name}<br><strong>Cliente:</strong> ${p.client||'-'}<br><strong>Ubicacion:</strong> ${p.location||'-'}<br><strong>Director:</strong> ${p.director||'-'}<br><strong>Capataz:</strong> ${p.capataz||'-'}<br><strong>Inicio:</strong> ${fmts(p.startDate)||'-'}<br><strong>Fin:</strong> ${fmts(p.endDate)||'-'}<br><strong>Estado:</strong> ${p.status}</div></div><div class="card mb-12" style="border-left:4px solid #0d9488"><div class="ts fw7 mb-8" style="color:#0d9488">&#x1F4F1; Informes de campo</div><div class="txxs tc3 mb-12">Cuando compartís el link con un colaborador, los informes te llegan por los canales que tengas activos.</div><div class="flex items-center gap-8 mb-10"><div class="flex-1"><label class="fl">Tu WhatsApp</label><input class="fi" id="cfg_arch_tel" type="tel" value="${SYNC.archTel||''}" placeholder="+549..." onblur="saveArchContact('tel',this.value)"></div><button class="btn btn-s" style="margin-top:18px;min-width:80px;font-size:11px;background:${SYNC.sendWA?'var(--green)':'var(--gray-ll)'};color:${SYNC.sendWA?'#fff':'var(--text2)'}" onclick="toggleSendChannel('wa')">${SYNC.sendWA?'&#x2713; Activo':'Inactivo'}</button></div><div class="flex items-center gap-8 mb-12"><div class="flex-1"><label class="fl">Tu email</label><input class="fi" id="cfg_arch_mail" type="email" value="${SYNC.archEmail||''}" placeholder="tu@email.com" onblur="saveArchContact('mail',this.value)"></div><button class="btn btn-s" style="margin-top:18px;min-width:80px;font-size:11px;background:${SYNC.sendEmail?'var(--green)':'var(--gray-ll)'};color:${SYNC.sendEmail?'#fff':'var(--text2)'}" onclick="toggleSendChannel('email')">${SYNC.sendEmail?'&#x2713; Activo':'Inactivo'}</button></div><div class="txxs tc3">Los envíos llegan como un link. Al tocarlo la app muestra los datos en la Bandeja de entrada.</div></div><div class="card mb-12" style="border-left:4px solid var(--green)"><div class="ts fw7 mb-8" style="color:var(--green)">&#x1F680; Servidor propio (recomendado)</div><div class="txxs tc3 mb-12">Con esto los informes y las fotos te llegan solos, sin depender de WhatsApp. Se guardan en tu Google Drive. Instrucciones en el archivo INSTALAR_BACKEND.md.</div><div class="fg"><label class="fl">URL del Apps Script (termina en /exec)</label><input class="fi" id="cfg_api_url" value="${SYNC.apiUrl||''}" placeholder="https://script.google.com/macros/s/..../exec" onblur="saveApiCfg('url',this.value)"></div><div class="fg"><label class="fl">Clave secreta (la misma del script)</label><input class="fi" id="cfg_api_sec" value="${SYNC.apiSecret||''}" placeholder="tu clave" onblur="saveApiCfg('sec',this.value)"></div><div class="flex gap-6"><button class="btn btn-sec btn-s" style="flex:1" onclick="probarServidor()">&#x1F50C; Probar conexión</button><button class="btn btn-s" style="flex:1;background:var(--green);color:#fff" onclick="revisarServidor(true)">&#x1F4E5; Buscar informes</button></div>${SYNC.apiUrl&&SYNC.apiSecret?'<div class="txxs mt-8" style="color:var(--green);font-weight:700">&#x2713; Activo — se revisa solo al abrir la app</div>':'<div class="txxs mt-8 tc3">Sin configurar: los informes siguen dependiendo de WhatsApp.</div>'}</div>v><div class="card mb-12" style="border-left:4px solid #6366f1"><div class="ts fw7 mb-8" style="color:#6366f1">🔒 Protección con PIN</div><div class="txxs tc3 mb-12">Solo vos podés acceder a la app. Al abrir desde cualquier dispositivo se pedirá el PIN.</div>${(function(){var _p=localStorage.getItem('oc_pin');if(_p){return '<div class="txxs mb-10" style="color:var(--green);font-weight:700">✓ PIN activo ('+_p.length+' dígitos)</div><div class="flex gap-6"><input class="fi" id="cfg_pin_new" type="password" name="new-pin" autocomplete="new-password" inputmode="numeric" maxlength="8" placeholder="Nuevo PIN" style="flex:1;margin:0"><button class="btn btn-s" style="background:#6366f1;color:#fff;white-space:nowrap" onclick="var v=$(\'cfg_pin_new\').value.trim();if(v.length>=4)savePin(v);else toast(\'Mínimo 4 dígitos\',\'var(--red)\')">Cambiar</button></div><div class="txxs tc3 mt-8">'+(_pinDevOk()?'Este dispositivo está recordado: no se pide el PIN al abrir.':'Este dispositivo no está recordado: se pide el PIN en cada apertura.')+'</div><button class="btn btn-sec btn-s btn-w mt-4" onclick="olvidarDispositivo()">Olvidar este dispositivo</button><button class="btn btn-x btn-s btn-w mt-8" onclick="if(confirm(\'¿Eliminar PIN? La app quedará sin protección.\'))savePin(\'\')">Quitar PIN</button>';}else{return '<div class="txxs mb-10 tc3">Sin PIN configurado — cualquiera con el link puede acceder.</div><div class="flex gap-6"><input class="fi" id="cfg_pin_new" type="password" name="new-pin" autocomplete="new-password" inputmode="numeric" maxlength="8" placeholder="Nuevo PIN (mín. 4 dígitos)" style="flex:1;margin:0"><button class="btn btn-s" style="background:#6366f1;color:#fff;white-space:nowrap" onclick="var v=$(\'cfg_pin_new\').value.trim();if(v.length>=4)savePin(v);else toast(\'Mínimo 4 dígitos\',\'var(--red)\')">Activar PIN</button></div>';}})()}</div>${_cardCierreConfig(p)}<div class="card mb-12" style="background:var(--red-bg);border:1px solid var(--red-mid)"><div class="ts fw7 mb-8" style="color:var(--red)">Zona peligrosa</div><button class="btn btn-x btn-s btn-w" onclick="deleteProj()">Eliminar obra</button></div><div class="card mb-12" style="border-left:4px solid #8b5cf6;padding:12px"><div class="ts fw7 mb-6" style="color:#8b5cf6">&#x1F4F8; Estado de las fotos</div><div class="txxs tc3 mb-8">Verificá que todas tus fotos estén visibles y respaldadas en Drive.</div><button class="btn btn-sec btn-s btn-w" onclick="diagnosticoFotos()">Ver estado de las fotos</button></div><div class="card mb-12" style="border-left:4px solid var(--orange);padding:12px"><div class="ts fw7 mb-6" style="color:var(--orange)">&#x1F5D1; Papelera de Drive</div><div class="txxs tc3 mb-8">Todo lo que se elimina va a la papelera de Drive y se puede restaurar. Nada se borra de forma definitiva.</div><button class="btn btn-sec btn-s btn-w" onclick="verPapeleraDrive()">Ver y restaurar (${(D.papeleraDrive||[]).length})</button></div><details class="mb-12"><summary class="txxs tc3" style="cursor:pointer;padding:4px 2px">Más opciones</summary><div style="margin-top:8px"><div class="card mb-12" style="border-left:4px solid var(--cyan);padding:12px"><div class="ts fw7 mb-6">&#x1F4BE; Almacenamiento local</div><div style="background:var(--gray-ll);border-radius:6px;height:8px;margin-bottom:6px"><div style="background:${_lsColor};border-radius:6px;height:8px;width:${_lsPct}%"></div></div><div class="txxs tc3">${_lsUsed} KB usados de ~5120 KB disponibles</div>${_lsPct>80?'<div class="txxs mt-4" style="color:var(--orange)">&#x26A0; Almacenamiento casi lleno. Conectá Drive para liberar espacio.</div>':''}</div></div></details><div class="tac mt-20 txxs tc3"><div class="fw7">ObraControl Pro v9.0</div><div class="mt-4">Visita-centric | PDF | Materiales+Ingresos | Comentarios vinculados</div></div><div class="mo" id="editProjM"><div class="mo-c"><div class="mo-h"><h3>Editar Obra</h3><button class="tbtn" onclick="closeM('editProjM')">${I.x}</button></div><div class="fg"><label class="fl">Nombre *</label><input class="fi" id="ep_n" value="${p.name||''}"></div><div class="fg"><label class="fl">Cliente</label><input class="fi" id="ep_cl" value="${p.client||''}"></div><div class="fg"><label class="fl">Ubicacion</label><input class="fi" id="ep_loc" value="${p.location||''}"></div><div class="fr"><div class="fg"><label class="fl">Director</label><input class="fi" id="ep_dir" value="${p.director||''}"></div><div class="fg"><label class="fl">Capataz</label><input class="fi" id="ep_cap" value="${p.capataz||''}"></div></div><div class="fr"><div class="fg"><label class="fl">Inicio</label><input class="fi" id="ep_st" type="date" value="${p.startDate||''}"></div><div class="fg"><label class="fl">Fin</label><input class="fi" id="ep_en" type="date" value="${p.endDate||''}"></div></div><div class="fg"><label class="fl">Estado</label><select class="fs" id="ep_sta">${['En curso','Pausada','Finalizada','Por iniciar'].map(s=>`<option${s===p.status?' selected':''}>${s}</option>`).join('')}</select></div><button class="btn btn-p btn-w mt-8" onclick="saveEP()">Guardar</button></div></div>`;
-}
-
-function renderConfigSize(){
-  var el=document.getElementById('cfg_size_indicator');
-  if(!el)return;
-  var raw=JSON.stringify(D);
-  var kb=Math.round(raw.length/1024);
-  var photos=(raw.match(/data:image/g)||[]).length;
-  var pct=Math.min(Math.round(kb/5120*100),100);
-  var col=pct>80?'var(--red)':pct>50?'var(--orange)':'var(--green)';
-  var drStatus=GD.accessToken
-    ?'<div class="txxs" style="color:var(--green);margin-top:4px">✓ Drive conectado — fotos se suben automáticamente</div>'
-    :'<div class="txxs" style="color:var(--orange);margin-top:4px">⚠ Sin Drive — fotos guardadas en el dispositivo</div>';
-  el.innerHTML=
-    '<div style="background:var(--gray-ll);border-radius:8px;padding:10px 12px">'
-    +'<div class="flex justify-between mb-4">'
-    +'<span class="txxs fw7">Tamaño en dispositivo</span>'
-    +'<span class="txxs fw7" style="color:'+col+'">'+kb+' KB / 5120 KB ('+pct+'%)</span></div>'
-    +'<div class="prog mb-4"><div class="prog-bar" style="width:'+pct+'%;background:'+col+'"></div></div>'
-    +'<div class="txxs tc3">'+photos+' fotos locales — '+(photos>10?'⚠ Connectá Drive para liberar espacio':'✓ Dentro del límite')+'</div>'
-    +drStatus+'</div>';
 }
 
 function saveEP(){const p=D.projects.find(x=>x.id===S.proj);if(!p)return;const n=$('ep_n').value.trim();if(!n){toast('Nombre obligatorio','var(--red)');return;}p.name=n;p.client=$('ep_cl').value;p.location=$('ep_loc').value;p.director=$('ep_dir').value;p.capataz=$('ep_cap').value;p.startDate=$('ep_st').value;p.endDate=$('ep_en').value;p.status=$('ep_sta').value;p.updatedAt=nw();audit('projects','update','Editada');sv();closeM('editProjM');render();toast('Obra actualizada');}
@@ -15332,7 +14239,7 @@ async function saveEEco(id){
 // MÓDULO: COLABORADORES
 // Funciones: rColaboradores, saveColab, editColab,
 //            saveECob, saveECb, genColabLink,
-//            inviteColab, copyShareLink
+//            
 // ═══════════════════════════════════════════════════════════════
 
 
@@ -15427,27 +14334,6 @@ function _colabMenu(id){
     +op('🗑️ Eliminar','if(confirmDel())delI(\'colaboradores\',\''+id+'\')','color:var(--red)')+'</div>';
   document.body.appendChild(m);
 }
-function toggleGuide(btn){
-  const panel=btn.parentElement.nextElementSibling;
-  const isOpen=panel.style.display!=='none';
-  panel.style.display=isOpen?'none':'block';
-  btn.textContent=isOpen?'Ver guía':'Ocultar';
-}
-function descargarHTMLApp(){
-  // Inject current data into the HTML before download so it's self-contained
-  const dataScript='<script id="__preloaded_data__">window.__PRELOADED__='+JSON.stringify(D)+';<'+'/script>';
-  let html_str=document.documentElement.outerHTML;
-  // Insert data script right before closing </head>
-  html_str=html_str.replace('</head>',dataScript+'</head>');
-  const blob=new Blob([html_str],{type:'text/html;charset=utf-8'});
-  const url=URL.createObjectURL(blob);
-  const p=D.projects.find(x=>x.id===S.proj);
-  const a=document.createElement('a');a.href=url;
-  a.download='ObraControl_'+(p?.name||'App').replace(/\s+/g,'_')+'.html';
-  document.body.appendChild(a);a.click();document.body.removeChild(a);URL.revokeObjectURL(url);
-  toast('HTML descargado con todos los datos incluidos','var(--green)',4000);
-}
-function copyShareLink(url){navigator.clipboard?.writeText(url).then(()=>toast('Link copiado al portapapeles','var(--green)')).catch(()=>{const ta=document.createElement('textarea');ta.value=url;document.body.appendChild(ta);ta.select();document.execCommand('copy');document.body.removeChild(ta);toast('Link copiado','var(--green)');});}
 function saveColab(method,p){
   const n=$('nc_name')?.value.trim();
   const e=$('nc_email')?.value.trim();
@@ -15471,24 +14357,6 @@ function saveColab(method,p){
     setTimeout(function(){shareFormColaborador(co.id);},300);
   } else {
     toast('Colaborador guardado','var(--green)');
-  }
-}
-function inviteColab(id,p){
-  const co=D.colaboradores.find(x=>x.id===id);if(!co)return;
-  const shareToken=btoa(S.proj+':'+SK).replace(/=/g,'').slice(0,16);
-  const shareURL=co.shareURL||(window.location.href.split('?')[0]+'?access='+shareToken+'&proj='+S.proj);
-  const name=co.name||co.email||'';
-  if(co.email){
-    const sub=encodeURIComponent('Invitación a obra '+((p&&p.name)||''));
-    const body=encodeURIComponent('Hola '+name+'\n\nAccedé a la obra en ObraControl:\n'+shareURL);
-    window.open('mailto:'+co.email+'?subject='+sub+'&body='+body,'_blank');
-    toast('Abriendo mail...','var(--green)');
-  } else if(co.phone){
-    const msg=encodeURIComponent('Hola '+name+', link de acceso a la obra: '+shareURL);
-    window.open('whatsapp://send?phone='+co.phone.replace(/[^0-9]/g,'')+'&text='+msg,'_blank');
-    toast('Abriendo WhatsApp...','var(--green)');
-  } else {
-    toast('Sin email ni teléfono cargado','var(--orange)');
   }
 }
 function editColab(id){
@@ -15958,14 +14826,6 @@ function colabSendFromPerfil(colabId,sendWA){
   }
   openPerfilColab(colabId,'mensajes');
 }
-function borrarMsgColab(msgId,colabId){
-  // Sin tombstone, Drive lo vuelve a agregar en la próxima sincronización
-  addTombstone('mensajesColab',msgId);
-  D.mensajesColab=(D.mensajesColab||[]).filter(function(m){return m.id!==msgId;});
-  sv();
-  if(GD.idbReady) saveToIDB().catch(function(){});
-  openPerfilColab(colabId,'bandeja');
-}
 function aceptarMsgColab(msgId,colabId){
   var m=(D.mensajesColab||[]).find(function(x){return x.id===msgId;});
   if(!m)return;
@@ -16199,14 +15059,6 @@ function _lineasAvisosColab(msgs,colabId){
   return l;
 }
 /** Abre en grande las fotos de un aviso, con su nota. */
-function verArchivoAviso(msgId,colabId,idx){
-  var m=(D.mensajesColab||[]).find(function(x){return x.id===msgId;});
-  if(!m)return;
-  var imgs=_archivosDeAviso(m,colabId).filter(_esImagenArch);
-  if(!imgs.length){toast('Esa foto ya no está en la carpeta','var(--orange)');return;}
-  window._cLBImgs=imgs.map(function(f){return {data:_resolveImg(f.data),nombre:f.nombre,fecha:f.fecha,id:f.id,descripcion:f.descripcion||''};});
-  openCarpetaLightbox(idx||0);
-}
 
 // ─── ÍCONOS DE CONTENIDO DE UN INFORME ────────────────────────────
 function _contarFotosInforme(o,prof){
@@ -17719,25 +16571,6 @@ async function initGoogleAuth() {
   });
 }
 
-function _rAyudantes(p){
-  var ay=(D.colaboradores||[]).filter(function(a){return a.tipo==='ayudante'&&a.projectId===S.proj;});
-  var ep=SYNC.formulariosEndpoint||'';
-  var baseF=window.location.href.replace(/\/[^/]*(\?.*)?$/,'/form.html');
-  var h='<div class="flex justify-between items-center mb-8"><div class="ts fw7" style="color:#0d9488">&#x1F477; Ayudantes</div><button class="btn btn-s" style="background:#0d9488;color:#fff" onclick="openM(\'newAyudM\')">'+I.plus+' Agregar</button></div>';
-  h+='<div class="txxs tc3 mb-8">Los ayudantes reciben un link de informe sin login para cargar datos de campo.</div>';
-  if(!ep)h+='<div class="txxs mb-8" style="color:var(--orange)">&#x26A0; Configurá el Apps Script en Config para activar los informes.</div>';
-  if(!ay.length){h+='<div class="txxs tc3">Sin ayudantes cargados aún.</div>';return h;}
-  ay.forEach(function(a){
-    var link=ep?baseF+'?endpoint='+encodeURIComponent(ep)+'&obra='+encodeURIComponent(S.proj)+'&obraName='+encodeURIComponent(p.name)+'&ayudante='+encodeURIComponent(a.name):'';
-    h+='<div style="padding:10px 0;border-bottom:1px solid var(--gray-ll)"><div class="flex justify-between items-center"><div class="ts fw6">'+a.name+'</div><div class="flex gap-4">';
-    if(link)h+='<button class="btn btn-sec btn-s" onclick="copyAyudLink(\''+encodeURIComponent(link)+'\')">&#x1F4CB;</button>';
-    if(a.phone&&link)h+='<a href="whatsapp://send?phone='+a.phone.replace(/[^0-9]/g,'')+'&text='+encodeURIComponent('Informe de obra '+p.name+':\n'+link)+'" target="_blank" class="btn btn-sec btn-s">&#x1F4AC;</a>';
-    h+='<button class="btn btn-g btn-s" style="color:var(--red)" onclick="if(confirmDel())delAyudante(\''+a.id+'\')">'+I.trash+'</button>';
-    h+='</div></div></div>';
-  });
-  return h;
-}
-
 // ═══════════════════════════════════════════════════════════
 // MÓDULO: BANDEJA DE FORMULARIOS
 // ═══════════════════════════════════════════════════════════
@@ -17787,18 +16620,6 @@ function _bandejaBodyHtml(){
     }
     var catL={movimiento:'💰',tarea:'📋',checklist:'✅',material_existente:'📦',material_pedido:'🔔'};
     return (catL[sub.categoria]||'')+(sub.titulo||sub.materialNombre||sub.concepto||'');
-  }
-  function renderCard(sub){
-    var isPend=sub.estado==='pendiente';
-    var bc=isPend?c2:sub.estado==='incorporado'?'var(--green)':'var(--gray-l)';
-    var stLbl=isPend?'':'<span style="color:'+(sub.estado==='incorporado'?'var(--green)':'var(--gray-l)')+';font-weight:600">'+(sub.estado==='incorporado'?'✓ Cargado'+(sub.fechaIncorporado?' · '+fmts(sub.fechaIncorporado):''):'✕ Descartado')+'</span>';
-    var vBdg=sub.version>1?'<span style="background:var(--gray-ll);color:var(--text3);font-size:9px;padding:1px 6px;border-radius:10px;margin-left:6px">v'+sub.version+'</span>':'';
-    var btns=isPend?('<div class="flex gap-4" style="flex-shrink:0"><button class="btn btn-s" style="background:'+c2+';color:#fff;white-space:nowrap" onclick="incorporarFormularioModal(\''+sub.id+'\')">📥 Revisar</button><button class="btn btn-g btn-s" style="color:var(--red)" title="Enviar a la papelera" onclick="descartarFormulario(\''+sub.id+'\')">✕</button></div>'):('<div style="flex-shrink:0;text-align:right"><div class="txxs">'+stLbl+'</div><div class="flex gap-4 mt-6"><button class="btn btn-g btn-s" style="font-size:10px" onclick="incorporarFormularioModal(\''+sub.id+'\')">👁 Ver</button><button class="btn btn-s" style="font-size:10px;background:#dc2626;color:#fff" title="Enviar a la papelera" onclick="descartarFormulario(\''+sub.id+'\')">🗑</button></div></div>');
-    var obraNm=sub.obraName||(D.projects&&D.projects.find(function(p2){return p2.id===(sub.obraId||sub.projectId);})||{}).name||'';
-    var _regColab=(D.colaboradores||[]).find(function(c){return c.id===sub.token;});
-    var _dispName=_regColab?_regColab.name:sub.ayudante||'?';
-    var _nlF=_chatsDeForm(sub).reduce(function(a,m){return a+(m.chatNoLeidoArq||0);},0);
-    return '<div class="card" style="border-left:3px solid '+bc+';padding:12px;margin-bottom:8px;'+(_nlF?'background:#ecfdf5;box-shadow:0 0 0 2px #6ee7b7;':'')+'"><div class="flex justify-between items-start gap-8"><div style="flex:1;min-width:0"><div class="ts fw7">👤 '+esc(_dispName)+vBdg+'</div><div class="txxs tc3 mt-2">📅 '+fmts(sub.receivedAt||sub.fecha||'')+'</div>'+((sub.mode==='carpeta'||sub.tareas!==undefined)?_chipsInforme(sub,_chatResumenForm(sub)):'<div class="txxs mt-6" style="color:var(--text2);line-height:1.6">'+subSummary(sub)+'</div>')+'</div>'+btns+'</div></div>';
   }
   // Carpeta items nuevos (no vistos) para mostrar en Pendientes
   var newCarpetaGroups=[];
@@ -18798,11 +17619,6 @@ function _fotosB64DeForm(sub){
   });
   return out;
 }
-function _miniFotosForm(x,alCostado){
-  var fs=_fotosFormItem(x);if(!fs.length)return '';
-  return '<div style="display:flex;flex-wrap:wrap;gap:4px;'+(alCostado?'max-width:96px;justify-content:flex-end;flex-shrink:0':'margin-top:4px')+'">'
-    +fs.map(function(f){return '<img src="'+esc(_resolveImg(f.url))+'" title="'+esc(f.caption||'')+'" style="width:44px;height:44px;object-fit:cover;border-radius:6px" onerror="this.style.display=\'none\'">';}).join('')+'</div>';
-}
 // Copia una foto a la carpeta del colaborador en la obra (así queda también ahí).
 function _fotoACarpetaColab(pid,token,src,nombre,desc){
   // También una marca [foto:id] o una URL: la foto puede estar ya en camino a Drive
@@ -19120,49 +17936,6 @@ function unincItem(formId,key){
   incorporarFormularioModal(formId);
   toast('Ítem reabierto — podés reincorporarlo','var(--orange)',2500);
 }
-function incorporarFormulario(id){
-  var sub=(D.formulariosPendientes||[]).find(function(x){return x.id===id;});
-  if(!sub)return;
-  var pid=_asegurarObraForm(sub);
-  if(!pid)return;
-  var by=sub.ayudante||'';
-  var loaded=[];
-  if(sub.tareas!==undefined){
-    (sub.movimientos||[]).forEach(function(m){
-      D.economia.push({id:uid(),projectId:pid,tipo:m.tipo==='ingreso'?'ingreso':'egreso',fecha:(sub.fecha||nw()).slice(0,10),concepto:m.concepto||'',monto:parseFloat(m.monto)||0,proveedor:by,medioPago:'',cargadoPor:by,date:nw(),updatedAt:nw()});
-      loaded.push('economía');
-    });
-    (sub.tareas||[]).forEach(function(t){
-      var fotos=t.foto?[{url:t.foto,caption:t.fotoNota||''}]:[];
-      D.tareas.push({id:uid(),projectId:pid,title:t.titulo||'Tarea',description:t.descripcion||'',priority:t.prioridad||'media',status:'pendiente',cargadoPor:by,encargado:by,photos:fotos,date:nw(),updatedAt:nw()});
-      loaded.push('tareas');
-    });
-    (sub.materialesExistentes||[]).forEach(function(m){
-      D.materiales.push({id:uid(),projectId:pid,name:m.nombre||'',qty:parseFloat(m.cantidad)||0,unit:m.unidad||'u',notes:m.notas||'',category:'General',computado:0,cargadoPor:by,date:td(),updatedAt:nw()});
-      loaded.push('materiales');
-    });
-    (sub.materialesPedidos||[]).forEach(function(m){
-      (D.matIngresos=D.matIngresos||[]).push({id:uid(),projectId:pid,matNombre:m.nombre||'',qty:parseFloat(m.cantidad)||0,unit:m.unidad||'u',estado:'a_pedir',urgencia:m.urgencia||'normal',observations:m.notas||'',cargadoPor:by,date:nw(),updatedAt:nw()});
-      loaded.push('pedidos');
-    });
-    if(sub.checklist&&sub.checklist.titulo){
-      var its=(sub.checklist.items||'').split('\n').filter(function(l){return l.trim();});
-      D.checklists.push({id:uid(),projectId:pid,title:sub.checklist.titulo,priority:'media',date:td(),updatedAt:nw(),cargadoPor:by,items:its.map(function(l){return {id:uid(),text:l.trim(),done:false};})});
-      loaded.push('checklist');
-    }
-  } else {
-    switch(sub.categoria){
-      case 'movimiento': D.economia.push({id:uid(),projectId:pid,tipo:sub.tipo||'egreso',fecha:(sub.fecha||nw()).slice(0,10),concepto:sub.concepto||'',monto:parseFloat(sub.monto)||0,proveedor:by,medioPago:'',cargadoPor:by,date:nw(),updatedAt:nw()});loaded.push('economía');break;
-      case 'tarea': D.tareas.push({id:uid(),projectId:pid,title:sub.titulo||'Tarea',description:sub.descripcion||'',priority:sub.prioridad||'media',status:'pendiente',cargadoPor:by,encargado:by,date:nw(),updatedAt:nw()});loaded.push('tareas');break;
-      case 'checklist':{var its2=(sub.items||'').split('\n').filter(function(l){return l.trim();});D.checklists.push({id:uid(),projectId:pid,title:sub.titulo||'Checklist',priority:'media',date:td(),updatedAt:nw(),cargadoPor:by,items:its2.map(function(l){return {id:uid(),text:l.trim(),done:false};})});loaded.push('checklist');break;}
-      case 'material_existente': D.materiales.push({id:uid(),projectId:pid,name:sub.materialNombre||'',qty:parseFloat(m.cantidad)||0,unit:sub.unidad||'u',notes:sub.notas||'',category:'General',computado:0,cargadoPor:by,date:td(),updatedAt:nw()});loaded.push('materiales');break;
-      case 'material_pedido': (D.matIngresos=D.matIngresos||[]).push({id:uid(),projectId:pid,matNombre:sub.materialNombre||'',qty:parseFloat(sub.cantidad)||0,unit:sub.unidad||'u',estado:'a_pedir',urgencia:sub.urgencia||'normal',observations:sub.notas||'',cargadoPor:by,date:nw(),updatedAt:nw()});loaded.push('pedidos');break;
-    }
-  }
-  sub.estado='incorporado';sub.fechaIncorporado=nw();sub.updatedAt=nw();
-  GD._auditPid=pid;try{audit('formularios','incorporar',by);}finally{GD._auditPid=null;}
-  sv();render();toast('✓ Cargado: '+[...new Set(loaded)].join(', ')+(by?' — 👤 '+by:''),'var(--green)',4000);
-}
 
 function descartarFormulario(id){
   var sub=(D.formulariosPendientes||[]).find(function(x){return x.id===id;});
@@ -19219,11 +17992,6 @@ async function fetchFormulariosPending(){
   }catch(e){console.warn('fetchFormulariosPending:',e);}
 }
 
-function saveFormulariosEndpoint(val){
-  SYNC.formulariosEndpoint=val.trim()||null;
-  saveSyncConfig();
-  toast('Endpoint guardado','var(--green)');
-}
 function saveArchContact(field,val){
   if(field==='tel') SYNC.archTel=val.trim()||null;
   else SYNC.archEmail=val.trim()||null;
@@ -19237,69 +18005,6 @@ function toggleSendChannel(ch){
   render();
 }
 
-function copyAyudLink(encoded){
-  var url=decodeURIComponent(encoded);
-  navigator.clipboard?.writeText(url).then(function(){toast('Link copiado','var(--green)');}).catch(function(){});
-}
-function saveAyudante(){
-  const n=$('na_name')?.value.trim();
-  if(!n){toast('Nombre obligatorio','var(--red)');return;}
-  if(!D.colaboradores)D.colaboradores=[];
-  D.colaboradores.push({id:uid(),projectId:S.proj,name:n,phone:$('na_phone')?.value.trim()||'',tipo:'ayudante',date:td(),updatedAt:nw()});
-  sv();closeM('newAyudM');render();toast('Ayudante guardado');
-}
-
-function delAyudante(id){
-  if(!confirmDel('¿Eliminar este ayudante?'))return;
-  D.colaboradores=(D.colaboradores||[]).filter(x=>x.id!==id);
-  addTombstone('colaboradores',id);sv();render();toast('Ayudante eliminado');
-}
-
-function showAppsScriptCode(){
-  const code=`// ObraControl Pro — Apps Script para formularios de ayudantes
-// Setup:
-// 1. Ir a script.google.com → Nuevo proyecto
-// 2. Pegar este código completo
-// 3. Engranaje (⚙) → Propiedades del script → Agregar propiedad:
-//    Nombre: OBRACONTROL_ROOT_ID
-//    Valor: [pegar el ID de carpeta raíz que se ve en ObraControl Config]
-// 4. Implementar → Nueva implementación → Aplicación web
-//    Ejecutar como: Yo  |  Quién tiene acceso: Cualquier persona
-// 5. Copiar la URL de implementación → pegar en ObraControl Config → Formularios
-
-function doPost(e) {
-  try {
-    var rootId = PropertiesService.getScriptProperties().getProperty('OBRACONTROL_ROOT_ID');
-    var payload = JSON.parse(e.parameter.payload || '{}');
-    var folder = DriveApp.getFolderById(rootId);
-    var files = folder.getFilesByName('formularios_pending.json');
-    var list = [], file;
-    if (files.hasNext()) {
-      file = files.next();
-      list = JSON.parse(file.getBlob().getDataAsString());
-    }
-    payload.id = payload.id || Utilities.getUuid();
-    payload.receivedAt = new Date().toISOString();
-    list.push(payload);
-    var content = JSON.stringify(list);
-    if (file) { file.setContent(content); }
-    else { folder.createFile('formularios_pending.json', content, 'application/json'); }
-    return ContentService.createTextOutput('ok').setMimeType(ContentService.MimeType.TEXT);
-  } catch(err) {
-    return ContentService.createTextOutput('error:' + err).setMimeType(ContentService.MimeType.TEXT);
-  }
-}
-
-function doGet(e) {
-  return ContentService.createTextOutput('ObraControl Formularios OK').setMimeType(ContentService.MimeType.TEXT);
-}`;
-  const d=document.createElement('div');d.className='mo open';d.id='appsScriptM';
-  d.innerHTML=`<div class="mo-c"><div class="mo-h"><h3 style="color:#0d9488">&#x1F4CB; Código Apps Script</h3><button class="tbtn" onclick="this.closest('.mo').remove()">${I.x}</button></div>
-  <div class="txxs tc3 mb-8">Copiá este código, seguí los pasos del comentario inicial y pegá la URL en Config → Formularios.</div>
-  <textarea style="width:100%;height:260px;font-size:11px;font-family:monospace;padding:8px;border:1px solid var(--brd);border-radius:8px;resize:vertical;background:var(--gray-ll)" readonly>${code.replace(/</g,'&lt;').replace(/>/g,'&gt;')}</textarea>
-  <button class="btn btn-w mt-8" style="background:#0d9488;color:#fff" onclick="navigator.clipboard?.writeText(document.querySelector('#appsScriptM textarea').value).then(()=>toast('Código copiado ✓','var(--green)'))">&#x1F4CB; Copiar código</button></div>`;
-  document.body.appendChild(d);
-}
 function shareFormColaborador(colId){
   var co=(D.colaboradores||[]).find(function(c){return c.id===colId;});
   if(!co)return;
@@ -19432,27 +18137,6 @@ function notificarColabWA(colabId,soloMsgs){
   var resumen=_lineasAvisosColab(pendMsgs,colabId).map(function(l){return '• '+l;}).join('\n');
   var texto='Hola '+(co.name||'')+' 👋 Tenés novedades en ObraControl — obra '+(p?p.name:'')+':'+(resumen?'\n'+resumen:'')+'\n\nIngresá con este link:\n'+url;
   window.open('whatsapp://send?phone='+co.phone.replace(/[^0-9]/g,'')+'&text='+encodeURIComponent(texto),'_blank');
-}
-function openColabPortal(colId){
-  var co=(D.colaboradores||[]).find(function(c){return c.id===colId;});if(!co)return;
-  var p=D.projects.find(function(x){return x.id===S.proj;});
-  var baseUrl=window.location.href.replace(/\/[^/]*(\?.*)?$/,'/form.html');
-  var msgs=(D.mensajesColab||[]).filter(function(m){return m.colabId===colId&&m.proyectoId===S.proj;});
-  var enrichedMsgs=msgs.map(function(m){
-    var ent=null;
-    if(m.tipo==='tarea')ent=(D.tareas||[]).find(function(t){return t.id===m.entidadId;})||_entTareaDeNota(m);
-    else if(m.tipo==='checklist')ent=(D.checklists||[]).find(function(c){return c.id===m.entidadId;})||null;
-    if(!ent)return m;
-    try{
-      var ec=JSON.parse(JSON.stringify(ent));
-      if(ec.photos)ec.photos=ec.photos.map(function(ph){return typeof ph==='string'?null:{url:(ph.url&&ph.url.startsWith('data:'))?null:ph.url,caption:ph.caption};}).filter(Boolean);
-      if(ec.checklistId){var _chk=(D.checklists||[]).find(function(c){return c.id===ec.checklistId;})||null;if(_chk)ec._checklist=JSON.parse(JSON.stringify(_chk));}
-      return Object.assign({},m,{_entidad:ec});
-    }catch(_e){return m;}
-  });
-  var msgsParam=enrichedMsgs.length?'&msgs='+encodeURIComponent(btoa(unescape(encodeURIComponent(JSON.stringify(enrichedMsgs))))):'';
-  var url=baseUrl+'?token='+encodeURIComponent(co.id)+'&obra='+encodeURIComponent(S.proj)+'&obraName='+encodeURIComponent(p&&p.name||'')+'&colName='+encodeURIComponent(co.name||'')+(SYNC.archTel?'&tel='+encodeURIComponent(SYNC.archTel):'')+(SYNC.archEmail?'&mail='+encodeURIComponent(SYNC.archEmail):'')+'&sw=1&se='+(SYNC.sendEmail?'1':'0')+_apiUrlParams()+msgsParam;
-  window.open(url,'_blank');
 }
 // ═══════ SERVIDOR DE INFORMES (Apps Script) ═══════
 // Trae los informes que los colaboradores enviaron sin depender de WhatsApp.
