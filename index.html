@@ -8249,7 +8249,8 @@ function leerTicketComprado(){
   i.onchange=function(){if(i.files&&i.files[0])_ticketProcesar(i.files[0]);};
   i.click();
 }
-function _iaPedirClave(){
+function _iaPedirClave(despues){
+  window._iaDespues=despues||leerTicketComprado;
   document.getElementById('iaKeyM')?.remove();
   var d=document.createElement('div');d.className='mo open';d.id='iaKeyM';
   d.innerHTML='<div class="mo-c" style="max-width:440px"><div class="mo-h"><h3>🔑 Clave de la IA</h3><button class="tbtn" onclick="document.getElementById(\'iaKeyM\').remove()">'+I.x+'</button></div>'
@@ -8263,7 +8264,7 @@ function _iaGuardarClave(){
   if(k.length<20){toast('La clave parece incompleta','var(--orange)',2500);return;}
   try{localStorage.setItem(_IA_KEY_LS,k);}catch(_){}
   document.getElementById('iaKeyM')?.remove();
-  leerTicketComprado();
+  var f=window._iaDespues||leerTicketComprado;window._iaDespues=null;f();
 }
 async function _ticketProcesar(file){
   toast('Leyendo el ticket…','var(--pri)',4000);
@@ -8285,6 +8286,146 @@ async function _ticketProcesar(file){
   }catch(e){toast('No se pudo leer el ticket: '+((e&&e.message)||e),'var(--red)',6000);return;}
   if(!j||!Array.isArray(j.items)||!j.items.length){toast('No encontré materiales en la foto. Probá con una foto más nítida o cargalos por lista.','var(--orange)',6000);return;}
   _ticketRevisar(j,du);
+}
+// ── 🧾 Ticket automático (Economía) ──
+// Foto, una o varias imágenes, o un archivo (PDF) del ticket o factura, más lo
+// que se quiera aclarar por escrito o dictado (rubro, ítem, concepto, nota). La
+// IA lee todo y arma el o los movimientos; se revisan y se cargan de un toque.
+var _TA=null;
+function abrirTicketAuto(){
+  var k='';try{k=localStorage.getItem(_IA_KEY_LS)||'';}catch(_){}
+  if(!k){_iaPedirClave(abrirTicketAuto);return;}
+  _TA={arch:[]};
+  document.getElementById('taM')?.remove();
+  var d=document.createElement('div');d.className='mo open';d.id='taM';
+  d.innerHTML='<div class="mo-c" style="max-width:560px"><div class="mo-h"><h3 style="color:#0f766e">🧾 Ticket automático</h3><button class="tbtn" onclick="document.getElementById(\'taM\').remove()">'+I.x+'</button></div>'
+    +'<div class="txxs tc3 mb-8">Cargá el ticket o la factura y, si querés, aclará lo que haga falta. Se arma el movimiento solo y lo revisás antes de guardarlo.</div>'
+    +'<div class="flex gap-6 mb-8" style="flex-wrap:wrap">'
+    +'<label class="btn btn-sec" style="flex:1;justify-content:center;cursor:pointer;min-height:46px">📷 Sacar foto<input type="file" accept="image/*" capture="environment" style="display:none" onchange="_taSumar(this)"></label>'
+    +'<label class="btn btn-sec" style="flex:1;justify-content:center;cursor:pointer;min-height:46px">🖼️ Imágenes<input type="file" accept="image/*" multiple style="display:none" onchange="_taSumar(this)"></label>'
+    +'<label class="btn btn-sec" style="flex:1;justify-content:center;cursor:pointer;min-height:46px">📄 Archivo<input type="file" accept="application/pdf,image/*" multiple style="display:none" onchange="_taSumar(this)"></label>'
+    +'</div>'
+    +'<div id="ta_arch" class="flex gap-6 mb-8" style="flex-wrap:wrap"></div>'
+    +'<label class="fl">Aclaraciones (opcional) — escribí o dictá</label>'
+    +'<textarea class="ft" id="ta_txt" rows="3" placeholder="Ej: es de la instalación eléctrica, rubro Electricidad, ítem Cableado. Lo pagó Rodolfo en efectivo. Nota: falta la factura A."></textarea>'
+    +'<div class="flex gap-6 mt-6"><button class="btn btn-sec" onclick="dictarNota(\'ta_txt\',this)">🎤 Dictar</button>'
+    +'<button class="btn" id="ta_go" style="flex:1;justify-content:center;background:#0f766e;color:#fff;font-weight:800" onclick="_taLeer()">🧾 Armar el movimiento</button></div>'
+    +'</div>';
+  document.body.appendChild(d);
+}
+async function _taSumar(input){
+  var fs=Array.from((input&&input.files)||[]);
+  for(var i=0;i<fs.length;i++){
+    var f=fs[i],du=await new Promise(function(ok){var r=new FileReader();r.onload=function(){ok(r.result);};r.onerror=function(){ok(null);};r.readAsDataURL(f);});
+    if(!du)continue;
+    var esImg=/^image\//.test(f.type);
+    if(esImg){try{du=await compressImage(du,1800,0.85);}catch(_){}}
+    else if(f.type!=='application/pdf'){toast('«'+f.name+'»: solo imágenes o PDF','var(--orange)',3000);continue;}
+    _TA.arch.push({du:du,img:esImg,nombre:f.name||'archivo'});
+  }
+  try{input.value='';}catch(_){}
+  _taPintarArch();
+}
+function _taPintarArch(){
+  var el=document.getElementById('ta_arch');if(!el||!_TA)return;
+  el.innerHTML=_TA.arch.map(function(a,i){
+    return '<div style="position:relative">'+(a.img?'<img src="'+a.du+'" style="width:64px;height:80px;object-fit:cover;border-radius:8px;border:1px solid var(--brd)">'
+      :'<div style="width:64px;height:80px;border-radius:8px;border:1px solid var(--brd);display:flex;align-items:center;justify-content:center;font-size:11px;text-align:center;padding:4px;background:#f8fafc">📄<br>'+esc(a.nombre.slice(0,14))+'</div>')
+      +'<button onclick="_TA.arch.splice('+i+',1);_taPintarArch()" style="position:absolute;top:-6px;right:-6px;border:none;background:var(--red);color:#fff;border-radius:50%;width:20px;height:20px;font-size:11px;padding:0">✕</button></div>';
+  }).join('');
+}
+async function _taLeer(){
+  if(!_TA)return;
+  var txt=String((document.getElementById('ta_txt')||{}).value||'').trim();
+  if(!_TA.arch.length&&!txt){toast('Cargá la foto o el archivo del ticket','var(--orange)',3000);return;}
+  var k='';try{k=localStorage.getItem(_IA_KEY_LS)||'';}catch(_){}
+  if(!k){_iaPedirClave(abrirTicketAuto);return;}
+  var b=document.getElementById('ta_go');if(b){b.disabled=true;b.textContent='Leyendo…';}
+  var rubros=_acRubros(),items=_acItems(''),provs=_acProveedores().slice(0,150);
+  var prompt='Sos asistente de un estudio de arquitectura en Argentina. Te paso '+(_TA.arch.length?_TA.arch.length+' archivo(s) (numerados desde 0, en orden) de tickets, facturas o comprobantes de una obra':'solo un texto')+' y aclaraciones del arquitecto. '
+    +'Armá los movimientos de caja. Si varios archivos son páginas del mismo comprobante, es UN movimiento; si son comprobantes distintos, uno por cada uno. '
+    +'Devolvé SOLO un JSON, sin texto alrededor: {"movimientos":[{"tipo":"egreso|ingreso","fecha":"AAAA-MM-DD","proveedor":"","concepto":"","monto":0,"medioPago":"","rubro":"","item":"","detalle":"","numero":"","archivos":[0]}]}. '
+    +'concepto: corto y claro (qué se compró o pagó). monto: total final pagado, número sin separador de miles y con punto decimal. '
+    +'medioPago: uno de '+JSON.stringify(MEDIOS)+' o vacío. '
+    +'rubro e item: si coinciden con estos que ya se usan, escribilos IGUAL: rubros '+JSON.stringify(rubros)+', ítems '+JSON.stringify(items)+'; si no, el que corresponda o vacío. '
+    +'proveedor: si es uno de estos, escribilo igual: '+JSON.stringify(provs)+'. '
+    +'detalle: la nota o aclaración del arquitecto que no entre en otro campo, y el número de comprobante si hay. '
+    +'Las aclaraciones del arquitecto mandan sobre lo que se lea en el ticket. Lo que no se sepa, vacío o 0. Fecha de hoy: '+td()+'.'
+    +(txt?' Aclaraciones del arquitecto: «'+txt+'»':'');
+  var content=_TA.arch.map(function(a){
+    var b64=String(a.du).split(',')[1];
+    return a.img?{type:'image',source:{type:'base64',media_type:'image/jpeg',data:b64}}:{type:'document',source:{type:'base64',media_type:'application/pdf',data:b64}};
+  });
+  content.push({type:'text',text:prompt});
+  var j=null;
+  try{
+    var r=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',
+      headers:{'Content-Type':'application/json','x-api-key':k,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},
+      body:JSON.stringify({model:'claude-sonnet-5-5',max_tokens:4000,messages:[{role:'user',content:content}]})});
+    if(r.status===401){try{localStorage.removeItem(_IA_KEY_LS);}catch(_){}toast('La clave de la IA no funciona: cargala de nuevo','var(--red)',5000);_iaPedirClave(abrirTicketAuto);return;}
+    if(!r.ok)throw new Error('la IA respondió '+r.status);
+    var data=await r.json(),t=(data.content||[]).filter(function(c){return c.type==='text';}).map(function(c){return c.text;}).join('\n');
+    var m=t.match(/\{[\s\S]*\}/);j=m?JSON.parse(m[0]):null;
+  }catch(e){toast('No se pudo leer: '+((e&&e.message)||e),'var(--red)',6000);if(b){b.disabled=false;b.textContent='🧾 Armar el movimiento';}return;}
+  var mv=(j&&Array.isArray(j.movimientos))?j.movimientos:[];
+  if(!mv.length){toast('No pude armar el movimiento. Probá con una foto más nítida o agregá una aclaración.','var(--orange)',6000);if(b){b.disabled=false;b.textContent='🧾 Armar el movimiento';}return;}
+  // Si un archivo no quedó en ningún movimiento, va al primero
+  var usados={};mv.forEach(function(x){(x.archivos||[]).forEach(function(n){usados[n]=1;});});
+  _TA.arch.forEach(function(a,i){if(!usados[i]){mv[0].archivos=(mv[0].archivos||[]).concat([i]);}});
+  _TA.mv=mv;_taRevisar();
+}
+function _taRevisar(){
+  var mv=_TA.mv,el=document.getElementById('taM');if(!el)return;
+  var fi=function(id,lbl,val,extra){return '<div class="fg" style="margin-bottom:6px"><label class="fl">'+lbl+'</label><input class="fi" id="'+id+'" value="'+esc(val==null?'':String(val))+'" '+(extra||'')+'></div>';};
+  el.innerHTML='<div class="mo-c" style="max-width:560px"><div class="mo-h"><h3 style="color:#0f766e">🧾 Revisá '+(mv.length>1?'los '+mv.length+' movimientos':'el movimiento')+'</h3><button class="tbtn" onclick="document.getElementById(\'taM\').remove()">'+I.x+'</button></div>'
+    +mv.map(function(x,i){
+      var ar=(x.archivos||[]).map(function(n){return _TA.arch[n];}).filter(Boolean);
+      return '<div class="card mb-10" style="border-left:3px solid #0f766e;padding:10px">'
+        +(mv.length>1?'<label class="flex items-center gap-6 mb-6 ts fw7"><input type="checkbox" id="ta_ok'+i+'" checked style="width:18px;height:18px"> Movimiento '+(i+1)+'</label>':'')
+        +(ar.length?'<div class="flex gap-6 mb-8" style="flex-wrap:wrap">'+ar.map(function(a){return a.img?'<img src="'+a.du+'" style="width:54px;height:68px;object-fit:cover;border-radius:6px;border:1px solid var(--brd)">':'<span class="txxs" style="border:1px solid var(--brd);border-radius:6px;padding:4px 6px">📄 '+esc(a.nombre.slice(0,18))+'</span>';}).join('')+'</div>':'')
+        +'<div class="fr"><div class="fg" style="margin-bottom:6px"><label class="fl">Tipo</label><select class="fs" id="ta_tipo'+i+'"><option value="egreso"'+(x.tipo!=='ingreso'?' selected':'')+'>Egreso</option><option value="ingreso"'+(x.tipo==='ingreso'?' selected':'')+'>Ingreso</option></select></div>'
+        +fi('ta_fecha'+i,'Fecha',/^\d{4}-\d{2}-\d{2}$/.test(x.fecha||'')?x.fecha:td(),'type="date"')+'</div>'
+        +fi('ta_conc'+i,'Concepto *',x.concepto)
+        +'<div class="fr">'+fi('ta_monto'+i,'Monto *',parseFloat(x.monto)||'','type="number" step="0.01" inputmode="decimal"')
+        +'<div class="fg" style="margin-bottom:6px"><label class="fl">Medio de pago</label><select class="fs" id="ta_medio'+i+'">'+MEDIOS.map(function(m){return '<option'+(m===x.medioPago?' selected':'')+'>'+esc(m)+'</option>';}).join('')+'</select></div></div>'
+        +fi('ta_prov'+i,'Proveedor',x.proveedor)
+        +'<div class="fr">'+fi('ta_rubro'+i,'Rubro',x.rubro)+fi('ta_item'+i,'Ítem',x.item)+'</div>'
+        +'<div class="fg" style="margin-bottom:0"><label class="fl">Detalle / nota</label><textarea class="ft" id="ta_det'+i+'" rows="2">'+esc([x.detalle,x.numero&&String(x.detalle||'').indexOf(x.numero)<0?'Comprobante N° '+x.numero:''].filter(Boolean).join(' · '))+'</textarea></div>'
+        +'</div>';
+    }).join('')
+    +'<button class="btn btn-w" style="min-height:48px;font-size:16px;font-weight:800;justify-content:center;background:#0f766e;color:#fff" onclick="_taCargar()">✓ Cargar '+(mv.length>1?'los movimientos':'el movimiento')+'</button></div>';
+  setTimeout(function(){mv.forEach(function(x,i){setupAC('ta_prov'+i,_acProveedores());setupAC('ta_rubro'+i,_acRubros());setupAC('ta_item'+i,_acItems());});},60);
+}
+async function _taGuardarArchivo(a){
+  var fid=GD.moduleFolders[S.proj+'_economia']||null,id='eco_'+uid();
+  var nom=a.img?('eco_'+id+'.jpg'):('ecodoc_'+id+'.pdf');
+  try{await queueImageUpload(id,a.du,nom,S.proj,fid);var w=GD.idbReady?await idbGet('images',id):null;if(w&&w.data){GD._fotosEnCola=true;return '[foto:'+id+']';}}catch(_){}
+  return a.du;
+}
+async function _taCargar(){
+  if(!_TA||!_TA.mv)return;
+  if(typeof requireWrite==='function'&&!requireWrite())return;
+  var v=function(id){var x=document.getElementById(id);return x?String(x.value||'').trim():'';};
+  var n=0;
+  for(var i=0;i<_TA.mv.length;i++){
+    var ok=document.getElementById('ta_ok'+i);if(ok&&!ok.checked)continue;
+    var conc=v('ta_conc'+i),monto=parseFloat(v('ta_monto'+i));
+    if(!conc||!(monto>0)){toast('Movimiento '+(i+1)+': falta el concepto o el monto','var(--red)',3500);return;}
+  }
+  if(!D.economia)D.economia=[];
+  for(var k=0;k<_TA.mv.length;k++){
+    var ok2=document.getElementById('ta_ok'+k);if(ok2&&!ok2.checked)continue;
+    var x=_TA.mv[k],ar=(x.archivos||[]).map(function(m){return _TA.arch[m];}).filter(Boolean),refs=[];
+    for(var a=0;a<ar.length;a++)refs.push(await _taGuardarArchivo(ar[a]));
+    D.economia.push({id:uid(),projectId:S.proj,tipo:v('ta_tipo'+k)||'egreso',fecha:v('ta_fecha'+k)||td(),concepto:v('ta_conc'+k),
+      monto:parseFloat(v('ta_monto'+k)),medioPago:v('ta_medio'+k),proveedor:v('ta_prov'+k),rubro:v('ta_rubro'+k),item:_itemCanon(v('ta_item'+k)),
+      detalle:v('ta_det'+k)||null,imagen:refs[0]||'',fotosExtra:refs.slice(1).map(function(u){return {url:u,caption:''};}),
+      auto:'ticket',cargadoPor:(D.user&&D.user.name)||'',interno:false,date:nw(),updatedAt:nw()});
+    audit('economia','create','Ticket automático: '+v('ta_conc'+k));n++;
+  }
+  document.getElementById('taM')?.remove();_TA=null;
+  sv();render();
+  toast(n>1?n+' movimientos cargados ✓':'Movimiento cargado ✓','#0f766e',3000);
 }
 function _ticketUnidad(u){
   u=String(u||'').toLowerCase().replace(/\.$/,'').trim();
@@ -13344,7 +13485,7 @@ function rEconomia(mc,p){
   const ecoCtxBanner=S.ecoSingleId
     ?`<div style="background:#e0f2fe;border-left:3px solid var(--cyan);border-radius:6px;padding:8px 12px;margin-bottom:12px;display:flex;justify-content:space-between;align-items:center"><span class="txxs fw7" style="color:var(--cyan)">&#x1F4CC; Movimiento vinculado: <strong>${_singleItem?(_singleItem.concepto||''):'?'}</strong></span><button class="btn btn-sec btn-s" onclick="S.ecoSingleId=null;S.ecoResalt=null;S.mod='materiales';render()">&larr; Volver a Materiales</button></div>`
     :S.ecoResalt?'<div style="background:#e0f2fe;border-left:3px solid var(--cyan);border-radius:6px;padding:8px 12px;margin-bottom:12px;display:flex;justify-content:space-between;align-items:center"><span class="txxs fw7" style="color:var(--cyan)">&#x1F4CC; Movimiento vinculado desde Materiales</span><button class="btn btn-sec btn-s" onclick="S.mod=\'materiales\';S.ecoResalt=null;render()">&larr; Volver a Materiales</button></div>':'';
-  mc.innerHTML=`${ecoCtxBanner}${modHeader('economia','Economía',`<div class="mod-acc"><button class="btn btn-s bt" style="--c:#dc2626" onclick="openEcoPDFDialog()">${I.pdf} PDF</button><button class="btn btn-s bt" style="--c:var(--green)" onclick="exportEcoCSV()">${IB.hoja} Excel</button><button class="btn btn-s bt" style="--c:${c}" onclick="openNEM()">${I.plus} Movimiento</button><button class="btn btn-s bt" style="--c:#7c3aed" title="Me entregaron plata para comprar algo y después la rindo" onclick="nuevoARendir()">💵 A rendir</button></div>`)}
+  mc.innerHTML=`${ecoCtxBanner}${modHeader('economia','Economía',`<div class="mod-acc"><button class="btn btn-s bt" style="--c:#dc2626" onclick="openEcoPDFDialog()">${I.pdf} PDF</button><button class="btn btn-s bt" style="--c:var(--green)" onclick="exportEcoCSV()">${IB.hoja} Excel</button><button class="btn btn-s bt" style="--c:#0f766e" title="Foto, imágenes o archivo del ticket: se arma el movimiento solo" onclick="abrirTicketAuto()">🧾 Ticket automático</button><button class="btn btn-s bt" style="--c:${c}" onclick="openNEM()">${I.plus} Movimiento</button><button class="btn btn-s bt" style="--c:#7c3aed" title="Me entregaron plata para comprar algo y después la rindo" onclick="nuevoARendir()">💵 A rendir</button></div>`)}
   <!-- FILTROS -->
   ${(function(){
     var n=(S.ecoTipoFilter?1:0)+(S.ecoSort?1:0)+(S.ecoSoloPriv?1:0)+((S.ecoFechaDesde||S.ecoFechaHasta)?1:0),ab=!!S.ecoFiltrosOpen;
@@ -13415,7 +13556,7 @@ function rEconomia(mc,p){
     return `<div class="card" id="eco_item_${item.id}" style="padding:12px;${_reintPad(item)}${_chatTinte("economia",item.id)}border-left:3px solid ${col};${item.id===S.ecoResalt?'outline:2px solid var(--cyan);':''}">${_reintegroStrip(item)}
       <div class="flex justify-between items-start mb-4">
         <div class="flex-1">
-          <div class="ts fw6">${item.concepto||'Sin concepto'}${_rendirBadge(item)}${_notaBadge('economia',item.id,'detalle')}${_desdeNotaTag(item)}${_chatBtns('economia',item)}${item.interno?' <span style="font-size:9px;background:#f1f5f9;border-radius:3px;padding:1px 4px;color:#64748b;white-space:nowrap">&#x1F512; Priv.</span>':''}${(item.sourceType==='formulario'||_esDot)?' <span style="font-size:9px;background:#f0fdf4;border:1px solid #bbf7d0;border-radius:9px;padding:1px 6px;color:#16a34a;white-space:nowrap;display:inline-block;vertical-align:middle">'+(_esDot?'&#x1F4BB; DOT':'&#x1F464; '+(item.cargadoPor||item.sourceName||''))+'</span>':''}</div>
+          <div class="ts fw6">${item.concepto||'Sin concepto'}${item.auto==='ticket'?' <span title="Cargado con Ticket automático" style="font-size:9px;background:#ccfbf1;color:#0f766e;border-radius:3px;padding:1px 5px;font-weight:700;white-space:nowrap">🧾 Ticket automático</span>':''}${_rendirBadge(item)}${_notaBadge('economia',item.id,'detalle')}${_desdeNotaTag(item)}${_chatBtns('economia',item)}${item.interno?' <span style="font-size:9px;background:#f1f5f9;border-radius:3px;padding:1px 4px;color:#64748b;white-space:nowrap">&#x1F512; Priv.</span>':''}${(item.sourceType==='formulario'||_esDot)?' <span style="font-size:9px;background:#f0fdf4;border:1px solid #bbf7d0;border-radius:9px;padding:1px 6px;color:#16a34a;white-space:nowrap;display:inline-block;vertical-align:middle">'+(_esDot?'&#x1F4BB; DOT':'&#x1F464; '+(item.cargadoPor||item.sourceName||''))+'</span>':''}</div>
           <div class="txxs tc3 mt-2">${fmts(item.fecha||item.date)} | ${item.medioPago||''} ${item.proveedor?`| <strong>${item.proveedor}</strong>`:''} ${(item.rubro||_ecoItemTexto(item))?`<span style="background:#f1f5f9;border-radius:3px;padding:1px 5px;margin-left:2px;color:#475569">${item.rubro||'Sin rubro'}${_ecoItemTexto(item)?' / '+_ecoItemTexto(item):''}</span>`:''}</div>
         </div>
         <div class="fw8" style="color:${col};font-size:15px;flex-shrink:0;margin-left:8px">${sign}$${(parseFloat(item.monto)||0).toLocaleString('es-AR')}</div>
@@ -13650,7 +13791,7 @@ function renderEcoItems(){
     return `<div class="card" id="eco_item_${item.id}" style="padding:12px;${_reintPad(item)}${_chatTinte("economia",item.id)}border-left:3px solid ${col};${item.id===S.ecoResalt?'outline:2px solid var(--cyan);':''  }">${_reintegroStrip(item)}
       <div class="flex justify-between items-start mb-4">
         <div class="flex-1">
-          <div class="ts fw6">${item.concepto||'Sin concepto'}${_rendirBadge(item)}${_notaBadge('economia',item.id,'detalle')}${_desdeNotaTag(item)}${_chatBtns('economia',item)}${item.interno?' <span style="font-size:9px;background:#f1f5f9;border-radius:3px;padding:1px 4px;color:#64748b;white-space:nowrap">&#x1F512; Priv.</span>':''}${(item.sourceType==='formulario'||_esDot)?' <span style="font-size:9px;background:#f0fdf4;border:1px solid #bbf7d0;border-radius:9px;padding:1px 6px;color:#16a34a;white-space:nowrap;display:inline-block;vertical-align:middle">'+(_esDot?'&#x1F4BB; DOT':'&#x1F464; '+(item.cargadoPor||item.sourceName||''))+'</span>':''}</div>
+          <div class="ts fw6">${item.concepto||'Sin concepto'}${item.auto==='ticket'?' <span title="Cargado con Ticket automático" style="font-size:9px;background:#ccfbf1;color:#0f766e;border-radius:3px;padding:1px 5px;font-weight:700;white-space:nowrap">🧾 Ticket automático</span>':''}${_rendirBadge(item)}${_notaBadge('economia',item.id,'detalle')}${_desdeNotaTag(item)}${_chatBtns('economia',item)}${item.interno?' <span style="font-size:9px;background:#f1f5f9;border-radius:3px;padding:1px 4px;color:#64748b;white-space:nowrap">&#x1F512; Priv.</span>':''}${(item.sourceType==='formulario'||_esDot)?' <span style="font-size:9px;background:#f0fdf4;border:1px solid #bbf7d0;border-radius:9px;padding:1px 6px;color:#16a34a;white-space:nowrap;display:inline-block;vertical-align:middle">'+(_esDot?'&#x1F4BB; DOT':'&#x1F464; '+(item.cargadoPor||item.sourceName||''))+'</span>':''}</div>
           <div class="txxs tc3 mt-2">${fmts(item.fecha||item.date)} | ${item.medioPago||''} ${item.proveedor?`| <strong>${item.proveedor}</strong>`:''} ${(item.rubro||_ecoItemTexto(item))?`<span style="background:#f1f5f9;border-radius:3px;padding:1px 5px;margin-left:2px;color:#475569">${item.rubro||'Sin rubro'}${_ecoItemTexto(item)?' / '+_ecoItemTexto(item):''}</span>`:''}</div>
         </div>
         <div class="fw8" style="color:${col};font-size:15px;flex-shrink:0;margin-left:8px">${sign}$${(parseFloat(item.monto)||0).toLocaleString('es-AR')}</div>
