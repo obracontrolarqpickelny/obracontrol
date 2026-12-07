@@ -2517,7 +2517,7 @@ async function _buscarFotosPerdidas(ids){
 }
 function replaceImageRef(obj, oldId, newUrl) {
   if (!obj) return;
-  if (Array.isArray(obj)) { obj.forEach(i => replaceImageRef(i, oldId, newUrl)); return; }
+  if (Array.isArray(obj)) { obj.forEach((i, k) => { if (i === oldId || i === '[foto:'+oldId+']') obj[k] = newUrl; else replaceImageRef(i, oldId, newUrl); }); return; }
   if (typeof obj === 'object') {
     for (const k of Object.keys(obj)) {
       if (obj[k] === oldId || obj[k] === '[foto:'+oldId+']') { obj[k] = newUrl; }
@@ -4897,7 +4897,8 @@ function _fotosEnEspera(pid){
       while((m=re.exec(j))){
         var id=m[1];if(vistos[id])continue;vistos[id]=1;
         var ph=(r.photos||[]).find(function(x){return x&&x.url==='[foto:'+id+']';})||{};
-        out.push({fotoId:id,tbl:k,id:r.id,titulo:String(r.titulo||r.title||r.concepto||r.name||r.matNombre||r.texto||r.text||'').replace(/\s+/g,' ').slice(0,50),
+        if(k==='mensajesColab'&&!r.titulo){var _co=(D.colaboradores||[]).find(function(c){return c.id===r.colabId;});var _au=((r.chat||[]).find(function(c){return JSON.stringify(c).indexOf('[foto:'+id+']')>=0;})||{}).autor;ph={author:_au||'',_tit:'con '+((_co&&_co.name)||_au||'colaborador'),date:String(r.updatedAt||'').slice(0,10)};}
+        out.push({fotoId:id,tbl:k,id:r.id,titulo:String(ph._tit||r.titulo||r.title||r.concepto||r.name||r.matNombre||r.texto||r.text||'').replace(/\s+/g,' ').slice(0,50),
           fecha:ph.date||r.fecha||String(r.date||'').slice(0,10),autor:ph.author||r.cargadoPor||'',equipo:ph.equipo||'',
           aca:!!IMG_CACHE[id]});
       }
@@ -4915,45 +4916,88 @@ function _zocaloFotosEspera(){
     +'<div style="font-size:11px;margin-top:1px">'+esc(det.join(' · '))+' — tocá para ver de dónde son</div></div>'
     +'<span style="font-size:20px;opacity:.85">&#x203A;</span></div>';
 }
-function _feIr(tbl,id){
-  document.getElementById('fotosEspM')?.remove();
-  S.visitaDetail=null;S.matDetail=null;
-  if(tbl==='notas'){S.mod='notas';render();if(typeof irANota==='function')setTimeout(function(){irANota(id);},120);return;}
-  if(tbl==='visitas'){S.mod='visitas';S.visitaDetail=id;render();return;}
-  S.mod={economia:'economia',materiales:'materiales',matIngresos:'materiales',documentos:'documentos',mensajesColab:'colaboradores',colaboradores:'colaboradores',carpetas:'colaboradores',alertas:'notas'}[tbl]||'notas';
-  render();
-}
 function verFotosEnEspera(){
   document.getElementById('fotosEspM')?.remove();
   var l=_fotosEnEspera(S.proj);
   var aca=l.filter(function(f){return f.aca;}),otro=l.filter(function(f){return !f.aca;});
-  var fila=function(f){
-    return '<div style="display:flex;align-items:center;gap:8px;padding:7px 0;border-bottom:1px solid var(--gray-ll)">'
-      +(f.aca?'<img src="'+esc(IMG_CACHE[f.fotoId])+'" style="width:44px;height:44px;object-fit:cover;border-radius:6px;flex-shrink:0">':'<span style="width:44px;height:44px;border-radius:6px;background:var(--gray-ll);display:flex;align-items:center;justify-content:center;font-size:18px;flex-shrink:0">📷</span>')
-      +'<div style="flex:1;min-width:0"><div class="ts fw7" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+esc(_FE_LBL[f.tbl]||f.tbl)+(f.titulo?': '+esc(f.titulo):'')+'</div>'
-      +'<div class="txxs tc3">'+esc([f.fecha?fmts(f.fecha):'',f.autor,f.equipo?'en el '+f.equipo:''].filter(Boolean).join(' · '))+'</div></div>'
-      +'<button class="btn btn-sec btn-s" onclick="_feIr(\''+f.tbl+'\',\''+f.id+'\')">Ver</button></div>';
-  };
+  var origen=function(f){return esc([(_FE_LBL[f.tbl]||f.tbl)+(f.titulo?': '+f.titulo:''),f.fecha?fmts(f.fecha):'',f.autor].filter(Boolean).join(' · '));};
   var d=document.createElement('div');d.className='mo open';d.id='fotosEspM';
-  var h='<div class="mo-c" style="max-width:520px"><div class="mo-h"><h3>📸 Fotos esperando subirse</h3><button class="tbtn" onclick="document.getElementById(\'fotosEspM\').remove()">'+I.x+'</button></div>';
+  var h='<div class="mo-c" style="max-width:560px"><div class="mo-h"><h3>📸 Fotos sin subir</h3><button class="tbtn" onclick="document.getElementById(\'fotosEspM\').remove()">'+I.x+'</button></div>';
   if(!l.length)h+='<div class="ts" style="color:var(--green);padding:10px 0">✓ Todas las fotos de esta obra ya están en Drive.</div>';
   if(aca.length){
-    h+='<div class="ts fw7 mt-4">En este equipo ('+aca.length+')</div><div class="txxs tc3 mb-6">Están guardadas acá. Se suben solas con Drive conectado, o tocá el botón.</div>'+aca.map(fila).join('')
-      +'<button class="btn btn-w mt-8 mb-10" style="background:var(--green);color:#fff" onclick="_feSubirAhora()">⬆️ Subir ahora</button>';
+    h+='<button class="btn btn-w mb-10" style="min-height:48px;font-size:16px;font-weight:800;background:var(--green);color:#fff;justify-content:center" onclick="_feSubirAhora()">⬆️ Subir '+(aca.length>1?'las '+aca.length:'la foto')+' a Drive</button>'
+      +'<div class="txxs tc3 mb-8">Tocá una foto para verla grande. Si alguna no va, tocá ✕ Descartar.</div>'
+      +'<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px">'
+      +aca.map(function(f){return '<div style="border:1px solid var(--brd);border-radius:10px;overflow:hidden;background:#fff">'
+        +'<img src="'+esc(IMG_CACHE[f.fotoId])+'" onclick="_feGrande(\''+esc(f.fotoId)+'\')" style="width:100%;aspect-ratio:4/3;object-fit:cover;display:block;cursor:zoom-in">'
+        +'<div class="txxs tc3" style="padding:5px 7px;line-height:1.35;min-height:30px">'+origen(f)+'</div>'
+        +'<button class="btn btn-g btn-s btn-w" style="color:var(--red);border-top:1px solid var(--gray-ll);border-radius:0;justify-content:center" onclick="_feDescartar(\''+esc(f.fotoId)+'\')">✕ Descartar</button></div>';}).join('')
+      +'</div>';
   }
   if(otro.length){
     var eq={};otro.forEach(function(f){var k=f.equipo?(f.equipo+(f.autor?' de '+f.autor:'')):(f.autor?'el equipo de '+f.autor:'otro equipo');eq[k]=(eq[k]||0)+1;});
-    h+='<div class="ts fw7 mt-8">En otro equipo ('+otro.length+')</div><div class="txxs mb-6" style="color:#92400e">Quedaron guardadas donde se sacaron: '+esc(Object.keys(eq).map(function(k){return k+' ('+eq[k]+')';}).join(', '))+'. Abrí la app en ese equipo con internet y Drive conectado, y se suben solas.</div>'+otro.map(fila).join('');
+    h+='<div class="ts fw7 mt-12">En otro equipo ('+otro.length+')</div><div class="txxs mb-6" style="color:#92400e">No se pueden ver desde acá: quedaron en '+esc(Object.keys(eq).map(function(k){return k+' ('+eq[k]+')';}).join(', '))+'. Se suben solas cuando se abre la app en ese equipo con internet.</div>'
+      +otro.map(function(f){return '<div style="display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid var(--gray-ll)"><span style="font-size:18px">📷</span><div class="txxs flex-1">'+origen(f)+'</div><button class="btn btn-g btn-s" style="color:var(--red)" onclick="_feDescartar(\''+esc(f.fotoId)+'\')">✕ Descartar</button></div>';}).join('');
   }
   d.innerHTML=h+'</div>';
   document.body.appendChild(d);
 }
+function _feGrande(id){
+  var u=IMG_CACHE[id];if(!u)return;
+  var o=document.createElement('div');o.className='mo open';o.style.zIndex='3200';o.style.background='rgba(0,0,0,.92)';
+  o.onclick=function(){o.remove();};
+  o.innerHTML='<img src="'+esc(u)+'" style="max-width:100%;max-height:100%;object-fit:contain;margin:auto;display:block;position:absolute;inset:0"><button class="tbtn" style="position:absolute;top:12px;right:12px;background:#fff">'+I.x+'</button>';
+  document.body.appendChild(o);
+}
+// Saca la foto pendiente del registro (no se sube). Los bytes quedan en el equipo.
+function _feQuitarMarca(obj,marca){
+  var ch=false;
+  if(Array.isArray(obj)){
+    for(var i=obj.length-1;i>=0;i--){
+      var x=obj[i];
+      if(x===marca||(x&&typeof x==='object'&&x.url===marca)){obj.splice(i,1);ch=true;}
+      else if(x&&typeof x==='object'&&_feQuitarMarca(x,marca))ch=true;
+    }
+  }else if(obj&&typeof obj==='object'){
+    Object.keys(obj).forEach(function(k){
+      if(obj[k]===marca){obj[k]='';ch=true;}
+      else if(obj[k]&&typeof obj[k]==='object'&&_feQuitarMarca(obj[k],marca))ch=true;
+    });
+  }
+  return ch;
+}
+async function _feDescartar(id){
+  if(!confirm('¿Descartar esta foto? No se va a subir a Drive y se saca del registro donde estaba.'))return;
+  var marca='[foto:'+id+']';
+  Object.keys(D).forEach(function(k){
+    if(!Array.isArray(D[k])||_FE_SALTEAR[k])return;
+    D[k].forEach(function(r){if(r&&typeof r==='object'&&JSON.stringify(r).indexOf(marca)>=0&&_feQuitarMarca(r,marca))r.updatedAt=nw();});
+  });
+  try{if(GD.idbReady)await idbDelete('pending','pend_'+id);}catch(_){}
+  audit('fotos','descartar',id);sv();render();
+  if(document.getElementById('fotosEspM'))verFotosEnEspera();
+  toast('Foto descartada','var(--text3)',2000);
+}
 async function _feSubirAhora(){
   if(!await _eqConGoogle()){toast('No pude conectarme con Drive','var(--red)',3500);return;}
-  toast('Subiendo fotos…','var(--pri)',2500);
+  toast('Subiendo fotos…','var(--pri)',3000);
+  var l=_fotosEnEspera(S.proj).filter(function(f){return f.aca;});
+  for(var i=0;i<l.length;i++){
+    var f=l[i],rec=null;
+    try{rec=GD.idbReady?await idbGet('images',f.fotoId):null;}catch(_){}
+    var marca='[foto:'+f.fotoId+']';
+    if(rec&&rec.uploaded&&rec.driveUrl){
+      // Ya estaba en Drive pero el registro seguía con la marca: se completa
+      replaceImageRef(D,f.fotoId,rec.driveUrl);
+    }else if(!rec||!rec.uploaded){
+      // Vuelve a la cola por si se había caído de ella
+      try{await queueImageUpload(f.fotoId,IMG_CACHE[f.fotoId],(rec&&rec.fileName)||('foto_'+f.fotoId+'.jpg'),S.proj,(rec&&rec.folderId)||null);}catch(_){}
+    }
+    Object.keys(D).forEach(function(k){if(Array.isArray(D[k])&&!_FE_SALTEAR[k])D[k].forEach(function(r){if(r&&typeof r==='object'&&r.id===f.id)r.updatedAt=nw();});});
+  }
   try{await processPendingImages();}catch(_){}
   var n=_fotosEnEspera(S.proj).filter(function(f){return f.aca;}).length;
-  render();
+  sv();render();
   if(document.getElementById('fotosEspM'))verFotosEnEspera();
   toast(n?'Quedan '+n+' sin subir: probá de nuevo en un rato':'Fotos subidas ✓',n?'var(--orange)':'var(--green)',3500);
 }
