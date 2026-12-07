@@ -1068,7 +1068,7 @@ async function _rescueBase64BeforeSync(){
           var _phid='ph_rescue_'+uid();
           var _phFid=GD.moduleFolders[(item.projectId||'')+'_'+tbl]||null;
           queueImageUpload(_phid,ph.url,'foto_'+_phid+'.jpg',item.projectId||'',_phFid).catch(function(){});
-          ph.url='[foto:'+_phid+']';
+          ph.url='[foto:'+_phid+']';if(!ph.equipo)ph.equipo=_nombreEquipo();
         }
       });
     });
@@ -3606,7 +3606,7 @@ async function readPhotos(inputId, modKey){
 
 
 /* ===== MÓDULO: FOTOS / ARCHIVOS / EDITOR ===== */
-function mkPhoto(url,cap){return{id:uid(),url,caption:cap||'',date:td(),author:D.user?.name||'',comments:[]};}
+function mkPhoto(url,cap){var p={id:uid(),url,caption:cap||'',date:td(),author:D.user?.name||'',comments:[]};if(typeof url==='string'&&url.indexOf('[foto:')===0)p.equipo=_nombreEquipo();return p;}
 
 // ─── LIGHTBOX ───
 // ── Borrados firmes ──
@@ -4880,6 +4880,83 @@ function _bandejaNovedades(){
 
 // Zócalo de novedades: va debajo del de alertas. Las alertas son cosas que vos
 // marcaste; esto es lo que te mandaron y todavía no viste.
+// ── Fotos esperando subirse a Drive ──
+// En los datos queda la marca [foto:ID] hasta que el equipo que sacó la foto la
+// sube. Acá se juntan las de la obra, con su registro y el equipo donde quedaron.
+var _FE_LBL={notas:'📝 Nota',economia:'💰 Movimiento',visitas:'📋 Visita',materiales:'🧱 Material',matIngresos:'📦 Ingreso de material',documentos:'📁 Documento',mensajesColab:'💬 Chat',alertas:'🚨 Alerta',colaboradores:'👥 Colaborador',carpetas:'📂 Archivo'};
+var _FE_SALTEAR={tombstones:1,eliminadosPend:1,papeleraDrive:1,auditLog:1,conflictos:1,conflictosHistorico:1,tareasArchivo:1,comentariosArchivo:1,checklistsArchivo:1,chkHistorial:1,dotLog:1};
+function _fotosEnEspera(pid){
+  var out=[],vistos={};
+  Object.keys(D).forEach(function(k){
+    if(!Array.isArray(D[k])||_FE_SALTEAR[k])return;
+    D[k].forEach(function(r){
+      if(!r||typeof r!=='object'||r.deletedAt)return;
+      if((r.projectId||r.proyectoId)!==pid)return;
+      var j=JSON.stringify(r);if(j.indexOf('[foto:')<0)return;
+      var re=/\[foto:([^\]"]+)\]/g,m;
+      while((m=re.exec(j))){
+        var id=m[1];if(vistos[id])continue;vistos[id]=1;
+        var ph=(r.photos||[]).find(function(x){return x&&x.url==='[foto:'+id+']';})||{};
+        out.push({fotoId:id,tbl:k,id:r.id,titulo:String(r.titulo||r.title||r.concepto||r.name||r.matNombre||r.texto||r.text||'').replace(/\s+/g,' ').slice(0,50),
+          fecha:ph.date||r.fecha||String(r.date||'').slice(0,10),autor:ph.author||r.cargadoPor||'',equipo:ph.equipo||'',
+          aca:!!IMG_CACHE[id]});
+      }
+    });
+  });
+  return out;
+}
+function _zocaloFotosEspera(){
+  var l=_fotosEnEspera(S.proj);if(!l.length)return '';
+  var aca=l.filter(function(f){return f.aca;}).length,otro=l.length-aca;
+  var det=[];if(aca)det.push(aca+' en este equipo');if(otro)det.push(otro+' en otro equipo');
+  return '<div onclick="verFotosEnEspera()" style="cursor:pointer;background:#fffbeb;border:1px solid #fcd34d;color:#92400e;border-radius:10px;padding:10px 14px;margin-bottom:12px;display:flex;align-items:center;gap:11px">'
+    +'<span style="font-size:20px;line-height:1">📸</span>'
+    +'<div style="flex:1;min-width:0"><div style="font-size:14px;font-weight:800;line-height:1.2">'+l.length+' foto'+(l.length>1?'s esperan':' espera')+' subirse a Drive</div>'
+    +'<div style="font-size:11px;margin-top:1px">'+esc(det.join(' · '))+' — tocá para ver de dónde son</div></div>'
+    +'<span style="font-size:20px;opacity:.85">&#x203A;</span></div>';
+}
+function _feIr(tbl,id){
+  document.getElementById('fotosEspM')?.remove();
+  S.visitaDetail=null;S.matDetail=null;
+  if(tbl==='notas'){S.mod='notas';render();if(typeof irANota==='function')setTimeout(function(){irANota(id);},120);return;}
+  if(tbl==='visitas'){S.mod='visitas';S.visitaDetail=id;render();return;}
+  S.mod={economia:'economia',materiales:'materiales',matIngresos:'materiales',documentos:'documentos',mensajesColab:'colaboradores',colaboradores:'colaboradores',carpetas:'colaboradores',alertas:'notas'}[tbl]||'notas';
+  render();
+}
+function verFotosEnEspera(){
+  document.getElementById('fotosEspM')?.remove();
+  var l=_fotosEnEspera(S.proj);
+  var aca=l.filter(function(f){return f.aca;}),otro=l.filter(function(f){return !f.aca;});
+  var fila=function(f){
+    return '<div style="display:flex;align-items:center;gap:8px;padding:7px 0;border-bottom:1px solid var(--gray-ll)">'
+      +(f.aca?'<img src="'+esc(IMG_CACHE[f.fotoId])+'" style="width:44px;height:44px;object-fit:cover;border-radius:6px;flex-shrink:0">':'<span style="width:44px;height:44px;border-radius:6px;background:var(--gray-ll);display:flex;align-items:center;justify-content:center;font-size:18px;flex-shrink:0">📷</span>')
+      +'<div style="flex:1;min-width:0"><div class="ts fw7" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+esc(_FE_LBL[f.tbl]||f.tbl)+(f.titulo?': '+esc(f.titulo):'')+'</div>'
+      +'<div class="txxs tc3">'+esc([f.fecha?fmts(f.fecha):'',f.autor,f.equipo?'en el '+f.equipo:''].filter(Boolean).join(' · '))+'</div></div>'
+      +'<button class="btn btn-sec btn-s" onclick="_feIr(\''+f.tbl+'\',\''+f.id+'\')">Ver</button></div>';
+  };
+  var d=document.createElement('div');d.className='mo open';d.id='fotosEspM';
+  var h='<div class="mo-c" style="max-width:520px"><div class="mo-h"><h3>📸 Fotos esperando subirse</h3><button class="tbtn" onclick="document.getElementById(\'fotosEspM\').remove()">'+I.x+'</button></div>';
+  if(!l.length)h+='<div class="ts" style="color:var(--green);padding:10px 0">✓ Todas las fotos de esta obra ya están en Drive.</div>';
+  if(aca.length){
+    h+='<div class="ts fw7 mt-4">En este equipo ('+aca.length+')</div><div class="txxs tc3 mb-6">Están guardadas acá. Se suben solas con Drive conectado, o tocá el botón.</div>'+aca.map(fila).join('')
+      +'<button class="btn btn-w mt-8 mb-10" style="background:var(--green);color:#fff" onclick="_feSubirAhora()">⬆️ Subir ahora</button>';
+  }
+  if(otro.length){
+    var eq={};otro.forEach(function(f){var k=f.equipo?(f.equipo+(f.autor?' de '+f.autor:'')):(f.autor?'el equipo de '+f.autor:'otro equipo');eq[k]=(eq[k]||0)+1;});
+    h+='<div class="ts fw7 mt-8">En otro equipo ('+otro.length+')</div><div class="txxs mb-6" style="color:#92400e">Quedaron guardadas donde se sacaron: '+esc(Object.keys(eq).map(function(k){return k+' ('+eq[k]+')';}).join(', '))+'. Abrí la app en ese equipo con internet y Drive conectado, y se suben solas.</div>'+otro.map(fila).join('');
+  }
+  d.innerHTML=h+'</div>';
+  document.body.appendChild(d);
+}
+async function _feSubirAhora(){
+  if(!await _eqConGoogle()){toast('No pude conectarme con Drive','var(--red)',3500);return;}
+  toast('Subiendo fotos…','var(--pri)',2500);
+  try{await processPendingImages();}catch(_){}
+  var n=_fotosEnEspera(S.proj).filter(function(f){return f.aca;}).length;
+  render();
+  if(document.getElementById('fotosEspM'))verFotosEnEspera();
+  toast(n?'Quedan '+n+' sin subir: probá de nuevo en un rato':'Fotos subidas ✓',n?'var(--orange)':'var(--green)',3500);
+}
 function _zocaloBandeja(){
   var n=_bandejaNovedades();
   if(!n.total)return '';
@@ -5944,7 +6021,7 @@ function rDash(mc,p){
   const over=pT.filter(t=>(t.status==='pendiente'||t.status==='en curso')&&t.dueDate&&dd(td(),t.dueDate)<0).length;
   const lastV=pV.length?[...pV].sort((a,b)=>(b.date||'').localeCompare(a.date||''))[0]:null;
   mc.innerHTML=`
-  ${_bannerObraCerrada(p)}${_zocaloAlertas()}${_zocaloBandeja()}
+  ${_bannerObraCerrada(p)}${_zocaloAlertas()}${_zocaloBandeja()}${_zocaloFotosEspera()}
   <div class="card hero mb-12"><div class="flex justify-between items-start"><div><div class="hero-sm">Obra activa</div><div class="hero-lg">${p.name}</div></div>${colBadge(p.status,SC[p.status]||'#94a3b8')}</div><div class="flex gap-10 mt-8 ts tc3 wrap">${p.client?`<span>${I.user} ${p.client}</span>`:''}${p.location?`<span>${I.pin} ${p.location}</span>`:''}${p.startDate?`<span>${I.cal} ${fmts(p.startDate)}</span>`:''}</div></div>
   ${_avCardHtml(p)}
   <div class="g2 dash-stats mb-12">
@@ -18473,13 +18550,14 @@ function _probarImagen(url,ms){
 // una. Cada entrada guarda dónde vive para poder repararla después.
 async function _auditarFotos(){
   var lista=[];
-  var tablas=['visitas','tareas','materiales','matIngresos','alertas','comentarios','checklists'];
+  var tablas=['notas','visitas','tareas','materiales','matIngresos','alertas','comentarios','checklists'];
   tablas.forEach(function(tbl){
     (D[tbl]||[]).forEach(function(item){
+      if(S.proj&&item.projectId&&item.projectId!==S.proj)return;
       (item.photos||[]).forEach(function(ph,idx){
         var u=typeof ph==='string'?ph:((ph&&ph.url)||'');
         var lu=(typeof ph==='object'&&ph&&ph.localUrl)||'';
-        var titulo=item.title||item.concepto||item.name||item.text||item.message||'(sin título)';
+        var titulo=item.title||item.titulo||item.concepto||item.name||item.text||item.texto||item.message||'(sin título)';
         lista.push({tbl:tbl,id:item.id,idx:idx,campo:'photos',url:u,localUrl:lu,titulo:String(titulo).slice(0,45)});
       });
     });
@@ -18519,6 +18597,8 @@ async function _auditarFotos(){
         if(ok)f.estado='ok';
         else if(f.bytesLocales||(f.localUrl&&f.localUrl.startsWith('data:')))f.estado='recuperable';
         else if(f.driveId)f.estado='rota_drive';
+        // Marca [foto:ID] sin bytes acá: la tiene el equipo que la sacó (no está perdida)
+        else if(f.url&&f.url.indexOf('[foto:')===0)f.estado='en_espera';
         else f.estado='perdida';
       });
     }));
@@ -18596,6 +18676,7 @@ async function diagnosticoFotos(){
   h+='</div>';
 
   h+='<div class="txxs tc3 mb-8">En cola de subida a Drive: '+colaPend+'</div>';
+  var _fe=_fotosEnEspera(S.proj);if(_fe.length)h+='<button class="btn btn-w btn-sec mb-8" onclick="document.getElementById(\'diagFotosM\').remove();verFotosEnEspera()">📸 Ver las '+_fe.length+' que esperan subirse</button>';
 
   // Sin sesión de Drive el botón de reparar no puede hacer nada. Decirlo acá
   // evita que se apriete una y otra vez sin resultado.
