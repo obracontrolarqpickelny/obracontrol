@@ -2887,7 +2887,7 @@ const _UI_KEYS=[
   'cmtFilter','cmtSearch','cmtTipoFilter','cmtSort','cmtState',
   // Economía
   'ecoFilter','ecoTipoFilter','ecoSort','ecoMetrosOpen',
-  'ecoVerPrivados','ecoSoloPriv','ecoPresOpen','ecoDistribOpen',
+  'ecoVerPrivados','ecoSoloPriv','ecoPresOpen','ecoDistribOpen','ecoAnalisisOpen','ecoPendOpen',
   // Pantalla Hoy
   'hoyOculto','hoyMio','hoyAb_urgentes','hoyAb_proximos','hoyTodo_vencido','hoyTodo_hoy','hoyTodo_alertas','hoyTodo_bandeja','hoyTodo_urgentes','hoyTodo_proximos','hoyTodo_pres','avOpen','matCompMin','infPara','infSecc','infDesde','infHasta','infFotos','notasVista','notasVerHechas','compFotos','compFormato','matFiltrosOpen','docBuscar','docFiltrosOpen','visBuscar','visEstado','visOrden','visFiltrosOpen','ecoMesesOpen','ecoFiltrosOpen','ecoRubroFilter','ecoItemFilter','ecoFechaDesde','ecoFechaHasta',
   // Grupos de materiales plegados, alertas resueltas, obras cerradas del inicio
@@ -14086,6 +14086,14 @@ function rEconomia(mc,p){
   <div class="card mb-12" id="eco_saldo_card" style="padding:10px 16px;border-left:5px solid ${saldo>=0?'var(--green)':'var(--red)'};background:${saldo>=0?'var(--green-bg)':'var(--red-bg)'}">
     ${_ecoSaldoHtml(saldo,totalIng,totalEgr,items.length,hasFilter,allIng-allEgr,all)}
   </div>
+  ${_ecoPendientes()}
+  <!-- ANÁLISIS: presupuesto, rubros, meses y m², plegados en un solo botón -->
+  <div class="card mb-12" id="eco_anal_card" style="padding:9px 12px">
+    <div class="flex justify-between items-center" onclick="S.ecoAnalisisOpen=!S.ecoAnalisisOpen;saveUIState();render()" style="cursor:pointer;user-select:none">
+      <span class="ts fw7" style="color:var(--text2)">📊 Análisis<span class="txxs tc3" style="font-weight:500"> · presupuesto, rubros, meses, m²</span></span>
+      <span class="txxs tc3">${S.ecoAnalisisOpen?'▲':'▼'}</span>
+    </div>
+  ${!S.ecoAnalisisOpen?'</div>':`<div style="margin-top:10px">
   <!-- PRESUPUESTO CONTRA GASTO -->
   <div class="card eco-plegable" id="eco_pres_card">
     <div class="flex justify-between items-center" onclick="S.ecoPresOpen=!S.ecoPresOpen;saveUIState();render()" style="cursor:pointer;user-select:none">
@@ -14118,7 +14126,7 @@ function rEconomia(mc,p){
     </div>
     <div id="eco_metros_body" style="${S.ecoMetrosOpen?'margin-top:12px':'display:none'}"></div>
   </div>
-  ${_anticipoResumen()}${_reintegroResumen()}
+  </div></div>`}
   <div id="eco_items_list">${!items.length?`<div class="empty" style="padding:24px 0"><span style="color:${c}">${I.eco}</span><div class="ts mt-8">${hasFilter?'Sin resultados para este filtro':'Sin movimientos'}</div>${hasFilter?`<button class="btn btn-sec btn-s mt-8" onclick="S.ecoFilter='';S.ecoTipoFilter='';var _sp=S.ecoSoloPriv;S.ecoSoloPriv=false;if($('eco_search'))$('eco_search').value='';if(_sp)render();else renderEcoItems()">Limpiar filtro</button>`:''}</div>`:items.map(item=>{
     const _esDot=/^dot$/i.test(String(item.cargadoPor||item.sourceName||'').trim());
     const esIng=item.tipo==='ingreso';
@@ -16469,6 +16477,32 @@ function _rendirPdfHtml(pid){
       +'</div>';
   }
   return h;
+}
+// Economía: un solo renglón "Pendientes" (a rendir, a favor del propietario,
+// a reintegrar). Tocándolo se abre el detalle de siempre, con sus botones.
+function _ecoPendientes(){
+  var det=_anticipoResumen()+_reintegroResumen();
+  if(!det)return '';
+  var eco=pf('economia');
+  var nRend=eco.filter(function(e){return e.rendir&&e.rendir.estado!=='rendido';}).length;
+  var ants=eco.filter(function(e){return e.tipo==='ingreso'&&e.anticipo&&e.anticipoEstado!=='cerrado';}).map(function(a){return _anticipoCuenta(a).dif;});
+  var rds=eco.filter(function(e){return e.rendir&&e.rendir.estado==='rendido'&&Math.abs(_rendirPend(e))>=0.01;}).map(_rendirPend);
+  var difs=ants.concat(rds);
+  var favor=difs.reduce(function(s,d){return s+Math.max(0,d);},0);
+  var reint=difs.reduce(function(s,d){return s+Math.max(0,-d);},0)+_reintPendientes().reduce(function(s,e){return s+(parseFloat(e.monto)||0);},0);
+  var chip=function(t,col,bg){return '<span style="font-size:11.5px;font-weight:700;color:'+col+';background:'+bg+';border-radius:9px;padding:2px 8px;white-space:nowrap">'+t+'</span>';};
+  var chips=[];
+  if(nRend)chips.push(chip('💵 A rendir: '+nRend,_REN.col,_REN.fondo));
+  if(favor>=0.01)chips.push(chip('A favor del propietario: '+_pesos2(favor),_ANT.col,_ANT.fondo));
+  if(reint>=0.01)chips.push(chip('A reintegrar: '+_pesos2(reint),'#c2410c','#fff7ed'));
+  var ab=!!S.ecoPendOpen;
+  return '<div class="card mb-12" id="eco_pend_card" style="padding:9px 12px">'
+    +'<div class="flex justify-between items-center gap-8" onclick="S.ecoPendOpen=!S.ecoPendOpen;saveUIState();render()" style="cursor:pointer;user-select:none">'
+    +'<div style="min-width:0"><div class="txxs fw7 tc3" style="text-transform:uppercase;letter-spacing:.06em;margin-bottom:4px">⏳ Pendientes</div>'
+    +'<div class="flex gap-6 wrap">'+chips.join('')+'</div></div>'
+    +'<span class="txxs tc3">'+(ab?'▲':'▼')+'</span></div>'
+    +(ab?'<div style="margin-top:10px">'+det.replace(/class="card mb-12"/g,'class="card mb-8"')+'</div>':'')
+    +'</div>';
 }
 function _rendirResumenAbiertos(){
   var l=pf('economia').filter(function(e){return e.rendir&&e.rendir.estado!=='rendido';});
