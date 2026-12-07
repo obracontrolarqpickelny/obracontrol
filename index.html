@@ -389,7 +389,7 @@ h1,h2,h3,.mod-hdr h2,.hero-lg,.topbar h1{font-weight:640!important;letter-spacin
 
 
 // ═══════════════════════════════════════════════════════════════
-// ObraControl Pro v9.0 — Drive + IndexedDB + Auto-versioning
+// ObraControl Pro v9.1 — Drive + IndexedDB + Auto-versioning
 // ═══════════════════════════════════════════════════════════════
 
 // ═══════════════════════════════════════════════════════════════════
@@ -442,7 +442,7 @@ const DRIVE_MODULE_FOLDERS = {
 
 // Pestañas de la app. Cada una tiene su carpeta en la obra: si se agrega una
 // pestaña acá, la carpeta se crea sola en todas las obras.
-const _PESTANAS_APP=[{id:'dashboard',label:'Panel',ic:'dash'},{id:'visitas',label:'Visitas',ic:'clip'},{id:'notas',label:'Notas',ic:'nota'},{id:'materiales',label:'Materiales',ic:'pkg'},{id:'checklist',label:'Checklist',ic:'chklist'},{id:'documentos',label:'Documentos',ic:'file'},{id:'fotos',label:'Fotos WhatsApp',ic:'cam'},{id:'colaboradores',label:'Colaboradores',ic:'share'},{id:'bandeja',label:'Bandeja',ic:'inbox'},{id:'economia',label:'Economía',ic:'eco'},{id:'informes',label:'Informes',ic:'dl'},{id:'config',label:'Config',ic:'gear'}];
+const _PESTANAS_APP=[{id:'dashboard',label:'Panel',ic:'dash'},{id:'visitas',label:'Visitas',ic:'clip'},{id:'notas',label:'Notas',ic:'nota'},{id:'materiales',label:'Materiales',ic:'pkg'},{id:'documentos',label:'Documentos',ic:'file'},{id:'fotos',label:'Fotos WhatsApp',ic:'cam'},{id:'colaboradores',label:'Colaboradores',ic:'share'},{id:'bandeja',label:'Bandeja',ic:'inbox'},{id:'economia',label:'Economía',ic:'eco'},{id:'informes',label:'Informes',ic:'dl'},{id:'config',label:'Config',ic:'gear'}];
 DRIVE_MODULE_FOLDERS.bandeja='📥 Bandeja';DRIVE_MODULE_FOLDERS.informes='📄 Informes';
 _PESTANAS_APP.forEach(function(m){if(m.id!=='dashboard'&&m.id!=='config'&&!DRIVE_MODULE_FOLDERS[m.id])DRIVE_MODULE_FOLDERS[m.id]='📂 '+m.label;});
 
@@ -1526,7 +1526,7 @@ function buildLogContent(){
   const p=D.projects?.find(x=>x.id===S.proj);
   const sep='-'.repeat(50);
   const NL='\n';
-  let c='OBRACONTROL PRO v9.0 — INFORME COMPLETO'+NL+sep+NL;
+  let c='OBRACONTROL PRO v9.1 — INFORME COMPLETO'+NL+sep+NL;
   c+='Obra: '+(p?.name||'')+' | Cliente: '+(p?.client||'')+' | Estado: '+(p?.status||'')+NL;
   c+='Ubicacion: '+(p?.location||'-')+' | Director: '+(p?.director||'-')+NL;
   c+='Inicio: '+(fmts(p?.startDate)||'-')+' | Fin: '+(fmts(p?.endDate)||'-')+NL;
@@ -1682,7 +1682,7 @@ function buildLogContent(){
       c+='  '+hora+' | '+(e.table||e.module||'')+' | '+(e.action||'')+' | '+(e.summary||e.detail||'')+NL;
     });
   } else {c+='(Sin actividad registrada hoy)'+NL;}
-  c+=NL+sep+NL+'ObraControl Pro v9.0 — '+new Date().toLocaleString('es-AR');
+  c+=NL+sep+NL+'ObraControl Pro v9.1 — '+new Date().toLocaleString('es-AR');
   return c;
 }
 
@@ -2856,7 +2856,7 @@ const _SK_UI=SK+'_s';
 // guardaba, así que al cerrar la app se perdían.
 const _UI_KEYS=[
   // Notas (filtros, cuaderno y borrador del asiento rápido)
-  'notasFiltros','notasCuaderno','notasTipo','notasBuscar','notasOrden','notasEstado','notasAlerta','notasChat','notaTipoNueva','notaCuadernoNuevo','notaBorrador','notaAdj','notasResp','notasVencF','notasSelMode','notasSel','notaPriNueva','notaVenNueva','notaRespNueva',
+  'notasFiltros','notasCuaderno','notasTipo','notasBuscar','notasOrden','notasEstado','notasAlerta','notasChat','notaTipoNueva','notaCuadernoNuevo','notaBorrador','notaAdj','notasResp','notasVencF','notasSelMode','notasSel','notaPriNueva','notaVenNueva','notaRespNueva','notaChkAbierto','notaChkBorrador',
   // PDF de Economía: incluir fotos de comprobantes
   'pdfEcoFotos',
   // Tareas
@@ -3079,7 +3079,7 @@ function _isUserTyping(){if(window._notaRec)return true;var ae=document.activeEl
 // y la otra versión completa va a D.conflictosHistorico para revisión.
 // papeleraDrive: un evento por contenido completo (el mismo driveId puede tener
 // varios eventos legítimos en fechas distintas).
-var _HIST_KEYS=['tareasArchivo','comentariosArchivo','chkHistorial','papeleraDrive','conflictosHistorico','conflictos'];
+var _HIST_KEYS=['tareasArchivo','comentariosArchivo','checklistsArchivo','chkHistorial','papeleraDrive','conflictosHistorico','conflictos'];
 function _firmaProfunda(x){
   if(Array.isArray(x))return '['+x.map(_firmaProfunda).join(',')+']';
   if(x&&typeof x==='object')return '{'+Object.keys(x).sort().map(function(k){return JSON.stringify(k)+':'+_firmaProfunda(x[k]);}).join(',')+'}';
@@ -3424,6 +3424,7 @@ function _silentMerge(driveData){
   if(_repararEgresoSinObra0611()){changed=true;setTimeout(sv,0);}
   if(_migrarComentariosANotas()){changed=true;setTimeout(sv,0);}
   if(_migrarTareasANotas()){changed=true;setTimeout(sv,0);}
+  if(_migrarChecklistsANotas()){changed=true;setTimeout(sv,0);}
   if(_aplicarFotosDrive(driveData.fotosDrive)){changed=true;setTimeout(sv,0);}
   if(_cfOn)_fijarBaseTrasLeer(_sigDrive);
   return changed;
@@ -5087,9 +5088,11 @@ function render(){
   if((D.tareas||[]).length&&_migrarTareasANotas())setTimeout(sv,0);
   if(_migrarAvanceNotas())setTimeout(sv,0);
   if(_migrarEstadoMat())setTimeout(sv,0);
+  if((D.checklists||[]).length&&_migrarChecklistsANotas())setTimeout(sv,0);
   // Tareas y Comentarios ya no son pestañas: todo vive en Notas
   if(S.mod==='tareas'){S.mod='notas';S.notasTipo='pendiente';}
   else if(S.mod==='comentarios')S.mod='notas';
+  else if(S.mod==='checklist'){S.mod='notas';S.notasVista='tareas';S.notaTipoNueva='pendiente';}
   saveUIState();
   _keepScroll(renderShell);
 }
@@ -5254,7 +5257,6 @@ function renderShell(){
     {id:'economia',ic:'eco',l:'Economía'},
     {id:'documentos',ic:'file',l:'Docs'},
     {id:'fotos',ic:'cam',l:'Fotos'},
-    {id:'checklist',ic:'chklist',l:'Checks'},
     {id:'bandeja',ic:'inbox',l:'Bandeja'},
     {id:'colaboradores',ic:'share',l:'Colabs'},
     {id:'informes',ic:'dl',l:'Informes'}
@@ -5950,7 +5952,7 @@ function rDash(mc,p){
     <div class="card stat card-click" onclick="S.mod='notas';render()"><div class="stico" style="background:#FEFCE8;color:#ca8a04">${I.nota}</div><div><div class="stval" style="color:#ca8a04">${pf('notas').length}</div><div class="stlbl">Notas</div></div>${(function(){var nl=_nNotasChat(),_vl=_notasVenc(),nv=_vl.length,_vr=_vl.some(function(x){return x.d<0;});return (nl?'<span title="Mensajes nuevos" style="margin-left:auto;align-self:flex-start;min-width:22px;height:22px;padding:0 6px;border-radius:11px;background:#0d9488;color:#fff;font-size:11px;font-weight:800;display:inline-flex;align-items:center;justify-content:center">'+nl+'</span>':'')+(nv?'<span title="Ver las tareas vencidas y por vencer" onclick="event.stopPropagation();verVencidasNotas()" style="cursor:pointer;'+(nl?'margin-left:4px':'margin-left:auto')+';align-self:flex-start;min-width:22px;height:22px;padding:0 6px;border-radius:11px;background:'+(_vr?'#dc2626':'#ea580c')+';color:#fff;font-size:11px;font-weight:800;display:inline-flex;align-items:center;justify-content:center">⏰'+nv+'</span>':'');})()}</div>
     <div class="card stat card-click" onclick="S.mod='materiales';render()"><div class="stico" style="background:var(--purple-bg);color:var(--purple)">${I.pkg}</div><div><div class="stval" style="color:var(--purple)">${pM.length}</div><div class="stlbl">Materiales</div></div></div>
     <div class="card stat card-click" onclick="S.mod='economia';render()"><div class="stico" style="background:var(--cyan-bg);color:var(--cyan)">${I.eco}</div><div><div class="stval" style="color:var(--cyan)">${pf('economia').length}</div><div class="stlbl">Movimientos</div></div></div>
-    <div class="card stat card-click" onclick="S.mod='checklist';render()"><div class="stico" style="background:var(--pink-bg);color:var(--pink)">${I.chklist}</div><div><div class="stval" style="color:var(--pink)">${pf('checklists').filter(c=>!c.visitaId).length}</div><div class="stlbl">Checklists</div></div></div>
+    <div class="card stat card-click" onclick="S.mod='notas';_notasVer('tareas')"><div class="stico" style="background:var(--pink-bg);color:var(--pink)">${I.chklist}</div><div><div class="stval" style="color:var(--pink)">${pf('notas').filter(n=>n.tipo==='pendiente'&&!_notaHecha(n)).length}</div><div class="stlbl">Tareas pend.</div></div></div>
     <div class="card stat card-click" onclick="S.mod='documentos';render()"><div class="stico" style="background:var(--gray-ll);color:var(--slate)">${I.file}</div><div><div class="stval" style="color:var(--slate)">${pf('documentos').length+pf('enlaces').length}</div><div class="stlbl">Docs+Links</div></div></div>
     <div class="card stat card-click" onclick="S.mod='colaboradores';render()"><div class="stico" style="background:#f0fdf4;color:var(--green)">${I.share}</div><div><div class="stval" style="color:var(--green)">${pf('colaboradores').length}</div><div class="stlbl">Colaboradores</div></div></div>
   </div>
@@ -6097,7 +6099,7 @@ function rVisitaDetail(mc,vid){
   <div class="card mb-12"><div class="flex justify-between items-center mb-8"><div class="ts fw7" style="color:var(--purple)">${I.pkg} Materiales (${lM.length+lMI.length})</div><div class="flex gap-4"><button class="btn btn-s btn-sec" title="Vincular materiales a pedir o existentes ya cargados" onclick="vincularMatAVisita('${vid}')">&#x1F517;</button><button class="btn btn-s btn-sec" title="Cargar un material nuevo en esta visita" onclick="openLkMM('${vid}')">${I.plus}</button></div></div>${lM.length?_ordenMatVisita(lM).map(m=>`<div style="padding:6px 0;border-bottom:1px solid var(--gray-ll)"><div class="flex items-center gap-4"><div class="flex-1"><div class="ts fw6">${m.name}</div><div class="txxs tc3 mt-2">${m.qty||0} ${m.unit||''} ${m.visitaTipo?colBadge(m.visitaTipo==='a_pedir'?'A pedir':'Existente',m.visitaTipo==='a_pedir'?'var(--orange)':'var(--green)',true):''}${m.notes?` | ${m.notes}`:''}</div></div><button class="btn btn-g btn-s" onclick="editMatVisita('${m.id}')">${I.edit}</button><button class="btn btn-g btn-s" style="color:var(--red)" onclick="if(confirmDel('¿Quitar?')){D.materiales=D.materiales.filter(x=>x.id!=='${m.id}');addTombstone('materiales','${m.id}');sv();render();}">${I.trash}</button></div>${m.photos&&m.photos.length?photoGrid(m.photos,'materiales',m.id):''}</div>`).join(''):''}${!lM.length&&!lMI.length?'<div class="txxs tc3">Sin materiales</div>':''}${lMI.length?`<div style="margin-top:8px;border-top:1px solid var(--gray-ll);padding-top:8px"><div class="txxs fw7 mb-4" style="color:var(--green)">&#x2713; Ingresos/Existentes cargados</div>`+_ordenMatVisita(lMI).map(i=>`<div style="padding:4px 0;border-bottom:1px solid var(--gray-ll)"><div class="flex items-center gap-4"><div class="flex-1"><div class="ts fw6">${i.matNombre}</div><div class="txxs tc3 mt-2">${i.qty||0} ${i.unit||''} ${i.estado==='ingresado'?'<span style="color:var(--green)">&#x2713; Ingresado</span>':i.estado==='pedido'?'<span style="color:var(--orange)">&#x1F4CB; Pedido</span>':i.estado==='a_pedir'?'<span style="color:var(--orange)">A pedir</span>':'<span style="color:var(--green)">Existente</span>'}${i.fechaNecesaria?` | <span style="color:var(--orange)">&#128197; ${fmts(i.fechaNecesaria)}</span>`:''}${i.observations?' | '+i.observations:''}</div></div><button class="btn btn-g btn-s" onclick="editLMI('${i.id}')">${I.edit}</button><button class="btn btn-g btn-s" style="color:var(--red)" onclick="if(confirmDel('¿Quitar material?')){D.matIngresos=D.matIngresos.filter(x=>x.id!=='${i.id}');addTombstone('matIngresos','${i.id}');sv();render();}">${I.trash}</button></div></div>`).join('')+`</div>`:''}</div>
   <div class="card mb-12"><div class="flex justify-between items-center mb-8"><div class="ts fw7" style="color:var(--slate)">${I.file} Adjuntos (${lD.length})</div><button class="btn btn-s btn-sec" onclick="openM('lkDM')">${I.plus}</button></div>${lD.length?lD.map(d=>`<div class="flex items-center gap-8" style="padding:6px 0;border-bottom:1px solid var(--gray-ll)"><span style="color:var(--slate);flex-shrink:0">${I.file}</span><div class="flex-1 ts fw6 trun">${d.name}</div>${d.url?`<a href="${d.url}" target="_blank" onclick="event.stopPropagation()" class="btn btn-sec btn-s" style="flex-shrink:0">${I.eye} Ver</a>`:''}<button class="btn btn-g btn-s" style="color:var(--red);flex-shrink:0" onclick="if(confirmDel('¿Quitar?')){D.documentos=D.documentos.filter(x=>x.id!=='${d.id}');addTombstone('documentos','${d.id}');sv();render();}">${I.trash}</button></div>`).join(''):'<div class="txxs tc3">Sin adjuntos</div>'}</div>
   <!-- Checklist de visita -->
-  ${(()=>{const vChk=D.checklists.filter(ch=>ch.visitaId===vid);const genChk=pf('checklists').filter(ch=>!ch.visitaId);return `<div class="card mb-12"><div class="flex justify-between items-center mb-8"><div class="ts fw7" style="color:var(--pink)">${I.chklist} Checklist (${vChk.length})</div><div class="flex gap-4"><button class="btn btn-s btn-sec" title="Vincular checklists ya cargadas" onclick="vincularItemsAVisita('${vid}','checklists')">&#x1F517;</button><button class="btn btn-s btn-sec" onclick="openM('lkCkM')">+ Nueva</button></div></div>${vChk.length?vChk.map(ch=>{const dn=ch.items.filter(i=>i.done).length;const tot=ch.items.length;return `<div style="padding:8px 0;border-bottom:1px solid var(--gray-ll)"><div class="flex justify-between items-center mb-4"><div class="ts fw6">${ch.title}</div><div class="flex items-center gap-6"><div class="txxs tc3">${dn}/${tot}</div><button class="btn btn-g btn-s" style="color:var(--orange);padding:2px 6px;font-size:10px" onclick="unlinkChkFromVisita('${ch.id}')" title="Desvincular checklist">✕ Desvincular</button></div></div>${ch.items.map(it=>`<div class="chk-item" style="padding:4px 0"><div class="chk-box${it.done?' checked':''}" onclick="togC('${ch.id}','${it.id}')" style="width:18px;height:18px;flex-shrink:0">${it.done?I.check:''}</div><div class="chk-text${it.done?' done':''} ts flex-1">${it.text}</div><button class="btn btn-g btn-s" style="padding:2px 4px;flex-shrink:0" onclick="editChkItem('${ch.id}','${it.id}')">${I.edit}</button><button class="btn btn-g btn-s" style="padding:2px 4px;flex-shrink:0" onclick="if(confirmDel())dCI('${ch.id}','${it.id}')">${I.trash}</button></div>`).join('')}</div>`; }).join(''):''}${vChk.length?'':'<div class="txxs tc3">Sin checklists</div>'}</div>`;})()}
+  
   <!-- Link modals -->
   <div class="mo" id="lkTM"><div class="mo-c"><div class="mo-h"><h3>Tarea desde visita</h3><button class="tbtn" onclick="closeM('lkTM')">${I.x}</button></div><div class="fg"><label class="fl">Titulo *</label><input class="fi" id="lt_t"></div>${priSelector('lt_p','media')}<div class="fg"><label class="fl">Vencimiento</label><input class="fi" id="lt_d" type="date"></div><div class="fg"><label class="fl">Descripción</label><textarea class="ft" id="lt_desc" placeholder="Detalle de la tarea..."></textarea></div><div class="fg"><label class="fl">Encargado</label><div class="ac-wrap"><input class="fi" id="lt_enc" placeholder="Nombre o rol del encargado" autocomplete="off"></div><div id="lt_enc_chips" class="flex gap-4 wrap mt-4"></div></div><div class="fg"><label class="fl">Fotos</label><input type="file" accept="image/*" multiple id="lt_ph" class="fi" style="padding:6px"></div><button class="btn btn-w mt-8" style="background:var(--cyan);color:#fff" onclick="saveLT('${vid}')">Crear</button></div></div>
   <div class="mo" id="lkMM"><div class="mo-c"><div class="mo-h"><h3>Material en visita</h3><button class="tbtn" onclick="closeM('lkMM')">${I.x}</button></div>
@@ -6802,7 +6804,7 @@ function exportVisitaPDF(vid){
       +(v.observations?'<h2>Observaciones</h2><div class="sec" style="border-left-color:#ea580c">'+v.observations+'</div>':'')
       +(ph?'<h2>Fotos</h2><div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:8px 0 20px">'+ph+'</div>':'')
       +_tHtml+_matHtml+_aHtml+_dHtml+_chkHtml
-      +'<div style="margin-top:32px;border-top:2px solid #eee;padding-top:16px;font-size:11px;color:#999;text-align:center">ObraControl Pro v9.0</div>'
+      +'<div style="margin-top:32px;border-top:2px solid #eee;padding-top:16px;font-size:11px;color:#999;text-align:center">ObraControl Pro v9.1</div>'
       +'<div class="page-footer" style="display:flex;justify-content:space-between;align-items:flex-end;margin-top:24px;border-top:2px solid #D97706;padding-top:12px">'
       +'<div><div style="font-size:15px;font-weight:800;color:#D97706">FEDERICO PICKELNY</div><div style="font-size:10pt;font-weight:700;color:#555;margin-top:1px">ARQUITECTO</div><div style="font-size:9pt;color:#666;margin-top:1px">MP 2304</div></div>'
       +'<div style="text-align:right"><div style="font-size:9pt;color:#666">&#9742; 264 4397772</div><div style="font-size:9pt;color:#666">&#9993; federicopickelny@gmail.com</div><div style="font-size:9pt;color:#666">&#127968; B. Rivadavia Oeste 114</div></div></div>'
@@ -6900,7 +6902,7 @@ function exportMatPDF(incluirSinComp,incluirHist){
         +'</table>';
     }
   }
-  const h=`<!DOCTYPE html><html><head><meta charset="UTF-8"><title>Materiales - ${p?.name||''}</title><style>@page{size:A4;margin:20mm}@media print{.no-print{display:none}}body{font-family:Arial,sans-serif;max-width:210mm;margin:0 auto;padding:20px;color:#333}h1{font-size:12pt;border-bottom:3px solid #D97706;padding-bottom:5px;margin-bottom:3px}h2{font-size:8pt;color:#666;font-weight:normal;margin:3px 0 12px}table{width:100%;border-collapse:collapse;font-size:7.5pt}th{background:#7c3aed;color:#fff;padding:5px 4px;text-align:left;font-size:7.5pt}th:not(:first-child){text-align:center}.footer{margin-top:16px;border-top:1px solid #eee;padding-top:8px;font-size:7pt;color:#999;text-align:center}@media print{body{padding:10px}}</style></head><body><h1>Resumen de Materiales</h1><h2>Obra: ${p?.name||''}</h2><table><tr><th>Material</th><th>Computado</th><th>Ingresado</th><th>Falta</th><th>Avance</th></tr>${rows}</table>${_scHtml}${_histHtml}<div class="footer">ObraControl Pro v9.0</div><div class="page-footer" style="display:flex;justify-content:space-between;align-items:flex-end;margin-top:24px;border-top:2px solid #D97706;padding-top:12px"><div><div style="font-size:15px;font-weight:800;color:#D97706">FEDERICO PICKELNY</div><div style="font-size:10pt;font-weight:700;color:#555;margin-top:1px">ARQUITECTO</div><div style="font-size:9pt;color:#666;margin-top:1px">MP 2304</div></div><div style="text-align:right"><div style="font-size:9pt;color:#666">&#9742; 264 4397772</div><div style="font-size:9pt;color:#666">&#9993; federicopickelny@gmail.com</div><div style="font-size:9pt;color:#666">&#127968; B. Rivadavia Oeste 114</div></div></div></body></html>`;
+  const h=`<!DOCTYPE html><html><head><meta charset="UTF-8"><title>Materiales - ${p?.name||''}</title><style>@page{size:A4;margin:20mm}@media print{.no-print{display:none}}body{font-family:Arial,sans-serif;max-width:210mm;margin:0 auto;padding:20px;color:#333}h1{font-size:12pt;border-bottom:3px solid #D97706;padding-bottom:5px;margin-bottom:3px}h2{font-size:8pt;color:#666;font-weight:normal;margin:3px 0 12px}table{width:100%;border-collapse:collapse;font-size:7.5pt}th{background:#7c3aed;color:#fff;padding:5px 4px;text-align:left;font-size:7.5pt}th:not(:first-child){text-align:center}.footer{margin-top:16px;border-top:1px solid #eee;padding-top:8px;font-size:7pt;color:#999;text-align:center}@media print{body{padding:10px}}</style></head><body><h1>Resumen de Materiales</h1><h2>Obra: ${p?.name||''}</h2><table><tr><th>Material</th><th>Computado</th><th>Ingresado</th><th>Falta</th><th>Avance</th></tr>${rows}</table>${_scHtml}${_histHtml}<div class="footer">ObraControl Pro v9.1</div><div class="page-footer" style="display:flex;justify-content:space-between;align-items:flex-end;margin-top:24px;border-top:2px solid #D97706;padding-top:12px"><div><div style="font-size:15px;font-weight:800;color:#D97706">FEDERICO PICKELNY</div><div style="font-size:10pt;font-weight:700;color:#555;margin-top:1px">ARQUITECTO</div><div style="font-size:9pt;color:#666;margin-top:1px">MP 2304</div></div><div style="text-align:right"><div style="font-size:9pt;color:#666">&#9742; 264 4397772</div><div style="font-size:9pt;color:#666">&#9993; federicopickelny@gmail.com</div><div style="font-size:9pt;color:#666">&#127968; B. Rivadavia Oeste 114</div></div></div></body></html>`;
   const w=window.open('','_blank');
   if(!w){toast('Activá ventanas emergentes para ver el PDF','var(--orange)',4000);return;}
   w.document.write(_pdfSinEncabezado(h));w.document.close();
@@ -8989,7 +8991,11 @@ function copyAlertaText(id){
 }
 
 /* ===== MÓDULO: CHECKLIST ===== */
-function rChecklist(mc){const items=pf('checklists');const c=MC.checklist;const visitItems=items.filter(ch=>ch.visitaId);const genItems=items.filter(ch=>!ch.visitaId);
+function rChecklist(mc){
+  if(_migrarChecklistsANotas())sv();
+  S.mod='notas';S.notasVista='tareas';S.notaTipoNueva='pendiente';saveUIState();render();
+}
+function _rChecklistViejo(mc){const items=pf('checklists');const c=MC.checklist;const visitItems=items.filter(ch=>ch.visitaId);const genItems=items.filter(ch=>!ch.visitaId);
   const _cpo={urgente:0,alta:1,media:2,baja:3};const sortedChk=[...items].sort(function(a,b){if(S.chkSort==='fecha_asc')return(a.date||'').localeCompare(b.date||'');if(S.chkSort==='fecha_desc')return(b.date||'').localeCompare(a.date||'');if(S.chkSort==='pri_desc')return(_cpo[b.priority]!=null?_cpo[b.priority]:2)-(_cpo[a.priority]!=null?_cpo[a.priority]:2);return(_cpo[a.priority]!=null?_cpo[a.priority]:2)-(_cpo[b.priority]!=null?_cpo[b.priority]:2);});
   mc.innerHTML=`${modHeader('checklist','Checklists',`<div class="flex gap-4"><button class="btn btn-s bt" style="--c:${c}" onclick="openM('newChkM')">${I.plus} Nueva</button><button class="btn btn-s bt" style="--c:#4f46e5" onclick="showChkHistorial()">${IB.hist} Historial</button></div>`)}
   <div style="display:flex;align-items:center;gap:6px;margin:8px 0 12px"><span class="txxs fw6 tc3" style="white-space:nowrap">Ordenar:</span><select class="fs" style="font-size:12px;padding:4px 8px 4px 6px;min-width:150px;max-width:100%" onchange="S.chkSort=this.value;render()"><option value="" ${!S.chkSort||S.chkSort==='pri_asc'?'selected':''}>&#x26A1; Mayor prioridad</option><option value="pri_desc" ${S.chkSort==='pri_desc'?'selected':''}>&#x26A1; Menor prioridad</option><option value="fecha_desc" ${S.chkSort==='fecha_desc'?'selected':''}>&#x1F4C5; M&aacute;s reciente</option><option value="fecha_asc" ${S.chkSort==='fecha_asc'?'selected':''}>&#x1F4C5; M&aacute;s antiguo</option></select></div>
@@ -9444,6 +9450,97 @@ function _tareaANota(t,id){
     cargadoPor:t.cargadoPor||'',sourceType:t.sourceType||'',sourceId:t.sourceId||'',sourceName:t.sourceName||'',colabId:t.colabId||'',
     deTarea:t.id,date:(String(t.date||'').length>10?t.date:nw()),updatedAt:nw()};
 }
+// Checklists → Notas (07-12-2026): cada checklist pasa a ser una tarea (nota
+// tipo pendiente) con su lista de ítems, así se le asigna responsable y
+// prioridad. El original queda en D.checklistsArchivo. Lo que llegue después
+// por caminos viejos (formulario de colaboradores, DOT, otro equipo) se pasa solo.
+function _migrarChecklistsANotas(){
+  var cks=(D.checklists||[]).slice();if(!cks.length)return 0;
+  if(!D.notas)D.notas=[];if(!D.checklistsArchivo)D.checklistsArchivo=[];
+  cks.forEach(function(ch){
+    var nid='ckn_'+ch.id;
+    var dest=D.notas.find(function(n){return n.id===nid;});
+    var its=(ch.items||[]).filter(function(i){return i&&String(i.text||'').trim();}).map(function(i){return {id:i.id||uid(),text:String(i.text).trim(),done:!!i.done};});
+    if(!dest){
+      var f=String(ch.date||ch.updatedAt||td()).slice(0,10);
+      dest={id:nid,projectId:ch.projectId,fecha:f,hora:'',tipo:'pendiente',cuaderno:NOTA_CUADERNO_DEF,
+        titulo:ch.title||'Check list',texto:ch.note||'',personas:'',photos:ch.photos||[],archivos:ch.archivos||[],
+        items:its,prioridad:ch.priority||'media',vence:ch.dueDate||'',responsable:ch.encargado||'',
+        hecha:its.length>0&&its.every(function(i){return i.done;}),
+        fijada:false,derivados:[],alerta:!!ch.alerta,alertaAt:ch.alertaAt||null,visitaId:ch.visitaId||null,
+        cargadoPor:ch.cargadoPor||'',sourceType:ch.sourceType||'',sourceName:ch.sourceName||'',
+        origenChecklist:ch.id,date:ch.date||nw(),updatedAt:nw()};
+      D.notas.push(dest);
+    }
+    // Lo que apuntaba a la checklist ahora apunta a la tarea
+    D.notas.forEach(function(n){
+      if(n.checklistId===ch.id){n.checklistId='';if(!n.tareaId&&n.id!==dest.id)n.tareaId=dest.id;n.updatedAt=nw();}
+      if((n.derivados||[]).some(function(x){return x.tbl==='checklists'&&x.id===ch.id;})){
+        n.derivados=n.derivados.map(function(x){return x.tbl==='checklists'&&x.id===ch.id?Object.assign({},x,{tbl:'notas',id:dest.id}):x;});n.updatedAt=nw();
+      }
+    });
+    (D.mensajesColab||[]).forEach(function(m){if(m.tipo==='checklist'&&m.entidadId===ch.id){m.entidadId=dest.id;m.notaId=dest.id;m.updatedAt=nw();}});
+    if(!D.checklistsArchivo.some(function(x){return x.id===ch.id;})){
+      var bk=JSON.parse(JSON.stringify(ch));
+      bk.photos=(bk.photos||[]).map(function(ph){var u=typeof ph==='string'?ph:(ph&&ph.url)||'';return u.indexOf('data:')===0?'(foto en la nota)':ph;});
+      D.checklistsArchivo.push(bk);
+    }
+    addTombstone('checklists',ch.id);
+  });
+  D.checklists=[];
+  return cks.length;
+}
+// Ítems del check list de una tarea
+function _notaItems(n){return ((n&&n.items)||[]).filter(function(i){return i&&String(i.text||'').trim();});}
+function toggleNotaItem(nid,iid){
+  var n=(D.notas||[]).find(function(x){return x.id===nid;});if(!n)return;
+  var it=(n.items||[]).find(function(x){return x.id===iid;});if(!it)return;
+  it.done=!it.done;
+  var its=_notaItems(n),todo=its.length>0&&its.every(function(i){return i.done;});
+  if(todo&&!n.hecha){n.hecha=true;toast('✓ Check list completo: tarea hecha','var(--green)',2200);}
+  else if(!it.done&&n.hecha)n.hecha=false;
+  n.updatedAt=nw();sv();render();
+}
+function agregarNotaItem(nid){
+  var n=(D.notas||[]).find(function(x){return x.id===nid;});if(!n)return;
+  var el=document.getElementById('ni_'+nid);var t=el?String(el.value||'').trim():'';
+  if(!t){if(el)el.focus();return;}
+  if(!n.items)n.items=[];
+  t.split('\n').map(function(l){return l.trim();}).filter(Boolean).forEach(function(l){n.items.push({id:uid(),text:l,done:false});});
+  if(n.hecha)n.hecha=false;
+  n.updatedAt=nw();sv();render();
+  setTimeout(function(){var e2=document.getElementById('ni_'+nid);if(e2)e2.focus();},50);
+}
+function _notaItemsCard(n){
+  var its=_notaItems(n);
+  if(!its.length&&n.tipo!=='pendiente')return '';
+  var dn=its.filter(function(i){return i.done;}).length,tot=its.length;
+  var col=tot&&dn===tot?'var(--green)':dn?'#d97706':'var(--text3)';
+  var h='<div class="mt-6" style="border:1px solid var(--brd);border-radius:8px;padding:6px 8px;background:#fff">';
+  if(tot)h+='<div class="flex items-center gap-6 mb-4"><span class="txxs fw7" style="color:'+col+'">☑️ Check list '+dn+'/'+tot+'</span><div style="flex:1;height:5px;background:var(--gray-ll);border-radius:3px"><div style="height:5px;border-radius:3px;background:'+col+';width:'+Math.round(dn*100/tot)+'%"></div></div></div>';
+  h+=its.map(function(i){return '<div class="chk-item" style="padding:3px 0"><div class="chk-box'+(i.done?' checked':'')+'" onclick="toggleNotaItem(\''+n.id+'\',\''+i.id+'\')" style="width:20px;height:20px;flex-shrink:0;cursor:pointer">'+(i.done?I.check:'')+'</div><div class="chk-text'+(i.done?' done':'')+' ts flex-1">'+esc(i.text)+'</div></div>';}).join('');
+  if(n.tipo==='pendiente')h+='<div class="flex gap-4 mt-4"><input class="fi" id="ni_'+n.id+'" placeholder="'+(tot?'Agregar ítem…':'☑️ Agregar check list: escribí un ítem…')+'" enterkeyhint="done" style="margin:0;flex:1;font-size:13px" onkeydown="if(event.key===\'Enter\'){event.preventDefault();agregarNotaItem(\''+n.id+'\');}"><button class="btn btn-s" style="background:var(--gray-ll);color:var(--text2)" onclick="agregarNotaItem(\''+n.id+'\')">'+I.plus+'</button></div>';
+  return h+'</div>';
+}
+// Editor del check list en el formulario de la nota
+function _notaEditItems(){
+  var el=document.getElementById('nm_items');if(!el||!window._notaEdit)return;
+  var its=window._notaEdit.items||[];
+  el.innerHTML=its.map(function(i,k){return '<div class="flex items-center gap-6 mb-4"><input type="checkbox" '+(i.done?'checked':'')+' onchange="window._notaEdit.items['+k+'].done=this.checked" style="width:20px;height:20px;flex-shrink:0;accent-color:var(--green)"><input class="fi" value="'+esc(i.text)+'" onblur="window._notaEdit.items['+k+'].text=this.value" style="margin:0;flex:1"><button type="button" class="btn btn-g btn-s" style="color:var(--red)" title="Quitar" onclick="_notaEditLeer();window._notaEdit.items.splice('+k+',1);_notaEditItems()">✕</button></div>';}).join('');
+}
+// Toma lo escrito en los renglones antes de redibujar o guardar
+function _notaEditLeer(){
+  var el=document.getElementById('nm_items');if(!el||!window._notaEdit)return;
+  var ins=el.querySelectorAll('input.fi');(window._notaEdit.items||[]).forEach(function(i,k){if(ins[k])i.text=ins[k].value;});
+}
+function _notaEditAgregar(){
+  var x=document.getElementById('nm_item_new');var t=x?String(x.value||'').trim():'';
+  if(!t){if(x)x.focus();return;}
+  _notaEditLeer();
+  if(!window._notaEdit.items)window._notaEdit.items=[];
+  t.split('\n').map(function(l){return l.trim();}).filter(Boolean).forEach(function(l){window._notaEdit.items.push({id:uid(),text:l,done:false});});
+  x.value='';_notaEditItems();x.focus();
+}
 function _migrarTareasANotas(){
   var ts=(D.tareas||[]).slice();if(!ts.length)return 0;
   if(!D.notas)D.notas=[];if(!D.tareasArchivo)D.tareasArchivo=[];
@@ -9543,6 +9640,7 @@ function _notaTextoBusqueda(n){
     n.fecha,fmts(n.fecha),_notaDiaLargo(n.fecha),n.hora,n.alerta?'alerta':'',_notaHecha(n)?'hecha realizada':'',n.fijada?'fijada':''];
   (n.photos||[]).forEach(function(p){if(p&&p.caption)t.push(p.caption);});
   (n.archivos||[]).forEach(function(a){t.push(a.name);});
+  _notaItems(n).forEach(function(i){t.push(i.text);});
   (n.derivados||[]).forEach(function(d){t.push(d.titulo);});
   if(n.tareaId){var tk=(D.tareas||[]).find(function(x){return x.id===n.tareaId;});if(tk)t.push(tk.title);}
   _chatMsgsDe('notas',n.id).forEach(function(m){
@@ -9551,14 +9649,14 @@ function _notaTextoBusqueda(n){
   });
   return _normTxt(t.filter(Boolean).join(' '));
 }
-// "Avance de obra" dejó de ser un tipo: esas notas pasan a Registro (una vez, y
-// también las que llegue a cargar un equipo con la versión vieja)
 // Materiales: los ingresos sin estado o con el viejo "recibido" (lo ponía el
 // formulario de colaboradores) pasan a "ingresado", que es como se los cuenta.
 function _migrarEstadoMat(){
   var n=0;(D.matIngresos||[]).forEach(function(x){if(x&&(!x.estado||x.estado==='recibido')){x.estado='ingresado';x.updatedAt=nw();n++;}});
   return n;
 }
+// "Avance de obra" dejó de ser un tipo: esas notas pasan a Registro (una vez, y
+// también las que llegue a cargar un equipo con la versión vieja)
 function _migrarAvanceNotas(){
   var n=0;(D.notas||[]).forEach(function(x){if(x&&x.tipo==='avance'){x.tipo='registro';x.updatedAt=nw();n++;}});
   if(S.notaTipoNueva==='avance')S.notaTipoNueva='registro';
@@ -9981,7 +10079,7 @@ function rNotas(mc){
     +'<select class="fs" style="margin:0;flex:1;min-width:140px" onchange="S.notaTipoNueva=this.value;var _t=$(\'nota_q\');if(_t)S.notaBorrador=_t.value;saveUIState();render()">'+Object.keys(NOTA_TIPOS).map(function(k){return '<option value="'+k+'"'+(k===tipoNueva?' selected':'')+'>'+NOTA_TIPOS[k]+'</option>';}).join('')+'</select>'
     +'<select class="fs" style="margin:0;flex:1;min-width:140px" onchange="if(this.value===\'__nuevo\'){nuevoCuadernoNota();}else{S.notaCuadernoNuevo=this.value;saveUIState();}" title="Cuaderno donde se asienta">'+cuads.map(function(k){return '<option value="'+esc(k)+'"'+(k===cuadNueva?' selected':'')+'>📒 '+esc(k)+'</option>';}).join('')+'<option value="__nuevo">➕ Nuevo cuaderno…</option></select>'
     +'</div>'
-    +(tipoNueva==='pendiente'?_notaCamposTarea('nota',{prioridad:S.notaPriNueva,vence:S.notaVenNueva,responsable:S.notaRespNueva},true):'')
+    +(tipoNueva==='pendiente'?_notaCamposTarea('nota',{prioridad:S.notaPriNueva,vence:S.notaVenNueva,responsable:S.notaRespNueva},true)+(S.notaChkAbierto?'<div class="mb-8"><label class="fl">☑️ Check list · un ítem por renglón <button type="button" class="link-tag" style="font-size:11px" onclick="var _c=$(\'nota_chk\');if(_c)S.notaChkBorrador=_c.value;S.notaChkAbierto=false;saveUIState();render()">Ocultar</button></label><textarea class="ft" id="nota_chk" rows="3" style="margin:0" placeholder="Verificar estribos&#10;Revisar recubrimiento&#10;Limpiar encofrado" onblur="S.notaChkBorrador=this.value;saveUIState()">'+esc(S.notaChkBorrador||'')+'</textarea></div>':'<button type="button" class="btn btn-sec btn-s mb-8" onclick="var _t=$(\'nota_q\');if(_t)S.notaBorrador=_t.value;S.notaChkAbierto=true;saveUIState();render();setTimeout(function(){var _c=$(\'nota_chk\');if(_c)_c.focus();},60)">☑️ Agregar check list</button>'):'')
     +'<textarea class="ft" id="nota_q" rows="3" style="margin:0" placeholder="'+(tipoNueva==='economico'?'Dato para tener a mano. Ej: Hormigón H21 a $145.000/m³ (Meló, nov-26) · Proveedor de aberturas: Juan, 11-5555-5555 · Vi un porcelanato símil madera en …':'¿Qué pasó hoy en la obra? Ej: Se hormigonó la losa del sector A. Hablé con Juan (plomero): arranca el lunes.')+'" onblur="S.notaBorrador=this.value;saveUIState()">'+esc(S.notaBorrador||'')+'</textarea>'
     +(adj.length?'<div id="nota_adj" class="flex gap-6 mt-6" style="flex-wrap:wrap">'+adj.map(function(u,i){var _cp=(u&&u.caption)||'';u=(u&&u.url)||u;return '<div style="position:relative"'+(_cp?' title="'+esc(_cp)+'"':'')+'>'+(_cp?_circuloCmts(1):'')+'<img src="'+esc(_resolveImg(u))+'" onclick="_editarFotoBorrador(\'adj\','+i+')" title="Tocá para marcar o comentar" style="width:64px;height:64px;object-fit:cover;border-radius:8px;border:1px solid var(--brd);cursor:pointer"><button title="Marcar o comentar" onclick="_editarFotoBorrador(\'adj\','+i+')" style="position:absolute;bottom:-6px;left:-6px;border:none;background:#ca8a04;color:#fff;border-radius:50%;width:22px;height:22px;font-size:11px;cursor:pointer">✏️</button><button onclick="S.notaAdj.splice('+i+',1);saveUIState();render()" style="position:absolute;top:-6px;right:-6px;border:none;background:var(--red);color:#fff;border-radius:50%;width:20px;height:20px;font-size:11px;cursor:pointer">✕</button></div>';}).join('')+'</div>':'')
     +'<div class="flex gap-4 mt-8 items-center" style="flex-wrap:nowrap">'
@@ -10095,7 +10193,7 @@ function _notaCard(n,conFecha){
   return '<div class="card mb-8" id="nota_'+n.id+'" style="'+_chatTinte('notas',n.id)+'border-left:3px solid '+(n.alerta?'var(--red)':hecha?'var(--green)':n.fijada?c:'var(--brd)')+';padding:10px 12px;'+(S.notaFoco===n.id?'box-shadow:0 0 0 2px '+c+';':'')+(hecha?'background:#f0fdf4;':'')+'">'
     +'<div class="nota-fila">'
     +(S.notasSelMode?'<input type="checkbox" '+((S.notasSel||{})[n.id]?'checked':'')+' onclick="_notaSelToggle(\''+n.id+'\')" title="Incluir en el PDF" style="width:22px;height:22px;accent-color:#ca8a04;flex-shrink:0;margin-right:2px">':'')
-    +pill(_notaTipoLabel(n.tipo||'registro'),'#ede9fe','#6d28d9')
+    +(S.notasVista==='tareas'&&n.tipo==='pendiente'?'':pill(_notaTipoLabel(n.tipo||'registro'),'#ede9fe','#6d28d9'))
     +((n.tipo==='pendiente'||n.prioridad)&&NOTA_PRI[n.prioridad||'media']?pill(NOTA_PRI[n.prioridad||'media'][0],NOTA_PRI[n.prioridad||'media'][2],NOTA_PRI[n.prioridad||'media'][1]):'')
     +_alertTag(n)
     +'<span style="margin-left:auto;font-size:11px!important;font-weight:700;color:var(--text2);white-space:nowrap">'+(conFecha?esc(_notaDiaCorto(n.fecha))+(n.hora?' · '+esc(n.hora):''):esc(n.hora||''))+'</span>'
@@ -10115,6 +10213,7 @@ function _notaCard(n,conFecha){
     })()
     +(n.titulo?'<div class="ts fw7 mt-4" style="'+(hecha?'text-decoration:line-through;color:var(--text3)':'')+'">'+esc(n.titulo)+'</div>':'')
     +(n.texto?'<div class="ts mt-4" style="white-space:pre-wrap;line-height:1.55;'+(hecha?'color:var(--text3)':'')+'">'+esc(n.texto)+'</div>':'')
+    +_notaItemsCard(n)
     +(ph.length?photoGrid(ph,'notas',n.id):'')
     +((n.archivos||[]).length?'<div class="mt-6">'+n.archivos.map(function(a){return '<button class="link-tag" style="font-size:11px" onclick="viewArchivo(\'notas\',\''+n.id+'\',\''+esc(a.id||a.name)+'\')">📄 '+esc(a.name||'archivo')+'</button>';}).join(' ')+'</div>':'')
     +(n.tareaId&&_tareaPorId(n.tareaId)?'<div class="txxs mt-6" style="color:var(--cyan);cursor:pointer" onclick="'+((D.notas||[]).some(function(x){return x.id===n.tareaId;})?'irANota(\''+n.tareaId+'\')':'')+'">☑️ Tarea vinculada: '+esc(_tareaPorId(n.tareaId).title||'')+'</div>':'')
@@ -10224,7 +10323,8 @@ function guardarNotaRapida(){
   if(typeof requireWrite==='function'&&!requireWrite())return;
   var ta=$('nota_q');var tx=((ta&&ta.value)||'').trim();
   var adj=S.notaAdj||[];
-  if(!tx&&!adj.length){toast('Escribí, dictá o agregá una foto','var(--orange)');return;}
+  var _ck=$('nota_chk');var _its=(S.notaTipoNueva==='pendiente'?String((_ck?_ck.value:S.notaChkBorrador)||''):'').split('\n').map(function(l){return l.trim();}).filter(Boolean).map(function(l){return {id:uid(),text:l,done:false};});
+  if(!tx&&!adj.length&&!_its.length){toast('Escribí, dictá o agregá una foto','var(--orange)');return;}
   var n={id:uid(),projectId:S.proj,fecha:td(),hora:_notaHora(),tipo:S.notaTipoNueva||'registro',
     cuaderno:_cuadSel(),titulo:'',texto:tx,personas:'',
     photos:adj.map(function(u){return mkPhoto((u&&u.url)||u,(u&&u.caption)||'');}),fijada:false,derivados:[],
@@ -10232,6 +10332,8 @@ function guardarNotaRapida(){
   if(n.tipo==='pendiente'){
     n.prioridad=_valCampo('nota_pri')||S.notaPriNueva||'media';n.vence=_valCampo('nota_ven')||'';n.responsable=_valCampo('nota_resp')||'';
     S.notaVenNueva='';S.notaRespNueva='';
+    if(_its.length)n.items=_its;
+    S.notaChkBorrador='';S.notaChkAbierto=false;if(_ck)_ck.value='';
   }
   if(!D.notas)D.notas=[];
   D.notas.push(n);
@@ -10243,7 +10345,7 @@ function guardarNotaRapida(){
 }
 function abrirNota(id){
   var n=id?(D.notas||[]).find(function(x){return x.id===id;}):null;
-  window._notaEdit={id:id||null,photos:n?JSON.parse(JSON.stringify(n.photos||[])):[]};
+  window._notaEdit={id:id||null,photos:n?JSON.parse(JSON.stringify(n.photos||[])):[],items:n?JSON.parse(JSON.stringify(_notaItems(n))):[]};
   var cuads=_notaCuadernos(),cu=n?(n.cuaderno||NOTA_CUADERNO_DEF):_cuadSel();
   document.getElementById('notaM')?.remove();
   var d=document.createElement('div');d.className='mo open';d.id='notaM';
@@ -10252,13 +10354,9 @@ function abrirNota(id){
     +'<div class="fg"><label class="fl">Hora</label><input class="fi" type="time" id="nm_h" value="'+esc(n?(n.hora||''):_notaHora())+'"></div></div>'
     +'<div class="fr"><div class="fg"><label class="fl">Tipo</label><select class="fs" id="nm_t" onchange="var _b=document.getElementById(\'nm_tarea\');if(_b)_b.style.display=this.value===\'pendiente\'?\'\':\'none\'">'+Object.keys(NOTA_TIPOS).map(function(k){return '<option value="'+k+'"'+(k===((n&&n.tipo)||S.notaTipoNueva||'registro')?' selected':'')+'>'+NOTA_TIPOS[k]+'</option>';}).join('')+'</select></div>'
     +'<div class="fg"><label class="fl">Cuaderno</label><select class="fs" id="nm_c" onchange="if(this.value===\'__nuevo\'){var _n=_crearCuaderno(prompt(\'Nombre del cuaderno nuevo:\'));if(_n){if(![].some.call(this.options,function(o){return o.value===_n;})){var _o=document.createElement(\'option\');_o.text=_n;_o.value=_n;this.insertBefore(_o,this.lastElementChild);}this.value=_n;}else{this.selectedIndex=0;}}">'+(cuads.indexOf(cu)<0?cuads.concat([cu]):cuads).map(function(k){return '<option value="'+esc(k)+'"'+(k===cu?' selected':'')+'>'+esc(k)+'</option>';}).join('')+'<option value="__nuevo">➕ Nuevo cuaderno…</option></select></div></div>'
-    +'<div id="nm_tarea" style="display:'+((((n&&n.tipo)||S.notaTipoNueva)==='pendiente')?'':'none')+'"><label class="fl">Prioridad · vencimiento · responsable</label>'+_notaCamposTarea('nm',n||{prioridad:S.notaPriNueva},false)+'</div>'
+    +'<div id="nm_tarea" style="display:'+((((n&&n.tipo)||S.notaTipoNueva)==='pendiente')?'':'none')+'"><label class="fl">Prioridad · vencimiento · responsable</label>'+_notaCamposTarea('nm',n||{prioridad:S.notaPriNueva},false)+'<label class="fl">☑️ Check list (opcional)</label><div id="nm_items"></div><div class="flex gap-4 mb-10"><textarea class="ft" id="nm_item_new" rows="1" placeholder="Agregar ítem (o pegá varios, uno por renglón)" style="margin:0;flex:1;min-height:38px" onkeydown="if(event.key===\'Enter\'&&!event.shiftKey){event.preventDefault();_notaEditAgregar();}"></textarea><button type="button" class="btn btn-s" style="background:var(--gray-ll);color:var(--text2)" onclick="_notaEditAgregar()">'+I.plus+' Ítem</button></div>'+'</div>'
     +'<div class="fg"><label class="fl">Título (opcional)</label><input class="fi" id="nm_ti" value="'+esc(n?(n.titulo||''):'')+'" placeholder="Ej: Hormigonado losa sector A"></div>'
     +'<div class="fg"><label class="fl">Con quién (opcional)</label><input class="fi" id="nm_p" value="'+esc(n?(n.personas||''):'')+'" placeholder="Ej: Juan (plomero), propietario"></div>'
-    +(function(){var cks=pf('checklists');var act=n?(n.checklistId||''):'';
-      return '<div class="fg"><label class="fl">Checklist vinculado (opcional)</label><select class="fs" id="nm_chk"><option value="">Sin checklist</option>'
-        +cks.map(function(ch){var dn=(ch.items||[]).filter(function(i){return i.done;}).length;return '<option value="'+esc(ch.id)+'"'+(ch.id===act?' selected':'')+'>✅ '+esc(ch.title||'Checklist')+' ('+dn+'/'+(ch.items||[]).length+')</option>';}).join('')
-        +'</select>'+(cks.length?'':'<div class="txxs tc3 mt-4">Esta obra todavía no tiene checklists.</div>')+'</div>';})()
     +'<div class="fg"><label class="fl">Nota</label><textarea class="ft" id="nm_tx" rows="6">'+esc(n?(n.texto||''):'')+'</textarea></div>'
     +'<div id="nm_ph"></div>'
     +'<div class="nota-herr mb-10">'
@@ -10271,6 +10369,7 @@ function abrirNota(id){
     +'</div>';
   document.body.appendChild(d);
   _notaEditFotos();
+  _notaEditItems();
 }
 function _notaEditFotos(){
   var el=document.getElementById('nm_ph');if(!el||!window._notaEdit)return;
@@ -10342,14 +10441,18 @@ function guardarNota(){
   var e=window._notaEdit||{};
   var v=function(id){var x=document.getElementById(id);return x?x.value.trim():'';};
   var tx=v('nm_tx'),ti=v('nm_ti');
-  if(!tx&&!ti&&!(e.photos||[]).length){toast('La nota está vacía','var(--orange)');return;}
+  _notaEditLeer();
+  var pend=String(v('nm_item_new')||'').split('\n').map(function(l){return l.trim();}).filter(Boolean);
+  var its=(e.items||[]).filter(function(i){return String(i.text||'').trim();}).map(function(i){return {id:i.id||uid(),text:String(i.text).trim(),done:!!i.done};}).concat(pend.map(function(l){return {id:uid(),text:l,done:false};}));
+  if(!tx&&!ti&&!(e.photos||[]).length&&!its.length){toast('La nota está vacía','var(--orange)');return;}
   if(!D.notas)D.notas=[];
   var n=e.id?D.notas.find(function(x){return x.id===e.id;}):null;
-  var datos={fecha:v('nm_f')||td(),hora:v('nm_h'),tipo:v('nm_t')||'registro',cuaderno:v('nm_c')||NOTA_CUADERNO_DEF,titulo:ti,personas:v('nm_p'),texto:tx,photos:e.photos||[],updatedAt:nw()};
+  var datos={fecha:v('nm_f')||td(),hora:v('nm_h'),tipo:v('nm_t')||'registro',cuaderno:v('nm_c')||NOTA_CUADERNO_DEF,titulo:ti,personas:v('nm_p'),texto:tx,photos:e.photos||[],items:its,updatedAt:nw()};
   if(document.getElementById('nm_chk'))datos.checklistId=v('nm_chk');
   if(!n&&window._notaVisitaNueva){datos.visitaId=window._notaVisitaNueva;}
   window._notaVisitaNueva=null;
   if(datos.tipo==='pendiente'){datos.prioridad=v('nm_pri')||'media';datos.vence=v('nm_ven');datos.responsable=v('nm_resp');}
+  if(its.length){var _t=its.every(function(i){return i.done;});if(_t&&!(n&&n.hecha))datos.hecha=true;else if(!_t&&n&&n.hecha&&_notaItems(n).every(function(i){return i.done;}))datos.hecha=false;}
   if(n)Object.assign(n,datos);
   else D.notas.push(Object.assign({id:uid(),projectId:S.proj,fijada:false,derivados:[],cargadoPor:(D.user&&D.user.name)||'',date:nw()},datos));
   if(datos.cuaderno!==NOTA_CUADERNO_DEF){_crearCuaderno(datos.cuaderno);S.notaCuadernoNuevo=datos.cuaderno;saveUIState();}
@@ -10732,6 +10835,7 @@ function toggleNotaHecha(id){
   var n=(D.notas||[]).find(function(x){return x.id===id;});if(!n)return;
   var on=!_notaHecha(n);
   n.hecha=on;n.updatedAt=nw();
+  if(on)(n.items||[]).forEach(function(i){i.done=true;});
   _notaPropagarHecha(n,on);
   sv();render();
   toast(on?'✓ Nota hecha'+(_notaVinculados(n).length?' (y lo vinculado también)':''):'Nota pendiente de nuevo',on?'var(--green)':'var(--text3)',2200);
@@ -10827,6 +10931,7 @@ function exportNotasPDF(soloElegidas){
       +(_notaHecha(n)?' · ✓ Hecha':'')+'</div>'
       +(n.titulo?'<div class="tit">'+esc(n.titulo)+'</div>':'')
       +(n.texto?'<div class="tx">'+esc(n.texto)+'</div>':'')
+      +(_notaItems(n).length?'<div class="tx">'+_notaItems(n).map(function(i){return (i.done?'☑ ':'☐ ')+esc(i.text);}).join('<br>')+'</div>':'')
       +(fotos.length?'<div class="fotos">'+fotos.map(function(f){return '<div class="foto"><div class="marco"><img src="'+esc(f.u)+'"></div>'+(f.c.length?'<div class="cmts">'+f.c.map(function(c){return '<div class="cmt">'+(c.a?'<strong>'+esc(c.a)+':</strong> ':'')+esc(c.t)+'</div>';}).join('')+'</div>':'')+'</div>';}).join('')+'</div>':'')
       +'</div>';
   });
@@ -11341,7 +11446,7 @@ function exportComentariosPDF(){
     +'<div class="rc" style="background:#f0fdf4"><div class="n" style="color:#16a34a">'+filtered.filter(x=>x.cumplido).length+'</div><div class="l">Realizados</div></div>'
     +'</div>'
     +html
-    +'<div style="margin-top:32px;border-top:2px solid #eee;padding-top:12px;font-size:9px;color:#999;text-align:center">ObraControl Pro v9.0</div>'
+    +'<div style="margin-top:32px;border-top:2px solid #eee;padding-top:12px;font-size:9px;color:#999;text-align:center">ObraControl Pro v9.1</div>'
     +'<div style="display:flex;justify-content:space-between;align-items:flex-end;margin-top:20px;border-top:2px solid #ea580c;padding-top:10px">'
     +'<div><div style="font-size:15px;font-weight:800;color:#ea580c">FEDERICO PICKELNY</div><div style="font-size:10pt;font-weight:700;color:#555;margin-top:1px">ARQUITECTO</div><div style="font-size:9pt;color:#666;margin-top:1px">MP 2304</div></div>'
     +'<div style="text-align:right"><div style="font-size:9pt;color:#666">&#9742; 264 4397772</div><div style="font-size:9pt;color:#666">&#9993; federicopickelny@gmail.com</div><div style="font-size:9pt;color:#666">&#127968; B. Rivadavia Oeste 114</div></div></div>'
@@ -11401,7 +11506,7 @@ function exportSeleccionadosPDF(){
     +'<div class="rc" style="background:#f0fdf4"><div class="n" style="color:#16a34a">'+filtered.filter(function(x){return x.cumplido;}).length+'</div><div class="l">Realizados</div></div>'
     +'</div>'
     +html
-    +'<div style="margin-top:32px;border-top:2px solid #eee;padding-top:12px;font-size:9px;color:#999;text-align:center">ObraControl Pro v9.0</div>'
+    +'<div style="margin-top:32px;border-top:2px solid #eee;padding-top:12px;font-size:9px;color:#999;text-align:center">ObraControl Pro v9.1</div>'
     +'<div style="display:flex;justify-content:space-between;align-items:flex-end;margin-top:20px;border-top:2px solid #0d9488;padding-top:10px">'
     +'<div><div style="font-size:15px;font-weight:800;color:#0d9488">FEDERICO PICKELNY</div><div style="font-size:10pt;font-weight:700;color:#555;margin-top:1px">ARQUITECTO</div><div style="font-size:9pt;color:#666;margin-top:1px">MP 2304</div></div>'
     +'<div style="text-align:right"><div style="font-size:9pt;color:#666">&#9742; 264 4397772</div><div style="font-size:9pt;color:#666">&#9993; federicopickelny@gmail.com</div><div style="font-size:9pt;color:#666">&#127968; B. Rivadavia Oeste 114</div></div></div>'
@@ -11816,7 +11921,7 @@ function rConfig(mc,p){
   [].concat(pf('visitas'),pf('tareas'),pf('materiales'),pf('matIngresos')).forEach(function(it){
     (it.photos||[]).forEach(function(p){var u=typeof p==='string'?p:(p.url||'');if(u.startsWith('data:'))_b64n++;});
   });
-mc.innerHTML=`${modHeader('config','Configuración')}${_dotCardHtml()}<div class="card mb-12"><div class="flex justify-between items-center mb-8"><div class="ts fw7">Datos de la obra</div><button class="btn btn-sec btn-s" onclick="openM('editProjM')">${I.edit} Editar</button></div><div class="ts tc3 lh18"><strong>Nombre:</strong> ${p.name}<br><strong>Cliente:</strong> ${p.client||'-'}<br><strong>Ubicacion:</strong> ${p.location||'-'}<br><strong>Director:</strong> ${p.director||'-'}<br><strong>Capataz:</strong> ${p.capataz||'-'}<br><strong>Inicio:</strong> ${fmts(p.startDate)||'-'}<br><strong>Fin:</strong> ${fmts(p.endDate)||'-'}<br><strong>Estado:</strong> ${p.status}</div></div><div class="card mb-12" style="border-left:4px solid #0d9488"><div class="ts fw7 mb-8" style="color:#0d9488">&#x1F4F1; Informes de campo</div><div class="txxs tc3 mb-12">Cuando compartís el link con un colaborador, los informes te llegan por los canales que tengas activos.</div><div class="flex items-center gap-8 mb-10"><div class="flex-1"><label class="fl">Tu WhatsApp</label><input class="fi" id="cfg_arch_tel" type="tel" value="${SYNC.archTel||''}" placeholder="+549..." onblur="saveArchContact('tel',this.value)"></div><button class="btn btn-s" style="margin-top:18px;min-width:80px;font-size:11px;background:${SYNC.sendWA?'var(--green)':'var(--gray-ll)'};color:${SYNC.sendWA?'#fff':'var(--text2)'}" onclick="toggleSendChannel('wa')">${SYNC.sendWA?'&#x2713; Activo':'Inactivo'}</button></div><div class="flex items-center gap-8 mb-12"><div class="flex-1"><label class="fl">Tu email</label><input class="fi" id="cfg_arch_mail" type="email" value="${SYNC.archEmail||''}" placeholder="tu@email.com" onblur="saveArchContact('mail',this.value)"></div><button class="btn btn-s" style="margin-top:18px;min-width:80px;font-size:11px;background:${SYNC.sendEmail?'var(--green)':'var(--gray-ll)'};color:${SYNC.sendEmail?'#fff':'var(--text2)'}" onclick="toggleSendChannel('email')">${SYNC.sendEmail?'&#x2713; Activo':'Inactivo'}</button></div><div class="txxs tc3">Los envíos llegan como un link. Al tocarlo la app muestra los datos en la Bandeja de entrada.</div></div><div class="card mb-12" style="border-left:4px solid var(--green)"><div class="ts fw7 mb-8" style="color:var(--green)">&#x1F680; Servidor propio (recomendado)</div><div class="txxs tc3 mb-12">Con esto los informes y las fotos te llegan solos, sin depender de WhatsApp. Se guardan en tu Google Drive. Instrucciones en el archivo INSTALAR_BACKEND.md.</div><div class="fg"><label class="fl">URL del Apps Script (termina en /exec)</label><input class="fi" id="cfg_api_url" value="${SYNC.apiUrl||''}" placeholder="https://script.google.com/macros/s/..../exec" onblur="saveApiCfg('url',this.value)"></div><div class="fg"><label class="fl">Clave secreta (la misma del script)</label><input class="fi" id="cfg_api_sec" value="${SYNC.apiSecret||''}" placeholder="tu clave" onblur="saveApiCfg('sec',this.value)"></div><div class="flex gap-6"><button class="btn btn-sec btn-s" style="flex:1" onclick="probarServidor()">&#x1F50C; Probar conexión</button><button class="btn btn-s" style="flex:1;background:var(--green);color:#fff" onclick="revisarServidor(true)">&#x1F4E5; Buscar informes</button></div>${SYNC.apiUrl&&SYNC.apiSecret?'<div class="txxs mt-8" style="color:var(--green);font-weight:700">&#x2713; Activo — se revisa solo al abrir la app</div>':'<div class="txxs mt-8 tc3">Sin configurar: los informes siguen dependiendo de WhatsApp.</div>'}</div>v><div class="card mb-12" style="border-left:4px solid #6366f1"><div class="ts fw7 mb-8" style="color:#6366f1">🔒 Protección con PIN</div><div class="txxs tc3 mb-12">Solo vos podés acceder a la app. Al abrir desde cualquier dispositivo se pedirá el PIN.</div>${(function(){var _p=localStorage.getItem('oc_pin');if(_p){return '<div class="txxs mb-10" style="color:var(--green);font-weight:700">✓ PIN activo ('+_p.length+' dígitos)</div><div class="flex gap-6"><input class="fi" id="cfg_pin_new" type="password" name="new-pin" autocomplete="new-password" inputmode="numeric" maxlength="8" placeholder="Nuevo PIN" style="flex:1;margin:0"><button class="btn btn-s" style="background:#6366f1;color:#fff;white-space:nowrap" onclick="var v=$(\'cfg_pin_new\').value.trim();if(v.length>=4)savePin(v);else toast(\'Mínimo 4 dígitos\',\'var(--red)\')">Cambiar</button></div><div class="txxs tc3 mt-8">'+(_pinDevOk()?'Este dispositivo está recordado: no se pide el PIN al abrir.':'Este dispositivo no está recordado: se pide el PIN en cada apertura.')+'</div><button class="btn btn-sec btn-s btn-w mt-4" onclick="olvidarDispositivo()">Olvidar este dispositivo</button><button class="btn btn-x btn-s btn-w mt-8" onclick="if(confirm(\'¿Eliminar PIN? La app quedará sin protección.\'))savePin(\'\')">Quitar PIN</button>';}else{return '<div class="txxs mb-10 tc3">Sin PIN configurado — cualquiera con el link puede acceder.</div><div class="flex gap-6"><input class="fi" id="cfg_pin_new" type="password" name="new-pin" autocomplete="new-password" inputmode="numeric" maxlength="8" placeholder="Nuevo PIN (mín. 4 dígitos)" style="flex:1;margin:0"><button class="btn btn-s" style="background:#6366f1;color:#fff;white-space:nowrap" onclick="var v=$(\'cfg_pin_new\').value.trim();if(v.length>=4)savePin(v);else toast(\'Mínimo 4 dígitos\',\'var(--red)\')">Activar PIN</button></div>';}})()}</div>${_cardCierreConfig(p)}<div class="card mb-12" style="background:var(--red-bg);border:1px solid var(--red-mid)"><div class="ts fw7 mb-8" style="color:var(--red)">Zona peligrosa</div><button class="btn btn-x btn-s btn-w" onclick="deleteProj()">Eliminar obra</button></div><div class="card mb-12" style="border-left:4px solid #8b5cf6;padding:12px"><div class="ts fw7 mb-6" style="color:#8b5cf6">&#x1F4F8; Estado de las fotos</div><div class="txxs tc3 mb-8">Verificá que todas tus fotos estén visibles y respaldadas en Drive.</div><button class="btn btn-sec btn-s btn-w" onclick="diagnosticoFotos()">Ver estado de las fotos</button></div><div class="card mb-12" style="border-left:4px solid var(--orange);padding:12px"><div class="ts fw7 mb-6" style="color:var(--orange)">&#x1F5D1; Papelera de Drive</div><div class="txxs tc3 mb-8">Todo lo que se elimina va a la papelera de Drive y se puede restaurar. Nada se borra de forma definitiva.</div><button class="btn btn-sec btn-s btn-w" onclick="verPapeleraDrive()">Ver y restaurar (${(D.papeleraDrive||[]).length})</button></div><details class="mb-12"><summary class="txxs tc3" style="cursor:pointer;padding:4px 2px">Más opciones</summary><div style="margin-top:8px"><div class="card mb-12" style="border-left:4px solid var(--cyan);padding:12px"><div class="ts fw7 mb-6">&#x1F4BE; Almacenamiento local</div><div style="background:var(--gray-ll);border-radius:6px;height:8px;margin-bottom:6px"><div style="background:${_lsColor};border-radius:6px;height:8px;width:${_lsPct}%"></div></div><div class="txxs tc3">${_lsUsed} KB usados de ~5120 KB disponibles</div>${_lsPct>80?'<div class="txxs mt-4" style="color:var(--orange)">&#x26A0; Almacenamiento casi lleno. Conectá Drive para liberar espacio.</div>':''}</div></div></details><div class="tac mt-20 txxs tc3"><div class="fw7">ObraControl Pro v9.0</div><div class="mt-4">Visita-centric | PDF | Materiales+Ingresos | Comentarios vinculados</div></div><div class="mo" id="editProjM"><div class="mo-c"><div class="mo-h"><h3>Editar Obra</h3><button class="tbtn" onclick="closeM('editProjM')">${I.x}</button></div><div class="fg"><label class="fl">Nombre *</label><input class="fi" id="ep_n" value="${p.name||''}"></div><div class="fg"><label class="fl">Cliente</label><input class="fi" id="ep_cl" value="${p.client||''}"></div><div class="fg"><label class="fl">Ubicacion</label><input class="fi" id="ep_loc" value="${p.location||''}"></div><div class="fr"><div class="fg"><label class="fl">Director</label><input class="fi" id="ep_dir" value="${p.director||''}"></div><div class="fg"><label class="fl">Capataz</label><input class="fi" id="ep_cap" value="${p.capataz||''}"></div></div><div class="fr"><div class="fg"><label class="fl">Inicio</label><input class="fi" id="ep_st" type="date" value="${p.startDate||''}"></div><div class="fg"><label class="fl">Fin</label><input class="fi" id="ep_en" type="date" value="${p.endDate||''}"></div></div><div class="fg"><label class="fl">Estado</label><select class="fs" id="ep_sta">${['En curso','Pausada','Finalizada','Por iniciar'].map(s=>`<option${s===p.status?' selected':''}>${s}</option>`).join('')}</select></div><button class="btn btn-p btn-w mt-8" onclick="saveEP()">Guardar</button></div></div>`;
+mc.innerHTML=`${modHeader('config','Configuración')}${_dotCardHtml()}<div class="card mb-12"><div class="flex justify-between items-center mb-8"><div class="ts fw7">Datos de la obra</div><button class="btn btn-sec btn-s" onclick="openM('editProjM')">${I.edit} Editar</button></div><div class="ts tc3 lh18"><strong>Nombre:</strong> ${p.name}<br><strong>Cliente:</strong> ${p.client||'-'}<br><strong>Ubicacion:</strong> ${p.location||'-'}<br><strong>Director:</strong> ${p.director||'-'}<br><strong>Capataz:</strong> ${p.capataz||'-'}<br><strong>Inicio:</strong> ${fmts(p.startDate)||'-'}<br><strong>Fin:</strong> ${fmts(p.endDate)||'-'}<br><strong>Estado:</strong> ${p.status}</div></div><div class="card mb-12" style="border-left:4px solid #0d9488"><div class="ts fw7 mb-8" style="color:#0d9488">&#x1F4F1; Informes de campo</div><div class="txxs tc3 mb-12">Cuando compartís el link con un colaborador, los informes te llegan por los canales que tengas activos.</div><div class="flex items-center gap-8 mb-10"><div class="flex-1"><label class="fl">Tu WhatsApp</label><input class="fi" id="cfg_arch_tel" type="tel" value="${SYNC.archTel||''}" placeholder="+549..." onblur="saveArchContact('tel',this.value)"></div><button class="btn btn-s" style="margin-top:18px;min-width:80px;font-size:11px;background:${SYNC.sendWA?'var(--green)':'var(--gray-ll)'};color:${SYNC.sendWA?'#fff':'var(--text2)'}" onclick="toggleSendChannel('wa')">${SYNC.sendWA?'&#x2713; Activo':'Inactivo'}</button></div><div class="flex items-center gap-8 mb-12"><div class="flex-1"><label class="fl">Tu email</label><input class="fi" id="cfg_arch_mail" type="email" value="${SYNC.archEmail||''}" placeholder="tu@email.com" onblur="saveArchContact('mail',this.value)"></div><button class="btn btn-s" style="margin-top:18px;min-width:80px;font-size:11px;background:${SYNC.sendEmail?'var(--green)':'var(--gray-ll)'};color:${SYNC.sendEmail?'#fff':'var(--text2)'}" onclick="toggleSendChannel('email')">${SYNC.sendEmail?'&#x2713; Activo':'Inactivo'}</button></div><div class="txxs tc3">Los envíos llegan como un link. Al tocarlo la app muestra los datos en la Bandeja de entrada.</div></div><div class="card mb-12" style="border-left:4px solid var(--green)"><div class="ts fw7 mb-8" style="color:var(--green)">&#x1F680; Servidor propio (recomendado)</div><div class="txxs tc3 mb-12">Con esto los informes y las fotos te llegan solos, sin depender de WhatsApp. Se guardan en tu Google Drive. Instrucciones en el archivo INSTALAR_BACKEND.md.</div><div class="fg"><label class="fl">URL del Apps Script (termina en /exec)</label><input class="fi" id="cfg_api_url" value="${SYNC.apiUrl||''}" placeholder="https://script.google.com/macros/s/..../exec" onblur="saveApiCfg('url',this.value)"></div><div class="fg"><label class="fl">Clave secreta (la misma del script)</label><input class="fi" id="cfg_api_sec" value="${SYNC.apiSecret||''}" placeholder="tu clave" onblur="saveApiCfg('sec',this.value)"></div><div class="flex gap-6"><button class="btn btn-sec btn-s" style="flex:1" onclick="probarServidor()">&#x1F50C; Probar conexión</button><button class="btn btn-s" style="flex:1;background:var(--green);color:#fff" onclick="revisarServidor(true)">&#x1F4E5; Buscar informes</button></div>${SYNC.apiUrl&&SYNC.apiSecret?'<div class="txxs mt-8" style="color:var(--green);font-weight:700">&#x2713; Activo — se revisa solo al abrir la app</div>':'<div class="txxs mt-8 tc3">Sin configurar: los informes siguen dependiendo de WhatsApp.</div>'}</div>v><div class="card mb-12" style="border-left:4px solid #6366f1"><div class="ts fw7 mb-8" style="color:#6366f1">🔒 Protección con PIN</div><div class="txxs tc3 mb-12">Solo vos podés acceder a la app. Al abrir desde cualquier dispositivo se pedirá el PIN.</div>${(function(){var _p=localStorage.getItem('oc_pin');if(_p){return '<div class="txxs mb-10" style="color:var(--green);font-weight:700">✓ PIN activo ('+_p.length+' dígitos)</div><div class="flex gap-6"><input class="fi" id="cfg_pin_new" type="password" name="new-pin" autocomplete="new-password" inputmode="numeric" maxlength="8" placeholder="Nuevo PIN" style="flex:1;margin:0"><button class="btn btn-s" style="background:#6366f1;color:#fff;white-space:nowrap" onclick="var v=$(\'cfg_pin_new\').value.trim();if(v.length>=4)savePin(v);else toast(\'Mínimo 4 dígitos\',\'var(--red)\')">Cambiar</button></div><div class="txxs tc3 mt-8">'+(_pinDevOk()?'Este dispositivo está recordado: no se pide el PIN al abrir.':'Este dispositivo no está recordado: se pide el PIN en cada apertura.')+'</div><button class="btn btn-sec btn-s btn-w mt-4" onclick="olvidarDispositivo()">Olvidar este dispositivo</button><button class="btn btn-x btn-s btn-w mt-8" onclick="if(confirm(\'¿Eliminar PIN? La app quedará sin protección.\'))savePin(\'\')">Quitar PIN</button>';}else{return '<div class="txxs mb-10 tc3">Sin PIN configurado — cualquiera con el link puede acceder.</div><div class="flex gap-6"><input class="fi" id="cfg_pin_new" type="password" name="new-pin" autocomplete="new-password" inputmode="numeric" maxlength="8" placeholder="Nuevo PIN (mín. 4 dígitos)" style="flex:1;margin:0"><button class="btn btn-s" style="background:#6366f1;color:#fff;white-space:nowrap" onclick="var v=$(\'cfg_pin_new\').value.trim();if(v.length>=4)savePin(v);else toast(\'Mínimo 4 dígitos\',\'var(--red)\')">Activar PIN</button></div>';}})()}</div>${_cardCierreConfig(p)}<div class="card mb-12" style="background:var(--red-bg);border:1px solid var(--red-mid)"><div class="ts fw7 mb-8" style="color:var(--red)">Zona peligrosa</div><button class="btn btn-x btn-s btn-w" onclick="deleteProj()">Eliminar obra</button></div><div class="card mb-12" style="border-left:4px solid #8b5cf6;padding:12px"><div class="ts fw7 mb-6" style="color:#8b5cf6">&#x1F4F8; Estado de las fotos</div><div class="txxs tc3 mb-8">Verificá que todas tus fotos estén visibles y respaldadas en Drive.</div><button class="btn btn-sec btn-s btn-w" onclick="diagnosticoFotos()">Ver estado de las fotos</button></div><div class="card mb-12" style="border-left:4px solid var(--orange);padding:12px"><div class="ts fw7 mb-6" style="color:var(--orange)">&#x1F5D1; Papelera de Drive</div><div class="txxs tc3 mb-8">Todo lo que se elimina va a la papelera de Drive y se puede restaurar. Nada se borra de forma definitiva.</div><button class="btn btn-sec btn-s btn-w" onclick="verPapeleraDrive()">Ver y restaurar (${(D.papeleraDrive||[]).length})</button></div><details class="mb-12"><summary class="txxs tc3" style="cursor:pointer;padding:4px 2px">Más opciones</summary><div style="margin-top:8px"><div class="card mb-12" style="border-left:4px solid var(--cyan);padding:12px"><div class="ts fw7 mb-6">&#x1F4BE; Almacenamiento local</div><div style="background:var(--gray-ll);border-radius:6px;height:8px;margin-bottom:6px"><div style="background:${_lsColor};border-radius:6px;height:8px;width:${_lsPct}%"></div></div><div class="txxs tc3">${_lsUsed} KB usados de ~5120 KB disponibles</div>${_lsPct>80?'<div class="txxs mt-4" style="color:var(--orange)">&#x26A0; Almacenamiento casi lleno. Conectá Drive para liberar espacio.</div>':''}</div></div></details><div class="tac mt-20 txxs tc3"><div class="fw7">ObraControl Pro v9.1</div><div class="mt-4">Visita-centric | PDF | Materiales+Ingresos | Comentarios vinculados</div></div><div class="mo" id="editProjM"><div class="mo-c"><div class="mo-h"><h3>Editar Obra</h3><button class="tbtn" onclick="closeM('editProjM')">${I.x}</button></div><div class="fg"><label class="fl">Nombre *</label><input class="fi" id="ep_n" value="${p.name||''}"></div><div class="fg"><label class="fl">Cliente</label><input class="fi" id="ep_cl" value="${p.client||''}"></div><div class="fg"><label class="fl">Ubicacion</label><input class="fi" id="ep_loc" value="${p.location||''}"></div><div class="fr"><div class="fg"><label class="fl">Director</label><input class="fi" id="ep_dir" value="${p.director||''}"></div><div class="fg"><label class="fl">Capataz</label><input class="fi" id="ep_cap" value="${p.capataz||''}"></div></div><div class="fr"><div class="fg"><label class="fl">Inicio</label><input class="fi" id="ep_st" type="date" value="${p.startDate||''}"></div><div class="fg"><label class="fl">Fin</label><input class="fi" id="ep_en" type="date" value="${p.endDate||''}"></div></div><div class="fg"><label class="fl">Estado</label><select class="fs" id="ep_sta">${['En curso','Pausada','Finalizada','Por iniciar'].map(s=>`<option${s===p.status?' selected':''}>${s}</option>`).join('')}</select></div><button class="btn btn-p btn-w mt-8" onclick="saveEP()">Guardar</button></div></div>`;
 }
 
 function saveEP(){const p=D.projects.find(x=>x.id===S.proj);if(!p)return;const n=$('ep_n').value.trim();if(!n){toast('Nombre obligatorio','var(--red)');return;}p.name=n;p.client=$('ep_cl').value;p.location=$('ep_loc').value;p.director=$('ep_dir').value;p.capataz=$('ep_cap').value;p.startDate=$('ep_st').value;p.endDate=$('ep_en').value;p.status=$('ep_sta').value;p.updatedAt=nw();audit('projects','update','Editada');sv();closeM('editProjM');render();toast('Obra actualizada');}
@@ -15958,7 +16063,7 @@ function exportEcoPDF(includeDistrib,includeRubroCol,includeMetros,privados,incl
     +distribHtml
     +_ecoMesesPdfHtml(includeMeses,items)
     +metrosHtml
-    +'<div class="footer">ObraControl Pro v9.0'+(privados!=='sin'?' — '+new Date().toLocaleString('es-AR'):'')+'</div>'
+    +'<div class="footer">ObraControl Pro v9.1'+(privados!=='sin'?' — '+new Date().toLocaleString('es-AR'):'')+'</div>'
     +'<div class="page-footer" style="display:flex;justify-content:space-between;align-items:flex-end;margin-top:24px;border-top:2px solid #D97706;padding-top:12px">'
     +'<div><div style="font-size:15px;font-weight:800;color:#D97706">FEDERICO PICKELNY</div><div style="font-size:10pt;font-weight:700;color:#555;margin-top:1px">ARQUITECTO</div><div style="font-size:9pt;color:#666;margin-top:1px">MP 2304</div></div>'
     +'<div style="text-align:right"><div style="font-size:9pt;color:#666">&#9742; 264 4397772</div><div style="font-size:9pt;color:#666">&#9993; federicopickelny@gmail.com</div><div style="font-size:9pt;color:#666">&#127968; B. Rivadavia Oeste 114</div></div></div>'
@@ -16414,7 +16519,7 @@ else{_pantallaAcceso();setTimeout(_autoAutorizarSilencioso,300);}
   const idbData=await loadFromIDB();
   if(idbData&&Array.isArray(idbData.notas)){
     // Listas que antes no se leían del celular: se unen registro por registro (gana el más nuevo)
-    ['notas','cuadernosNotas','chkHistorial','tareasArchivo','comentariosArchivo','eliminadosPend','papeleraDrive','tombstones'].forEach(function(k){
+    ['notas','cuadernosNotas','chkHistorial','tareasArchivo','comentariosArchivo','checklistsArchivo','eliminadosPend','papeleraDrive','tombstones'].forEach(function(k){
       if(!Array.isArray(idbData[k]))return;
       var m={},sinId=[];
       (D[k]||[]).forEach(function(x){if(x&&x.id)m[x.id]=x;else sinId.push(x);});
