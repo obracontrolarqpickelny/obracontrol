@@ -14086,7 +14086,7 @@ function rEconomia(mc,p){
   <div class="card mb-12" id="eco_saldo_card" style="padding:10px 16px;border-left:5px solid ${saldo>=0?'var(--green)':'var(--red)'};background:${saldo>=0?'var(--green-bg)':'var(--red-bg)'}">
     ${_ecoSaldoHtml(saldo,totalIng,totalEgr,items.length,hasFilter,allIng-allEgr,all)}
   </div>
-  ${_ecoPendientes()}
+  ${_ecoPendientes()}${_ecoSinItemAviso()}
   <!-- ANÁLISIS: presupuesto, rubros, meses y m², plegados en un solo botón -->
   <div class="card mb-12" id="eco_anal_card" style="padding:9px 12px">
     <div class="flex justify-between items-center" onclick="S.ecoAnalisisOpen=!S.ecoAnalisisOpen;saveUIState();render()" style="cursor:pointer;user-select:none">
@@ -14155,7 +14155,8 @@ function rEconomia(mc,p){
   <div class="fg"><label class="fl">Detalle (opcional)</label><textarea class="ft" id="eco_detalle" rows="3" placeholder="Ej: 12 perfiles, 6 planchuelas, 8 latas de pintura, 5 pinceles..."></textarea><div class="txxs tc3 mt-2">Se ve como un ícono de nota junto al concepto — mantiene el listado corto y el detalle a mano.</div></div>
   <div class="fr"><div class="fg"><label class="fl">Monto *</label><input class="fi" id="eco_monto" type="number" min="0" step="0.01" placeholder="0.00" oninput="_repLeer('eco')"></div><div class="fg"><label class="fl">Medio de pago</label><select class="fs" id="eco_medio">${MEDIOS.map(m=>`<option>${m}</option>`).join('')}</select></div></div>
   <div class="fg"><label class="fl">Proveedor / Pagador</label><div class="ac-wrap"><input class="fi" id="eco_prov" placeholder="Nombre..." autocomplete="off"></div></div>
-  <div class="fr"><div class="fg"><label class="fl">Rubro</label><div class="ac-wrap"><input class="fi" id="eco_rubro" placeholder="Ej: Materiales, Mano de obra..." autocomplete="off" oninput="setTimeout(function(){setupAC('eco_item',_acItems($('eco_rubro')?.value));},100)"></div></div><div class="fg"><label class="fl">Ítem</label><div class="ac-wrap"><input class="fi" id="eco_item" placeholder="Ej: Cemento, Pintura..." autocomplete="off"></div></div></div>
+  <div class="fr"><div class="fg"><label class="fl">Rubro</label><div class="ac-wrap"><input class="fi" id="eco_rubro" placeholder="Ej: Materiales, Mano de obra..." autocomplete="off" oninput="setTimeout(function(){setupAC('eco_item',_acItems($('eco_rubro')?.value));_itemChipsPintar('eco_item','eco_item_chips',$('eco_rubro')?.value);},100)"></div></div><div class="fg"><label class="fl">Ítem</label><div class="ac-wrap"><input class="fi" id="eco_item" placeholder="Ej: Cemento, Pintura..." autocomplete="off" oninput="_itemChipsPintar('eco_item','eco_item_chips',$('eco_rubro')?.value)"></div></div></div>
+  <div id="eco_item_chips" class="flex gap-4 wrap" style="margin:-4px 0 10px;display:none"></div>
   ${_repHtml('eco',null)}
   <div class="fg"><label class="fl">Imagen (factura / remito)</label><input type="file" accept="image/*,application/pdf" id="eco_img" class="fi" style="padding:6px"></div>
   <div class="fg"><label class="fl" style="display:flex;align-items:center;gap:8px;cursor:pointer"><input type="checkbox" id="eco_interno" style="width:16px;height:16px"> <span>&#x1F512; Privado (no aparece en PDF para cliente)</span></label></div>
@@ -14886,6 +14887,7 @@ function openNEM(){
     setupAC('eco_prov',_acProveedores());
     setupAC('eco_rubro',_acRubros());
     setupAC('eco_item',_acItems());
+    _itemChipsPintar('eco_item','eco_item_chips','');
     var _ro=$('eco_rep_on');if(_ro)_ro.checked=false;_REP.eco=[];_repToggle('eco');_repPintar('eco');
   },80);
 }
@@ -14942,7 +14944,7 @@ async function saveEco(){
   }
   const _eid=uid(),_etipo=$('eco_tipo')?.value||'egreso',_efecha=$('eco_fecha')?.value||td(),_eprov=$('eco_prov')?.value||'';
   const _erubro=($('eco_rubro')?.value||'').trim();
-  const _eitem=_erep?'':($('eco_item')?.value||'').trim();
+  const _eitem=_erep?'':_itemCanon($('eco_item')?.value);
   D.economia.push({id:_eid,projectId:S.proj,tipo:_etipo,fecha:_efecha,concepto,
     monto:parseFloat(monto),medioPago:$('eco_medio')?.value||'',proveedor:_eprov,
     rubro:_erubro,item:_eitem,reparto:_erep||null,detalle:($('eco_detalle')?.value||'').trim()||null,
@@ -15139,7 +15141,8 @@ function editEco(id){
   <div class="fg"><label class="fl">Detalle (opcional)</label><textarea class="ft" id="eeq_detalle" rows="3" placeholder="Ej: 12 perfiles, 6 planchuelas...">${esc(item.detalle||'')}</textarea></div>
   <div class="fr"><div class="fg"><label class="fl">Monto *</label><input class="fi" id="eeq_monto" type="number" value="${item.monto||0}" oninput="_repLeer('eeq')"></div><div class="fg"><label class="fl">Medio</label><select class="fs" id="eeq_medio">${MEDIOS.map(m=>`<option${m===item.medioPago?' selected':''}>${m}</option>`).join('')}</select></div></div>
   <div class="fg"><label class="fl">Proveedor</label><div class="ac-wrap"><input class="fi" id="eeq_prov" value="${item.proveedor||''}" autocomplete="off"></div></div>
-  <div class="fr"><div class="fg"><label class="fl">Rubro</label><div class="ac-wrap"><input class="fi" id="eeq_rubro" value="${item.rubro||''}" placeholder="Ej: Materiales, Mano de obra..." autocomplete="off" oninput="setTimeout(function(){setupAC('eeq_item',_acItems($('eeq_rubro')?.value));},100)"></div></div><div class="fg"><label class="fl">Ítem</label><div class="ac-wrap"><input class="fi" id="eeq_item" value="${item.item||''}" placeholder="Ej: Cemento, Pintura..." autocomplete="off"></div></div></div>
+  <div class="fr"><div class="fg"><label class="fl">Rubro</label><div class="ac-wrap"><input class="fi" id="eeq_rubro" value="${item.rubro||''}" placeholder="Ej: Materiales, Mano de obra..." autocomplete="off" oninput="setTimeout(function(){setupAC('eeq_item',_acItems($('eeq_rubro')?.value));_itemChipsPintar('eeq_item','eeq_item_chips',$('eeq_rubro')?.value);},100)"></div></div><div class="fg"><label class="fl">Ítem</label><div class="ac-wrap"><input class="fi" id="eeq_item" value="${esc(item.item||'')}" placeholder="Ej: Cemento, Pintura..." autocomplete="off" oninput="_itemChipsPintar('eeq_item','eeq_item_chips',$('eeq_rubro')?.value)"></div></div></div>
+  <div id="eeq_item_chips" class="flex gap-4 wrap" style="margin:-4px 0 10px;display:none"></div>
   ${_repHtml('eeq',item.reparto)}
   ${item.imagen?`<div class="fg"><label class="fl">Imagen actual</label><div class="flex gap-6"><button class="btn btn-sec btn-s" onclick="verEco('${id}')">Ver imagen adjunta</button><button class="btn btn-g btn-s" style="color:var(--red)" onclick="delEcoImagen('${id}');this.closest('.mo').remove()" title="Eliminar imagen">✕ Eliminar</button></div></div>`:''}
   <div class="fg"><label class="fl">Nueva imagen</label><input type="file" accept="image/*,application/pdf" id="eeq_img" class="fi" style="padding:6px"></div>
@@ -15174,6 +15177,7 @@ function editEco(id){
     setupAC('eeq_prov',_acProveedores());
     setupAC('eeq_rubro',_acRubros());
     setupAC('eeq_item',_acItems($('eeq_rubro')?.value));
+    _itemChipsPintar('eeq_item','eeq_item_chips',$('eeq_rubro')?.value);
     _repLeer('eeq');_repToggle('eeq');
   },80);
 }
@@ -15221,7 +15225,7 @@ async function saveEEco(id){
   var _eeVals={concepto,monto:parseFloat(monto)||0,tipo:$('eeq_tipo')?.value||'egreso',
     fecha:$('eeq_fecha')?.value||td(),interno:!!($('eeq_interno')?.checked),
     medioPago:$('eeq_medio')?.value||'',proveedor:$('eeq_prov')?.value||'',
-    rubro:($('eeq_rubro')?.value||'').trim(),item:($('eeq_item')?.value||'').trim(),
+    rubro:($('eeq_rubro')?.value||'').trim(),item:_itemCanon($('eeq_item')?.value),
     detalle:($('eeq_detalle')?.value||'').trim()||null};
   var _eeImagen=null; // will be set if image selected
   const imgF=$('eeq_img');
@@ -16503,6 +16507,92 @@ function _ecoPendientes(){
     +'<span class="txxs tc3">'+(ab?'▲':'▼')+'</span></div>'
     +(ab?'<div style="margin-top:10px">'+det.replace(/class="card mb-12"/g,'class="card mb-8"')+'</div>':'')
     +'</div>';
+}
+// ═══════ ÍTEM DE LOS EGRESOS: elegirlo de una lista y completar los que faltan ═══════
+// Sin ítem, un egreso no cuenta en el presupuesto ni en el avance. Debajo del campo
+// se ofrecen los ítems más usados de la obra para tocarlos, y un aviso en
+// Economía junta los egresos que quedaron sin ítem para asignarlos de a varios.
+function _ecoSinItem(){return pf('economia').filter(function(e){return e.tipo==='egreso'&&!_ecoPartesItem(e).length;});}
+function _itemsMasUsados(rubro,tope){
+  var c={},r=String(rubro||'').trim().toLowerCase(),eco=pf('economia');
+  var usar=r?eco.filter(function(e){return String(e.rubro||'').trim().toLowerCase()===r;}):eco;
+  usar.forEach(function(e){_ecoPartesItem(e).forEach(function(p){c[p.item]=(c[p.item]||0)+1;});});
+  if(r&&!Object.keys(c).length)return _itemsMasUsados('',tope);
+  return Object.keys(c).sort(function(a,b){return c[b]-c[a]||a.localeCompare(b,'es');}).slice(0,tope||8);
+}
+// Si se escribe "pintura" y ya existe "Pintura", queda el nombre que ya existe
+function _itemCanon(txt){
+  txt=String(txt||'').trim();if(!txt)return '';
+  var n=_presNorm(txt),c=_itemsGlobal(),k=Object.keys(c).filter(function(x){return _presNorm(x)===n;});
+  return k.length?k.sort(function(a,b){return c[b]-c[a];})[0]:txt;
+}
+function _itemChipsPintar(inpId,boxId,rubro){
+  var box=$(boxId),inp=$(inpId);if(!box||!inp)return;
+  var its=_itemsMasUsados(rubro,8),v=_presNorm(inp.value);
+  box.innerHTML=its.map(function(x){var on=v&&_presNorm(x)===v;
+    return '<button type="button" class="btn btn-s" data-it="'+esc(x)+'" style="font-size:11px;padding:3px 9px;border-radius:12px;'+(on?'background:#dbeafe;color:#1d4ed8;border:1px solid #93c5fd':'background:var(--gray-ll);color:var(--text2);border:1px solid transparent')+'">'+esc(x)+'</button>';}).join('');
+  box.querySelectorAll('button').forEach(function(b){b.onclick=function(){inp.value=b.getAttribute('data-it');_itemChipsPintar(inpId,boxId,rubro);};});
+  box.style.display=its.length?'flex':'none';
+}
+function _ecoSinItemAviso(){
+  var n=_ecoSinItem().length;if(!n)return '';
+  return '<div class="card mb-12" onclick="ecoSinItemAbrir()" style="padding:9px 12px;cursor:pointer;background:#fffbeb;border:1px solid #fde68a">'
+    +'<div class="flex justify-between items-center gap-8"><span class="ts fw7" style="color:#b45309">🏷️ '+n+' egreso'+(n>1?'s':'')+' sin ítem</span><span class="txxs fw7" style="color:#b45309">Asignar ›</span></div>'
+    +'<div class="txxs" style="color:#92400e;margin-top:2px">Sin ítem no cuentan en el presupuesto ni en el avance.</div></div>';
+}
+function ecoSinItemAbrir(){
+  document.getElementById('sinItemM')?.remove();
+  var d=document.createElement('div');d.className='mo open';d.id='sinItemM';
+  d.innerHTML='<div class="mo-c" style="max-width:520px"><div class="mo-h"><h3>🏷️ Egresos sin ítem</h3><button class="tbtn" onclick="document.getElementById(\'sinItemM\').remove()">'+I.x+'</button></div><div id="sinItemCuerpo"></div></div>';
+  document.body.appendChild(d);
+  _sinItemPintar();
+}
+function _sinItemPintar(){
+  var cu=$('sinItemCuerpo');if(!cu)return;
+  var marc={};(cu.querySelectorAll('input[data-sid]:checked')||[]).forEach(function(c){marc[c.getAttribute('data-sid')]=1;});
+  var l=_ecoSinItem().sort(function(a,b){return String(b.fecha||'').localeCompare(String(a.fecha||''));});
+  if(!l.length){cu.innerHTML='<div class="ts" style="padding:18px 0;text-align:center;color:#15803d">✓ Todos los egresos de esta obra tienen ítem.</div>';return;}
+  // Sugerencia: el ítem que ya tienen otros egresos con el mismo concepto o proveedor
+  var porC={},porP={};
+  pf('economia').forEach(function(e){var p=_ecoPartesItem(e);if(p.length!==1)return;
+    [[porC,_presNorm(e.concepto)],[porP,_presNorm(e.proveedor)]].forEach(function(z){if(!z[1])return;var m=z[0][z[1]]=z[0][z[1]]||{};m[p[0].item]=(m[p[0].item]||0)+1;});});
+  var mejor=function(m){if(!m)return '';return Object.keys(m).sort(function(a,b){return m[b]-m[a];})[0]||'';};
+  var tieneMarc=Object.keys(marc).length;
+  cu.innerHTML='<div class="txxs tc3 mb-8">Marcá los que van al mismo ítem, elegilo abajo y tocá Asignar. Si hay una sugerencia (🏷️), con un toque queda asignado ese solo.</div>'
+    +'<label class="txxs fw7 flex items-center gap-6 mb-4" style="cursor:pointer"><input type="checkbox" id="sinItemTodos" style="width:16px;height:16px"'+(tieneMarc===l.length?' checked':'')+' onchange="document.querySelectorAll(\'#sinItemCuerpo input[data-sid]\').forEach(function(c){c.checked=this.checked;},this)"> Marcar todos ('+l.length+')</label>'
+    +'<div style="max-height:46vh;overflow:auto;border-top:1px solid var(--gray-ll)">'
+    +l.map(function(e){var sug=mejor(porC[_presNorm(e.concepto)])||mejor(porP[_presNorm(e.proveedor)]);
+      return '<div class="flex items-center gap-8" style="padding:7px 2px;border-bottom:1px solid var(--gray-ll)">'
+        +'<input type="checkbox" data-sid="'+e.id+'" style="width:16px;height:16px;flex:none"'+(marc[e.id]?' checked':'')+'>'
+        +'<div style="flex:1;min-width:0"><div class="ts" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+esc(e.concepto||'(sin concepto)')+'</div>'
+        +'<div class="txxs tc3">'+(e.fecha?fmts(e.fecha)+' · ':'')+_presMoneda(e.monto)+(e.proveedor?' · '+esc(e.proveedor):'')+(e.rubro?' · '+esc(e.rubro):'')+'</div></div>'
+        +(sug?'<button class="btn btn-s" style="flex:none;font-size:10.5px;padding:3px 8px;border-radius:12px;background:#dbeafe;color:#1d4ed8" data-sug="'+esc(sug)+'" onclick="ecoSinItemAsignar([\''+e.id+'\'],this.getAttribute(\'data-sug\'))">🏷️ '+esc(sug)+'</button>':'')
+        +'</div>';}).join('')+'</div>'
+    +'<div style="margin-top:10px"><label class="fl">Ítem para los marcados</label>'
+    +'<div class="ac-wrap"><input class="fi" id="sinItemIt" placeholder="Elegí uno de abajo o escribilo" autocomplete="off"></div>'
+    +'<div id="sinItemChips" class="flex gap-4 wrap" style="margin-top:6px"></div></div>'
+    +'<button class="btn btn-p btn-w mt-8" onclick="ecoSinItemAsignarMarcados()">Asignar a los marcados</button>';
+  setupAC('sinItemIt',_acItems());
+  _itemChipsPintar('sinItemIt','sinItemChips','');
+}
+function ecoSinItemAsignarMarcados(){
+  var ids=[].map.call(document.querySelectorAll('#sinItemCuerpo input[data-sid]:checked'),function(c){return c.getAttribute('data-sid');});
+  var it=($('sinItemIt')||{}).value||'';
+  if(!ids.length){toast('Marcá al menos un egreso','var(--orange)',2500);return;}
+  if(!it.trim()){toast('Elegí o escribí el ítem','var(--orange)',2500);return;}
+  ecoSinItemAsignar(ids,it);
+}
+function ecoSinItemAsignar(ids,it){
+  if(!requireWrite())return;
+  it=_itemCanon(it);if(!it)return;
+  var set={};ids.forEach(function(x){set[x]=1;});var n=0;
+  (D.economia||[]).forEach(function(e){if(set[e.id]&&!_ecoPartesItem(e).length){e.item=it;e.updatedAt=nw();n++;}});
+  if(!n)return;
+  audit('economia','editar','Ítem "'+it+'" asignado a '+n+' egreso(s) sin ítem');
+  sv();render();
+  var inp=$('sinItemIt');if(inp)inp.value='';
+  _sinItemPintar();
+  toast(n+' egreso'+(n>1?'s':'')+' → '+it+' ✓','var(--green)',2200);
 }
 function _rendirResumenAbiertos(){
   var l=pf('economia').filter(function(e){return e.rendir&&e.rendir.estado!=='rendido';});
