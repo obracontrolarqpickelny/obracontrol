@@ -20191,6 +20191,11 @@ async function _dotEscribirPermiso(obj){
   var r=await fetchWithTimeout('https://www.googleapis.com/drive/v3/files?q='+encodeURIComponent(q)+'&fields=files(id)',{headers:driveHeaders()});
   if(!r.ok)throw new Error('Drive '+r.status);
   var fs=(await r.json()).files||[],id=fs[0]&&fs[0].id;
+  // Había quedado más de un DOT_PERMISO.json: con copias distintas, anular en
+  // una podía dejar activa otra. Se escribe en una y las demás van a la papelera.
+  for(var i=1;i<fs.length;i++){
+    try{await fetchWithTimeout('https://www.googleapis.com/drive/v3/files/'+fs[i].id,{method:'PATCH',headers:driveHeaders(),body:JSON.stringify({trashed:true})});}catch(_){}
+  }
   if(!id){
     var c=await fetchWithTimeout('https://www.googleapis.com/drive/v3/files',{method:'POST',headers:driveHeaders(),body:JSON.stringify({name:'DOT_PERMISO.json',mimeType:'application/json',parents:[GD.rootId]})});
     if(!c.ok)throw new Error('Drive '+c.status);
@@ -20199,8 +20204,9 @@ async function _dotEscribirPermiso(obj){
   var u=await fetchWithTimeout('https://www.googleapis.com/upload/drive/v3/files/'+id+'?uploadType=media',{method:'PATCH',headers:driveHeaders(),body:JSON.stringify(obj)});
   if(!u.ok)throw new Error('Drive '+u.status);
 }
-async function dotAutorizar(){
+async function dotAutorizar(cambiar){
   if(!_dotEp()){toast('Primero configurá el servidor en Informes de campo','var(--orange)',4000);return;}
+  if(cambiar&&!confirm('¿Cambiar la clave de DOT? El link anterior deja de funcionar enseguida y vas a tener que pasarle a DOT el texto nuevo.'))return;
   try{
     var b=new Uint8Array(24);crypto.getRandomValues(b);
     var clave=Array.prototype.map.call(b,function(x){return x.toString(16).padStart(2,'0');}).join('');
@@ -20246,7 +20252,7 @@ function _dotCardHtml(){
       +'<button class="btn btn-p btn-s" onclick="dotAutorizar()">Autorizar a DOT</button>';
   }else{
     h+='<div class="txs mb-8" style="color:var(--green);font-weight:700">✓ Autorizado desde el '+esc(fmts(c.desde)||'')+'</div>'
-      +'<div class="flex gap-6 wrap"><button class="btn btn-sec btn-s" onclick="dotVerTexto()">📋 Texto para DOT</button><button class="btn btn-sec btn-s" style="color:var(--red)" onclick="dotAnular()">Anular permiso</button></div>';
+      +'<div class="flex gap-6 wrap"><button class="btn btn-sec btn-s" onclick="dotVerTexto()">📋 Texto para DOT</button><button class="btn btn-sec btn-s" onclick="dotAutorizar(true)" title="Clave nueva: el link anterior deja de andar">🔄 Cambiar la clave</button><button class="btn btn-sec btn-s" style="color:var(--red)" onclick="dotAnular()">Anular permiso</button></div>';
   }
   if(log.length){
     var obraN=function(id){var p=(D.projects||[]).find(function(x){return x.id===id;});return p?p.name:'';};

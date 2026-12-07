@@ -463,7 +463,9 @@ function _dotClaveOk(k) {
   if (k.length < 32) return false;
   var c = CacheService.getScriptCache(), v = c.get('dot_permiso');
   if (v === null) {
-    var s = _dotSistema(), f = s ? _archivoPorNombre(s, 'DOT_PERMISO.json') : null, per = null;
+    // Si hubiera más de un DOT_PERMISO.json, vale el último que se escribió
+    var s = _dotSistema(), it = s ? s.getFilesByName('DOT_PERMISO.json') : null, f = null, per = null;
+    while (it && it.hasNext()) { var x = it.next(); if (!f || x.getLastUpdated() > f.getLastUpdated()) f = x; }
     try { per = f ? _dotLeerJSON(f) : null; } catch (err) {}
     v = (per && per.activo && per.clave) ? String(per.clave) : '-';
     c.put('dot_permiso', v, 20);
