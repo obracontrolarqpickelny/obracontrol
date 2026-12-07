@@ -1213,6 +1213,19 @@ async function _eqRevisarCambios(){
   }catch(e){console.warn('Revisión por el script:',e);}
   finally{GD._eqMirando=false;}
 }
+// Lo mismo con sesión de Google: primero la versión del archivo (liviana) y
+// sólo se bajan los datos si cambió. Igual, cada 5 minutos se baja todo, por
+// las dudas (y para revisar formularios y fotos perdidas).
+async function _oaRevisarCambios(){
+  if(GD._oaMirando)return;
+  GD._oaMirando=true;
+  try{
+    var u=GD._oaUlt,fid=u&&Date.now()-u.t<300000?await findMainFile():null;
+    if(fid&&String(await _versionDrive(fid))===String(u.version))return;
+    await loadFromDriveAndMerge(true);
+  }catch(e){console.warn('Revisión de Drive:',e);}
+  finally{GD._oaMirando=false;}
+}
 async function _subirFotoScript(base64Data,fileName,folderId,pid,modulo){
   if(!pid||!base64Data)return null;
   var m=String(base64Data).match(/^data:([^;,]+)/);
@@ -2097,11 +2110,16 @@ async function loadFromDrive() {
     await ensureFolders();
     const fileId = await findMainFile();
     if (!fileId) return null;
+    // Se anota la versión ANTES de bajar: si alguien escribe en el medio, la
+    // próxima revisión la ve distinta y vuelve a bajar.
+    let _ver = null; try { _ver = await _versionDrive(fileId); } catch (_) {}
     const res = await fetchWithTimeout(`https://www.googleapis.com/drive/v3/files/${fileId}?alt=media`, {
       headers: driveHeaders()
     });
     if (!res.ok) return null;
-    return await res.json();
+    const _j = await res.json();
+    GD._oaUlt = _ver ? { version: _ver, t: Date.now() } : null;
+    return _j;
   } catch(e) {
     console.error('Drive load failed:', e);
     return null;
@@ -2630,6 +2648,8 @@ function _subirPendienteAlSalir(){
 }
 document.addEventListener('visibilitychange',function(){
   if(document.visibilityState==='hidden')_subirPendienteAlSalir();
+  // Al volver a la pestaña (en segundo plano no se revisa): ¿cambió algo?
+  else if(GD.accessToken&&navigator.onLine&&SYNC.method&&!GD._cedida&&!_isPinLocked())_oaRevisarCambios();
 });
 window.addEventListener('pagehide',_subirPendienteAlSalir);
 window.addEventListener('online', async () => {
@@ -17524,7 +17544,7 @@ else{_pantallaAcceso();setTimeout(_autoAutorizarSilencioso,300);}
   // ── Polling: sincronizar con Drive cada 30 seg para ver cambios de otros dispositivos
   setInterval(function(){
     if(GD.accessToken&&navigator.onLine&&SYNC.method){
-      loadFromDriveAndMerge(true).catch(function(){});
+      if(!document.hidden)_oaRevisarCambios();
     } else if(!GD.accessToken&&navigator.onLine&&!document.hidden&&!GD._cedida&&!_isPinLocked()&&_eqOk()){
       _eqRevisarCambios();
     }
