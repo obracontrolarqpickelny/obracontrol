@@ -9904,13 +9904,20 @@ function _imgComentariosFoto(ph){
   return out;
 }
 async function _imgFotosNota(n,max){
-  var fs=(n.photos||[]).filter(function(x){return x&&!x.deletedAt;}),out=[];
-  for(var i=0;i<fs.length&&out.length<max;i++){
+  // Todas a la vez (antes de a una: con varias fotos tardaba mucho)
+  var fs=(n.photos||[]).filter(function(x){return x&&!x.deletedAt;});
+  var out=await Promise.all(fs.slice(0,max).map(async function(f){
     var im=null;
-    try{var du=await _fotoComoDataUrl(fs[i]);if(du)im=await _imgCargar(du);}catch(_){}
-    out.push({im:im,coms:_imgComentariosFoto(fs[i])});
-  }
+    try{var du=await _fotoComoDataUrl(f);if(du)im=await _imgCargar(du);}catch(_){}
+    return {im:im,coms:_imgComentariosFoto(f)};
+  }));
   return {imgs:out,total:fs.length};
+}
+async function _imgFotosDeNotas(notas,conFotos){
+  var fotos={};if(!conFotos)return fotos;
+  var r=await Promise.all(notas.map(function(n){return _imgFotosNota(n,12);}));
+  notas.forEach(function(n,i){fotos[n.id]=r[i];});
+  return fotos;
 }
 // Dibuja (o sólo mide, si ctx es null) una lista de notas; devuelve el alto
 function _imgDibujar(ctx,notas,fotos,obra,rangos){
@@ -9959,6 +9966,7 @@ function _imgDibujar(ctx,notas,fotos,obra,rangos){
     if(nf){
       yy+=12;
       var acum=[0];filasF.forEach(function(h,r){acum.push(acum[r]+h);});
+      if(rangos)filasF.forEach(function(hh,r){rangos.push({y0:yy+acum[r],y1:yy+acum[r]+hh-gap,fila:1});});
       fo.imgs.forEach(function(x,i){
         var im=x.im,cx=x0+(i%colsF)*(fw+gap),cy=yy+acum[Math.floor(i/colsF)];
         if(ctx&&!im){rect(cx,cy,fw,fh,8,'#eef1f5','#e5e8ee');txt('📷 Foto no disponible (sin conexión)',cx+fw/2,cy+fh/2+4,"500 12.5px "+F,'#6b7586','center');}
@@ -9980,9 +9988,8 @@ function _imgDibujar(ctx,notas,fotos,obra,rangos){
   txt('ObraControl',W-P,y+10,"400 10.5px "+F,'#94a3b8','right');
   return y+26;
 }
-async function _imgDeNotas(notas,conFotos,obra,formato){
-  var fotos={};
-  if(conFotos)for(var i=0;i<notas.length;i++)fotos[notas[i].id]=await _imgFotosNota(notas[i],12);
+async function _imgDeNotas(notas,conFotos,obra,formato,fotos){
+  fotos=fotos||await _imgFotosDeNotas(notas,conFotos);
   try{await document.fonts.ready;}catch(_){}
   var rangos=[],alto=_imgDibujar(null,notas,fotos,obra,rangos);
   var cv=document.createElement('canvas');cv.width=_IMG_W*_IMG_E;cv.height=Math.ceil(alto*_IMG_E);
@@ -9992,6 +9999,35 @@ async function _imgDeNotas(notas,conFotos,obra,formato){
   if(formato==='pdf')return _pdfDeCanvas(cv,rangos,alto);
   var mime=formato==='jpg'?'image/jpeg':'image/png';
   return await new Promise(function(ok){cv.toBlob(function(b){ok(b);},mime,0.93);});
+}
+// Imagen para WhatsApp: en páginas con forma de pantalla (3 de ancho por 4 de
+// alto) y al triple de resolución. WhatsApp achica toda imagen a 1600 puntos
+// del lado largo: una imagen larga quedaba de 300-400 de ancho y se pixelaba.
+// Se corta entre una nota y otra, o entre filas de fotos.
+var _IMG_EP=3;
+async function _imgPaginasNotas(notas,conFotos,obra,formato){
+  var fotos=await _imgFotosDeNotas(notas,conFotos);
+  try{await document.fonts.ready;}catch(_){}
+  var W=_IMG_W,E=_IMG_EP,rangos=[],alto=_imgDibujar(null,notas,fotos,obra,rangos);
+  var pagH=Math.round(W*4/3),cortes=[0],ini=0;
+  while(alto-ini>pagH*1.15){
+    var lim=ini+pagH,mejor=0;
+    rangos.forEach(function(r){if(r.y1+6<=lim&&r.y1+6>ini+120)mejor=Math.max(mejor,r.y1+6);});
+    ini=mejor||lim;cortes.push(ini);
+  }
+  cortes.push(alto);
+  var mime=formato==='png'?'image/png':'image/jpeg',out=[];
+  for(var k=0;k<cortes.length-1;k++){
+    var h=cortes[k+1]-cortes[k],cv=document.createElement('canvas');
+    cv.width=W*E;cv.height=Math.ceil(h*E);
+    var ctx=cv.getContext('2d');ctx.scale(E,E);
+    ctx.fillStyle='#f6f7f9';ctx.fillRect(0,0,W,h);
+    ctx.translate(0,-cortes[k]);
+    _imgDibujar(ctx,notas,fotos,obra,null);
+    out.push(await new Promise(function(ok){cv.toBlob(function(b){ok(b);},mime,0.92);}));
+    cv.width=cv.height=0;
+  }
+  return out;
 }
 // PDF A4 armado acá mismo: cada página es un pedazo de la imagen, cortado
 // entre una nota y otra (una nota más larga que la hoja se corta donde toque)
@@ -10048,11 +10084,16 @@ async function _compPreparar(){
   var files=[];
   try{
     var fmt=st.formato||'pdf',mime=_COMP_MIME[fmt];
+    // Imagen: una o más páginas por envío ("(1 de 3)" en el nombre)
+    var armar=async function(ns,nombre){
+      if(fmt==='pdf'){var b=await _imgDeNotas(ns,st.fotos,obra,fmt);files.push(new File([b],nombre,{type:mime}));return;}
+      var ps=await _imgPaginasNotas(ns,st.fotos,obra,fmt);
+      ps.forEach(function(b,k){files.push(new File([b],ps.length>1?nombre.replace(/(\.[a-z]+)$/,' ('+(k+1)+' de '+ps.length+')$1'):nombre,{type:mime}));});
+    };
     if(st.juntas||notas.length===1){
-      var b=await _imgDeNotas(notas,st.fotos,obra,fmt);
-      files.push(new File([b],notas.length===1?_imgNombre(notas[0],fmt):(notas.length+' notas - '+obra.replace(/[\\\/:*?"<>|]+/g,' ')+' - '+td()+'.'+fmt),{type:mime}));
+      await armar(notas,notas.length===1?_imgNombre(notas[0],fmt):(notas.length+' notas - '+obra.replace(/[\\\/:*?"<>|]+/g,' ')+' - '+td()+'.'+fmt));
     }else{
-      for(var i=0;i<notas.length;i++){var bb=await _imgDeNotas([notas[i]],st.fotos,obra,fmt);files.push(new File([bb],_imgNombre(notas[i],fmt),{type:mime}));}
+      for(var i=0;i<notas.length;i++)await armar([notas[i]],_imgNombre(notas[i],fmt));
     }
     // Vista previa: siempre como imagen (el PDF tiene exactamente lo mismo)
     st.prev=fmt==='pdf'?await _imgDeNotas(st.juntas||notas.length===1?notas:[notas[0]],st.fotos,obra,'jpg'):files[0];
