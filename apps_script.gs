@@ -808,11 +808,66 @@ function _syncRespaldoDiario() {
   var s = _dotSistema();
   if (!s) return;
   var hoy = _dotHoy(), carp = _carpeta(s, '💾 Backups');
-  if (carp.searchFiles('title contains "ObraControl_datos_' + hoy + '"').hasNext()) return; // ya hay una de hoy
+  // Se mira el nombre exacto. Antes se usaba la búsqueda de Drive ("title
+  // contains"), que es aproximada: a veces confundía la fecha con la de otra
+  // copia y ese día no se respaldaba (faltaron el 26-11 y el 30-11).
+  var pre = 'ObraControl_datos_' + hoy + '_', fs = carp.getFiles();
+  while (fs.hasNext()) if (fs.next().getName().indexOf(pre) === 0) return; // ya hay una de hoy
   var f = _dotArchivoDatos();
   var hora = Utilities.formatDate(new Date(), 'America/Argentina/Buenos_Aires', 'HH-mm');
   var txt = '{"version":"9.0","tipo":"respaldo_version","backupDate":"' + _dotAhora() + '","reason":"diario","data":' + f.getBlob().getDataAsString().replace(/^﻿/, '') + '}';
-  carp.createFile(Utilities.newBlob(txt, 'application/json', 'ObraControl_datos_' + hoy + '_' + hora + '_diario.json'));
+  carp.createFile(Utilities.newBlob(txt, 'application/json', pre + hora + '_diario.json'));
+  // Una vez por día, recién hecha la copia: se ordenan los respaldos viejos
+  try { _syncPodarRespaldos(carp); } catch (err) { console.warn('orden de respaldos: ' + err); }
+}
+
+// ─── Que los respaldos no se acumulen sin fin ─────────────────────
+// Regla (sólo para las copias automáticas: diario, session_end, auto):
+//   · último mes ........ una por día
+//   · hasta 6 meses ..... una por semana
+//   · más atrás ......... una por mes, para siempre
+// De cada día/semana/mes queda la copia MÁS NUEVA. Lo que sobra va a la
+// papelera de Drive (se puede recuperar 30 días). Las copias hechas a mano,
+// las de "antes de volver" y cualquier otra con otro nombre no se tocan.
+var RESP_DIAS_DIARIO = 30, RESP_DIAS_SEMANAL = 183, RESP_TOPE_POR_VEZ = 80;
+function _respaldosSobrantes(lista, hoy) {
+  // lista: [{id, nombre, t}] ; hoy: 'yyyy-MM-dd'. Devuelve los id que sobran.
+  var t0 = Date.parse(hoy + 'T00:00:00Z'), grupos = {};
+  lista.forEach(function (x) {
+    var m = /^ObraControl_datos_(\d{4}-\d{2}-\d{2})_.*_(diario|session_end|auto)\.json$/.exec(x.nombre);
+    if (!m) return;
+    var tDia = Date.parse(m[1] + 'T00:00:00Z'), edad = Math.round((t0 - tDia) / 864e5), clave;
+    if (!(edad >= 0)) return; // fecha rara o futura: no se toca
+    if (edad <= RESP_DIAS_DIARIO) clave = 'd' + m[1];
+    else if (edad <= RESP_DIAS_SEMANAL) {
+      var dow = new Date(tDia).getUTCDay(), lunes = new Date(tDia - ((dow + 6) % 7) * 864e5);
+      clave = 's' + lunes.toISOString().slice(0, 10);
+    } else clave = 'm' + m[1].slice(0, 7);
+    (grupos[clave] = grupos[clave] || []).push(x);
+  });
+  var sobran = [];
+  Object.keys(grupos).forEach(function (k) {
+    var g = grupos[k].sort(function (a, b) { return b.t - a.t || (a.nombre < b.nombre ? 1 : -1); });
+    g.slice(1).forEach(function (x) { sobran.push(x.id); });
+  });
+  return sobran;
+}
+function _syncPodarRespaldos(carp) {
+  var carpetas = [carp], it = carp.getFoldersByName('Históricos'), lista = [], porId = {};
+  if (it.hasNext()) carpetas.push(it.next());
+  carpetas.forEach(function (c) {
+    var fs = c.getFiles();
+    while (fs.hasNext()) {
+      var f = fs.next(), id = f.getId();
+      porId[id] = f;
+      lista.push({ id: id, nombre: f.getName(), t: f.getDateCreated().getTime() });
+    }
+  });
+  if (lista.length < 2) return 0;
+  var sobran = _respaldosSobrantes(lista, _dotHoy()).slice(0, RESP_TOPE_POR_VEZ);
+  sobran.forEach(function (id) { porId[id].setTrashed(true); });
+  if (sobran.length) console.log('Respaldos a la papelera: ' + sobran.length);
+  return sobran.length;
 }
 
 // ─── Respaldos visibles desde la app ──────────────────────────────
