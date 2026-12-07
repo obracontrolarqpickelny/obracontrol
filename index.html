@@ -18992,7 +18992,8 @@ var _dotOcupado=false,_dotUlt=0;
 function _dotEp(){var c=_apiCfg();return c?c.url:'';}
 function _dotHay(){return !!(D.dotCfg&&D.dotCfg.activo&&D.dotCfg.clave);}
 async function _dotEscribirPermiso(obj){
-  if(!await ensureAuth())throw new Error('Conectá Drive primero');
+  // Lo dispara un toque: si el permiso de Google venció, se abre su ventana
+  if(!await _eqConGoogle())throw new Error('Conectá Drive primero');
   await ensureFolders('');
   if(!GD.rootId)throw new Error('no encuentro la carpeta del sistema');
   var q="name='DOT_PERMISO.json' and '"+GD.rootId+"' in parents and trashed=false";
