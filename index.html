@@ -7402,6 +7402,19 @@ async function saveET(id){
 // ═══════ MATERIALES — Computo vs Ingreso + Historial ═══════
 
 /* ===== MÓDULO: MATERIALES ===== */
+// Auditoría punto 14: un solo «+ Cargar» en vez de 7 botones; las opciones van
+// en el orden en que avanza un material (a pedir → pedido → comprado → llegó).
+function _matCargarMenu(){
+  _hoja('¿Qué querés cargar?',[
+    {ico:'📝',t:'A pedir',d:'Lo que falta pedir',fn:function(){openM('newAPedirM');}},
+    {ico:'📋',t:'Pedido',d:'Ya se pidió al proveedor',fn:function(){openM('newPedidoM');}},
+    {ico:'🛒',t:'Comprado',d:'Pagado, todavía no llegó',fn:function(){openM('newCompradoM');}},
+    {ico:'🚚',t:'Ingreso',d:'Llegó a la obra',fn:function(){openM('newIngM');}},
+    {ico:'📦',t:'Remito',d:'Llegaron varios juntos',fn:function(){abrirIngresoMultiple();}},
+    {ico:'✅',t:'Existente',d:'Ya estaba en la obra',fn:function(){openM('newExistenteM');}},
+    {ico:'➕',t:'Material con cómputo',d:'Para seguir cuánto falta',fn:function(){openM('newMatM');}}
+  ]);
+}
 function rMat(mc){
   const allItems=pf('materiales').filter(m=>!m.visitaId);
   const ings=pf('matIngresos');const c=MC.materiales;
@@ -7426,7 +7439,7 @@ function rMat(mc){
     const status=comp===0?'':pct>=100?'ok':pct>=80?'limit':'under';
     cats[cat].push({...m,totalIng,pct,status});
   });
-  mc.innerHTML=`${modHeader('materiales','Materiales',`<div class="mod-acc"><button class="btn btn-s bt" style="--c:#8b5cf6" onclick="openM('newAPedirM')">${IB.aPedir} A pedir</button><button class="btn btn-s bt" style="--c:var(--orange)" onclick="openM('newPedidoM')">${IB.pedido} Pedido</button><button class="btn btn-s bt" style="--c:var(--green)" onclick="openM('newIngM')">${I.truck} Ingreso</button><button class="btn btn-s bt" style="--c:#0891b2" onclick="abrirIngresoMultiple()">${IB.caja} Remito</button><button class="btn btn-s bt" style="--c:#ca8a04" onclick="openM('newExistenteM')">${IB.tilde} Existente</button><button class="btn btn-s bt" style="--c:#db2777" onclick="openM('newMatM')">${I.plus} Material</button><button class="btn btn-s bt" style="--c:#dc2626" onclick="abrirPdfMateriales()">${I.pdf} PDF</button><button class="btn btn-s bt" style="--c:#0f766e" onclick="openM('newCompradoM')">🛒 Comprado</button><button class="btn btn-s bt" style="--c:#4f46e5" onclick="abrirFusionMat()">${IB.fusion} Fusionar</button></div>`)}
+  mc.innerHTML=`${modHeader('materiales','Materiales',`<div class="mod-acc"><button class="btn btn-s" style="background:#16a34a;color:#fff;font-weight:800;padding:8px 16px" onclick="_matCargarMenu()">${I.plus} Cargar</button><button class="btn btn-s bt" style="--c:#dc2626" onclick="abrirPdfMateriales()">${I.pdf} PDF</button><button class="btn btn-s bt" style="--c:#4f46e5" onclick="abrirFusionMat()">${IB.fusion} Fusionar</button></div>`)}
   <!-- FILTROS MATERIALES -->
   ${(function(){
     var n=(S.matCatFilter?1:0)+(S.matSort?1:0),ab=!!S.matFiltrosOpen;
