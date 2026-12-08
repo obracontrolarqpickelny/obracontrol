@@ -4865,6 +4865,8 @@ function _archivosNuevosCarpeta(cp){
   return (cp.archivos||[]).filter(function(f){return f.subidoPor==='col'&&f.visto===false&&!enEnvio[f.id];});
 }
 function _bandejaNovedades(){
+  var _toca=0,_quien=[];
+  try{_bdjPersonas('').forEach(function(p){var n=p.toca.length+(p.nArch?1:0);if(n){_toca+=n;_quien.push(String(p.co.name||'').split(' ')[0]);}});}catch(_){}
   var informes=_formsDeObra().filter(function(x){return x.estado==='pendiente';}).length;
   var archivos=(D.carpetas||[]).filter(function(cp){return cp.projectId===S.proj;})
     .reduce(function(s,cp){
@@ -4875,7 +4877,7 @@ function _bandejaNovedades(){
   }).length;
   var mensajes=_chatNoLeidos().length;
   return {informes:informes,archivos:archivos,respuestas:respuestas,mensajes:mensajes,
-          total:informes+archivos+respuestas+mensajes};
+          quien:_quien,total:_toca};
 }
 
 // Zócalo de novedades: va debajo del de alertas. Las alertas son cosas que vos
@@ -5004,16 +5006,12 @@ async function _feSubirAhora(){
 function _zocaloBandeja(){
   var n=_bandejaNovedades();
   if(!n.total)return '';
-  var partes=[];
-  if(n.informes)partes.push(n.informes+' informe'+(n.informes>1?'s':''));
-  if(n.archivos)partes.push(n.archivos+' archivo'+(n.archivos>1?'s':''));
-  if(n.respuestas)partes.push(n.respuestas+' respuesta'+(n.respuestas>1?'s':''));
-  if(n.mensajes)partes.push(n.mensajes+' chat'+(n.mensajes>1?'s':'')+' con mensajes nuevos');
-  var titulo=n.total+(n.total>1?' novedades sin revisar':' novedad sin revisar');
-  return '<div onclick="S.mod=\'bandeja\';S.bandejaTab=\'pendientes\';render()" style="cursor:pointer;background:linear-gradient(90deg,#0d9488,#2dd4bf);color:#fff;border-radius:10px;padding:11px 14px;margin-bottom:12px;display:flex;align-items:center;gap:11px;box-shadow:0 3px 12px #0d948850">'
-    +'<span style="font-size:21px;line-height:1">&#x1F4E5;</span>'
+  var partes=['Con '+n.quien.slice(0,3).join(', ')+(n.quien.length>3?' y '+(n.quien.length-3)+' más':'')];
+  var titulo='Te toca responder '+(n.total>1?n.total+' temas':'1 tema');
+  return '<div onclick="S.mod=\'bandeja\';S.bandejaTab=\'toca\';render()" style="cursor:pointer;background:linear-gradient(90deg,#0d9488,#2dd4bf);color:#fff;border-radius:10px;padding:11px 14px;margin-bottom:12px;display:flex;align-items:center;gap:11px;box-shadow:0 3px 12px #0d948850">'
+    +'<span style="font-size:21px;line-height:1">🏓</span>'
     +'<div style="flex:1;min-width:0"><div style="font-size:15px;font-weight:800;line-height:1.2">'+titulo+'</div>'
-    +'<div style="font-size:11px;opacity:.92;margin-top:1px">'+esc(partes.join(' · '))+' — tocá para verlas</div></div>'
+    +'<div style="font-size:11px;opacity:.92;margin-top:1px">'+esc(partes.join(' · '))+' — tocá para ver</div></div>'
     +'<span style="font-size:20px;opacity:.85">&#x203A;</span></div>';
 }
 
@@ -5363,7 +5361,7 @@ function createProj(){const n=$('pN').value.trim();if(!n){toast('Nombre obligato
 // ═══════ SHELL ═══════
 function renderShell(){
   const p=D.projects.find(x=>x.id===S.proj);if(!p){if(!GD._datosListos){S._projEspera=S.proj;S._modEspera=S.mod;}S.proj=null;render();return;}
-  const pT=pf('tareas');const pA=pf('alertas');const pendT=pT.filter(t=>t.status==='pendiente'||t.status==='en curso').length;const actAl=pA.filter(a=>!a.resolved).length;const pendForms=_formsDeObra().filter(x=>x.estado==='pendiente').length;const pendCarpeta=(D.carpetas||[]).filter(function(cp){return cp.projectId===S.proj;}).reduce(function(sum,cp){return sum+_archivosNuevosCarpeta(cp).length;},0);const pendMsgsColab=(D.mensajesColab||[]).filter(function(m){return m.proyectoId===S.proj&&(m.estadoColab==='completado'||m.chatNoLeidoArq>0);}).length;const _nAlert=_alertaCount();const _nNotasMsg=_nNotasChat();const _nNotasVen=_notasVenc().filter(function(x){return x.d<0;}).length;
+  const pT=pf('tareas');const pA=pf('alertas');const pendT=pT.filter(t=>t.status==='pendiente'||t.status==='en curso').length;const actAl=pA.filter(a=>!a.resolved).length;const pendForms=_formsDeObra().filter(x=>x.estado==='pendiente').length;const pendCarpeta=(D.carpetas||[]).filter(function(cp){return cp.projectId===S.proj;}).reduce(function(sum,cp){return sum+_archivosNuevosCarpeta(cp).length;},0);const pendMsgsColab=(D.mensajesColab||[]).filter(function(m){return m.proyectoId===S.proj&&(m.estadoColab==='completado'||m.chatNoLeidoArq>0);}).length;const _nAlert=_alertaCount();const _nNotasMsg=_nNotasChat();const _nNotasVen=_notasVenc().filter(function(x){return x.d<0;}).length;const _nBdjToca=S.proj?_bdjTocaN():0;
   if(!window._vencAvisado)window._vencAvisado={};
   if(!window._vencAvisado[S.proj]){window._vencAvisado[S.proj]=1;var _vv=_notasVenc();if(_vv.length){var _vN=_vv.filter(function(x){return x.d<0;}).length;setTimeout(function(){toast('⏰ '+(_vN?_vN+' tarea'+(_vN>1?'s':'')+' vencida'+(_vN>1?'s':''):'')+(_vN&&_vv.length>_vN?' y ':'')+(_vv.length>_vN?(_vv.length-_vN)+' por vencer':'')+' — mirá Notas','var(--orange)',5000);},900);}}
   const drv=D.driveConfig?.[S.proj];const cloudCol=drv?'var(--green)':'var(--pri)';
@@ -5400,7 +5398,7 @@ function renderShell(){
   <div class="ov${S.menu?' open':''}" onclick="S.menu=false;render();"><div class="smenu" onclick="event.stopPropagation()"><div class="smenu-hdr"><div class="flex items-center gap-10 mb-4"><span style="color:var(--pri)">${I.building}</span><span style="font-size:15px;font-weight:800">${p.name}</span></div><div class="txxs tc3">${p.client||''} ${p.location?'| '+p.location:''}</div></div><div style="flex:1;overflow-y:auto;padding:4px 0">${mi}</div><div style="padding:12px 16px;border-top:1px solid var(--gray-ll)"><button class="btn btn-g btn-s btn-w" style="color:var(--red)" onclick="D.user=null;sv();render();">${I.out} Cerrar sesion</button></div></div></div>
   <div class="mo${S.searchOpen?' open':''}" onclick="S.searchOpen=false;render();"><div class="mo-c" style="max-width:600px" onclick="event.stopPropagation()"><div class="mo-h"><h3>${I.search} Buscador</h3><button class="tbtn" onclick="S.searchOpen=false;render();">${I.x}</button></div><div class="searchbar"><span style="position:absolute;left:12px;top:50%;transform:translateY(-50%);color:var(--gray-l)">${I.search}</span><input class="fi" style="padding-left:38px" id="searchInput" placeholder="Buscar..." value="${S.searchQ||''}" oninput="S.searchQ=this.value;renderSR();"></div><div id="searchResults"></div></div></div>
   <div class="content" id="mc"></div>
-  <div class="bottomnav" ontouchstart="window._bnTX=event.changedTouches[0].clientX" ontouchend="var _dx=event.changedTouches[0].clientX-(window._bnTX||0);if(Math.abs(_dx)>40){navStep(_dx<0?1:-1)}"><button class="bnav" style="max-width:32px;min-width:32px;font-size:16px;opacity:${_bnavIdx<=0?'0.3':'1'}" onclick="navStep(-1)" title="Anterior">&#x276E;</button>${bnav.map(t=>{const act=S.mod===t.id;const c=act?MC[t.id]:'var(--gray-l)';return `<button class="bnav${act?' active':''}" style="color:${c}" onclick="S.mod='${t.id}';S.visitaDetail=null;S.matDetail=null;S.matSinCompDetail=null;render();">${I[t.ic]}<span>${t.l}</span>${t.id==='alertas'&&actAl>0?'<span class="ndot"></span>':t.id==='notas'&&_nNotasMsg>0?'<span class="nbadge" style="background:#0d9488">'+_nNotasMsg+'</span>':t.id==='notas'&&_nNotasVen>0?'<span class="ndot"></span>':t.id==='bandeja'&&(pendForms+pendCarpeta+pendMsgsColab+_nAlert)>0?'<span class="nbadge" style="'+(_nAlert?'background:#dc2626':'')+'">'+(pendForms+pendCarpeta+pendMsgsColab+_nAlert)+'</span>':''}</button>`;}).join('')}<button class="bnav" style="max-width:32px;min-width:32px;font-size:16px;opacity:${_bnavIdx>=_allNavIds.length-1?'0.3':'1'}" onclick="navStep(1)" title="Siguiente">&#x276F;</button></div>`);
+  <div class="bottomnav" ontouchstart="window._bnTX=event.changedTouches[0].clientX" ontouchend="var _dx=event.changedTouches[0].clientX-(window._bnTX||0);if(Math.abs(_dx)>40){navStep(_dx<0?1:-1)}"><button class="bnav" style="max-width:32px;min-width:32px;font-size:16px;opacity:${_bnavIdx<=0?'0.3':'1'}" onclick="navStep(-1)" title="Anterior">&#x276E;</button>${bnav.map(t=>{const act=S.mod===t.id;const c=act?MC[t.id]:'var(--gray-l)';return `<button class="bnav${act?' active':''}" style="color:${c}" onclick="S.mod='${t.id}';S.visitaDetail=null;S.matDetail=null;S.matSinCompDetail=null;render();">${I[t.ic]}<span>${t.l}</span>${t.id==='alertas'&&actAl>0?'<span class="ndot"></span>':t.id==='notas'&&_nNotasMsg>0?'<span class="nbadge" style="background:#0d9488">'+_nNotasMsg+'</span>':t.id==='notas'&&_nNotasVen>0?'<span class="ndot"></span>':t.id==='bandeja'&&_nBdjToca>0?'<span class="nbadge" style="background:#dc2626">'+_nBdjToca+'</span>':''}</button>`;}).join('')}<button class="bnav" style="max-width:32px;min-width:32px;font-size:16px;opacity:${_bnavIdx>=_allNavIds.length-1?'0.3':'1'}" onclick="navStep(1)" title="Siguiente">&#x276F;</button></div>`);
   renderModule(S.mod,p);
 }
 // Las pestañas (rTareas, rMat, rChecklist...) y sus refrescos parciales
@@ -17294,18 +17292,107 @@ function _bandejaBodyHtml(){
       +'</div>'
       +'</div>';
   }).join('');
-  var _tlTodo=_tlEventos({}).filter(function(e){return _tlCoincide(e,q);});
-  var _tlAten=_tlTodo.filter(_tlAtencion),_tlLog=_tlTodo.filter(function(e){return !_tlAtencion(e)&&_tlConMovimiento(e);});
-  var _tlAtenHtml=_tlAten.map(function(e){return _tlCard(e,{colab:true});}).join('');
-  return (tab==='pendientes'
-      ?(newCarpetaGroups.map(function(g){
-          return '<div class="card" style="border-left:3px solid #16a34a;padding:12px;margin-bottom:8px"><div class="flex justify-between items-center gap-8"><div><div class="ts fw7">📁 '+esc(g.coName)+'</div><div class="txxs tc3 mt-2">'+g.count+' archivo'+(g.count>1?'s':'')+' nuevo'+(g.count>1?'s':'')+(g.imgs?' · '+g.imgs+' foto'+(g.imgs>1?'s':''):'')+'</div></div><button class="btn btn-s" style="background:#16a34a;color:#fff;white-space:nowrap;flex-shrink:0" onclick="S.mod=\'colaboradores\';render();setTimeout(function(){openPerfilColab(\''+g.colabId+'\',\'carpeta\');},100)">📁 Ver</button></div></div>';
-        }).join('')+_tlAtenHtml+(newCarpetaGroups.length===0&&!_tlAten.length?'<div class="empty">'+I.checkc+'<div class="ts mt-8">'+(q?'Sin resultados para "'+esc(q)+'"':'Bandeja vacía')+'</div><div class="txxs tc3 mt-4">'+(q?'Probá con otra palabra.':'Cuando un colaborador envíe su informe o suba archivos, aparecerá aquí.')+'</div></div>':''))
-      :tab==='alertas'
-      ?_renderAlertasBandeja()
-      :tab==='papelera'
-      ?((papelera.length||msgsPap.length)?msgsPap.map(renderPapeleraMsg).join('')+papelera.map(renderPapeleraCard).join(''):'<div class="empty">'+I.checkc+'<div class="ts mt-8">'+(q?'Sin resultados para "'+esc(q)+'"':'Papelera vacía')+'</div></div>')
-      :(_tlLog.length?_tlLog.map(function(e){return _tlCard(e,{colab:true});}).join(''):'<div class="empty"><div class="ts mt-8">'+(q?'Sin resultados para "'+esc(q)+'"':'Todavía no hay historial')+'</div></div>'));
+  if(tab==='alertas')return '<button onclick="S.bandejaTab=\'toca\';saveUIState();render()" style="border:none;background:none;color:var(--text2);font-size:14px;font-weight:700;cursor:pointer;padding:2px 0 6px">← Volver a la bandeja</button><div style="font-size:16px;font-weight:800;color:#dc2626;margin:0 0 10px">🚨 Alertas activas</div>'+_renderAlertasBandeja();
+  if(tab==='papelera')return ((papelera.length||msgsPap.length)?msgsPap.map(renderPapeleraMsg).join('')+papelera.map(renderPapeleraCard).join(''):'<div class="empty">'+I.checkc+'<div class="ts mt-8">'+(q?'Sin resultados para "'+esc(q)+'"':'Papelera vacía')+'</div></div>');
+  if(tab==='historial')return _bdjHistHtml(q);
+  return _bdjTocaHtml(q);
+}
+// ═══════ BANDEJA: una fila por persona, como una lista de chats ═══════
+// 🏓 Te toca: las personas con temas esperando tu respuesta (y los archivos
+// nuevos que subieron), con su última frase. Debajo, sus temas: tocás y se
+// abre el chat. Los que esperan respuesta de ellos quedan en gris.
+function _bdjIdsObra(){
+  var ids=[],add=function(x){if(x&&ids.indexOf(x)<0)ids.push(x);};
+  (D.colaboradores||[]).forEach(function(c){if(c.projectId===S.proj)add(c.id);});
+  _tlEventos({}).forEach(function(e){add(e.k==='form'?(e.f.token||e.f.colabId):e.k==='msg'?e.m.colabId:null);});
+  (D.carpetas||[]).forEach(function(cp){if(cp.projectId===S.proj&&_archivosNuevosCarpeta(cp).length)add(cp.colabId);});
+  return ids;
+}
+function _bdjPersonas(q){
+  return _bdjIdsObra().map(function(id){
+    var co=(D.colaboradores||[]).find(function(c){return c.id===id;});
+    var temas=_colabTemas(id).filter(function(e){return e.k!=='arq'&&(!q||_tlCoincide(e,q));});
+    if(!co){var f0=temas.find(function(e){return e.k==='form';});co={id:id,name:(f0&&f0.f.ayudante)||'Colaborador'};}
+    var cp=(D.carpetas||[]).find(function(c){return c.colabId===id&&c.projectId===S.proj;});
+    var nArch=q?0:(cp?_archivosNuevosCarpeta(cp).length:0);
+    var toca=temas.filter(function(e){return e.turno==='toca';}),espera=temas.filter(function(e){return e.turno==='espera';});
+    var ult=String((temas[0]&&temas[0].t)||'');
+    // Última frase: la más reciente entre sus temas abiertos
+    var frase=null,best='';
+    toca.concat(espera).forEach(function(e){
+      for(var i=e.seq.length-1;i>0;i--){var s=e.seq[i];if(s.texto){if(!frase||String(s.t||e.t)>best){frase={de:s.de,texto:s.texto,tema:_temaTitulo(e)};best=String(s.t||e.t);}break;}}
+    });
+    return {id:id,co:co,temas:temas,toca:toca,espera:espera,nArch:nArch,ult:ult,frase:frase};
+  });
+}
+function _bdjCuando(t){
+  if(!t)return '';
+  var d=new Date(t);if(isNaN(d))return '';
+  var hoy=td(),dia=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+  if(dia===hoy)return d.toLocaleTimeString('es-AR',{hour:'2-digit',minute:'2-digit'});
+  var ay=new Date();ay.setDate(ay.getDate()-1);
+  if(dia===ay.getFullYear()+'-'+String(ay.getMonth()+1).padStart(2,'0')+'-'+String(ay.getDate()).padStart(2,'0'))return 'ayer';
+  return fmts(t)||'';
+}
+function _bdjTocaN(){
+  var n=0;try{_bdjPersonas('').forEach(function(p){n+=p.toca.length+(p.nArch?1:0);});}catch(_){}
+  return n;
+}
+function _bdjTocaHtml(q){
+  window._temaFv=[];
+  var ps=_bdjPersonas(q);
+  var act=ps.filter(function(p){return p.toca.length||p.nArch;}).sort(function(a,b){return b.ult.localeCompare(a.ult);});
+  var esp=ps.filter(function(p){return !p.toca.length&&!p.nArch&&p.espera.length;});
+  var h='';
+  if(!act.length){
+    h+=q?'<div class="empty">🔍<div class="ts mt-8">Nada que te toque con «'+esc(q)+'»</div></div>'
+      :'<div style="border:2px dashed #86efac;border-radius:14px;padding:26px 12px;text-align:center;margin:4px 0 12px"><div style="font-size:36px">🎉</div><div style="font-size:17px;font-weight:800;color:#166534;margin-top:4px">Estás al día con todos</div><div class="txs tc3" style="margin-top:3px">No te toca responder nada</div></div>';
+  }
+  act.forEach(function(p){
+    var cc=_colabColor(p.id),nom=String(p.co.name||'Colaborador').split(' ')[0],n=p.toca.length+(p.nArch?1:0);
+    h+='<div class="card" style="padding:0;margin-bottom:10px;overflow:hidden">';
+    // Fila de la persona
+    h+='<div onclick="openPerfilColab(\''+p.id+'\')" style="display:flex;align-items:center;gap:11px;padding:12px;cursor:pointer">'+_avatar(p.co.name,cc,42)
+      +'<div style="flex:1;min-width:0"><div style="display:flex;justify-content:space-between;gap:6px;align-items:baseline"><span style="font-size:15px;font-weight:800;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+esc(p.co.name||'Colaborador')+(p.co.role?'<span class="txxs tc3" style="font-weight:500"> · '+esc(p.co.role)+'</span>':'')+'</span><span class="txxs tc3" style="flex-shrink:0">'+esc(_bdjCuando(p.ult))+'</span></div>'
+      +'<div style="display:flex;justify-content:space-between;gap:6px;align-items:center;margin-top:2px"><span class="txs" style="color:var(--text2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0">'+(p.frase?esc(p.frase.de==='arq'?'Vos: ':'')+'«'+esc(p.frase.texto)+'»':'🏓 Te toca')+'</span>'
+      +'<span style="flex-shrink:0;min-width:22px;height:22px;border-radius:11px;background:#dc2626;color:#fff;font-size:12px;font-weight:800;display:inline-flex;align-items:center;justify-content:center;padding:0 6px">'+n+'</span></div></div></div>';
+    // Sus temas que te tocan
+    h+='<div style="border-top:1px solid var(--gray-ll);margin-left:64px">';
+    p.toca.forEach(function(e){
+      var k=e.k,id=e.id,dice=k==='msg'&&e.m.estadoColab==='completado';
+      h+='<div onclick="_temaAbrir(\''+k+'\',\''+id+'\')" style="display:flex;align-items:center;gap:8px;padding:9px 12px 9px 0;border-bottom:1px solid var(--gray-ll);cursor:pointer">'
+        +'<span style="font-size:15px">'+(_TEMA_ICO[e.tipo]||'📌')+'</span>'
+        +'<span class="ts" style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600">'+esc(_temaTitulo(e))+'</span>'
+        +(dice?'<span class="txxs fw7" style="color:#92400e;background:#fef3c7;border-radius:8px;padding:1px 7px;white-space:nowrap">✋ hecho</span>':k==='form'?'<span class="txxs fw7" style="color:#9a3412;background:#ffedd5;border-radius:8px;padding:1px 7px;white-space:nowrap">📥 nuevo</span>':'')
+        +((e.nChat||e.nl)?'<span style="background:'+(e.nl?'#16a34a':'var(--gray-ll)')+';color:'+(e.nl?'#fff':'var(--text2)')+';border-radius:11px;padding:1px 7px;font-size:12px;font-weight:800;white-space:nowrap">💬 '+(e.nl||e.nChat)+'</span>':'')
+        +'<span style="color:var(--text3);font-size:16px">›</span></div>';
+    });
+    if(p.nArch)h+='<div onclick="openPerfilColab(\''+p.id+'\',\'carpeta\')" style="display:flex;align-items:center;gap:8px;padding:9px 12px 9px 0;cursor:pointer"><span style="font-size:15px">📁</span><span class="ts" style="flex:1;font-weight:600">Subió '+p.nArch+' archivo'+(p.nArch>1?'s':'')+' nuevo'+(p.nArch>1?'s':'')+'</span><span style="color:var(--text3);font-size:16px">›</span></div>';
+    h+='</div></div>';
+  });
+  if(esp.length){
+    h+='<div class="txxs fw7 tc3" style="margin:14px 0 6px">⏳ Esperando respuesta de ellos</div>';
+    esp.forEach(function(p){
+      h+='<div onclick="openPerfilColab(\''+p.id+'\')" style="display:flex;align-items:center;gap:11px;padding:8px 4px;cursor:pointer;opacity:.7">'+_avatar(p.co.name,_colabColor(p.id),34)
+        +'<div style="flex:1;min-width:0"><div class="ts fw7">'+esc(p.co.name||'Colaborador')+'</div><div class="txxs" style="color:#92400e">⏳ Le toca a '+esc(String(p.co.name||'').split(' ')[0]||'él')+' · '+p.espera.length+' tema'+(p.espera.length>1?'s':'')+'</div></div>'
+        +'<span class="txxs tc3">'+esc(_bdjCuando(p.ult))+'</span></div>';
+    });
+  }
+  return h;
+}
+// Historial: todo lo que ya no te toca (esperando o hecho), del más nuevo al más viejo
+function _bdjHistHtml(q){
+  window._temaFv=[];
+  var lista=[];
+  _bdjPersonas(q).forEach(function(p){p.temas.forEach(function(e){if(e.turno!=='toca')lista.push({e:e,p:p});});});
+  lista.sort(function(a,b){return String(b.e.t).localeCompare(String(a.e.t));});
+  if(!lista.length)return '<div class="empty"><div class="ts mt-8">'+(q?'Sin resultados para «'+esc(q)+'»':'Todavía no hay historial')+'</div></div>';
+  var prev='';
+  return lista.map(function(x){
+    var cab=x.p.id!==prev?'<div class="txxs fw7" style="display:flex;align-items:center;gap:6px;margin:12px 0 4px;color:var(--text2)">'+_avatar(x.p.co.name,_colabColor(x.p.id),18)+esc(x.p.co.name||'Colaborador')+'</div>':'';
+    prev=x.p.id;
+    return cab+_temaCard(x.e,x.p.id,x.p.co);
+  }).join('');
 }
 // A qué obra pertenece un informe recibido. La bandeja no filtraba por obra: en
 // "casa PICKELNY GARCIA" aparecían informes de "ampliación FEMENIA RUIZ".
@@ -17383,7 +17470,8 @@ function bandejaSearchInput(v){
 }
 function rBandeja(mc,p){
   var c2='#0d9488';
-  if(!S.bandejaTab)S.bandejaTab='pendientes';
+  if(!S.bandejaTab||S.bandejaTab==='pendientes')S.bandejaTab='toca';
+  if(S.bandejaTab==='log')S.bandejaTab='historial';
   if(S.bandejaSearch===undefined)S.bandejaSearch='';
   var tab=S.bandejaTab;
   var q=S.bandejaSearch.trim();
@@ -17391,15 +17479,16 @@ function rBandeja(mc,p){
   var totalPend=cnt.pendientes+cnt.newCarpeta+cnt.completedMsgs+_chatNoLeidos().length;
   var pendBdg=totalPend?(' <span style="background:'+(tab==='pendientes'?'rgba(255,255,255,.3)':'#0d9488')+';color:#fff;border-radius:10px;padding:0 6px;font-size:10px;font-weight:700;margin-left:4px">'+totalPend+'</span>'):'';
   var papBdg=cnt.papelera?(' <span style="background:'+(tab==='papelera'?'rgba(255,255,255,.3)':'var(--gray-l)')+';color:#fff;border-radius:10px;padding:0 6px;font-size:10px;font-weight:700;margin-left:2px">'+cnt.papelera+'</span>'):'';
-  var searchBox=(tab==='pendientes'||tab==='log'||tab==='papelera')
-    ?'<div class="flex gap-6 mb-10 items-center"><input class="fi" style="margin:0;flex:1" placeholder="🔎 Buscar en los informes (una o más palabras)…" value="'+esc(S.bandejaSearch)+'" oninput="bandejaSearchInput(this.value)">'+(q?'<button class="btn btn-g btn-s" onclick="S.bandejaSearch=\'\';render()">✕</button>':'')+'</div>'
+  var searchBox=(tab==='toca'||tab==='historial'||tab==='papelera')
+    ?'<div class="flex gap-6 mb-10 items-center"><input class="fi" style="margin:0;flex:1" placeholder="🔎 Buscar en las conversaciones…" value="'+esc(S.bandejaSearch)+'" oninput="bandejaSearchInput(this.value)">'+(q?'<button class="btn btn-g btn-s" onclick="S.bandejaSearch=\'\';render()">✕</button>':'')+'</div>'
     :'';
   mc.innerHTML=modHeader('bandeja','Bandeja',(SYNC.apiUrl&&SYNC.apiSecret)?'<button class="btn btn-s bt" style="--c:#0d9488" onclick="revisarServidor(true)">'+IB.bandeja+' Buscar informes</button>':'')
-    +'<div class="tabs-grid mb-12">'
-    +'<button class="btn btn-s" style="'+(tab==='pendientes'?'background:'+c2+';color:#fff':'background:var(--gray-ll);color:var(--text2)')+'" onclick="S.bandejaTab=\'pendientes\';render()">'+I.bell+' Pendientes'+pendBdg+'</button>'
-    +(function(){var _na=_alertaCount();return '<button class="btn btn-s" style="'+(tab==='alertas'?'background:#dc2626;color:#fff':(_na?'background:#fef2f2;color:#dc2626;border:1px solid #fecaca':'background:var(--gray-ll);color:var(--text2)'))+'" onclick="S.bandejaTab=\'alertas\';render()">🚨 Alertas'+(_na?' <span style="background:'+(tab==='alertas'?'rgba(255,255,255,.3)':'#dc2626')+';color:#fff;border-radius:10px;padding:0 6px;font-size:10px;font-weight:700;margin-left:2px">'+_na+'</span>':'')+'</button>';})()
-    +'<button class="btn btn-s" style="'+(tab==='log'?'background:'+c2+';color:#fff':'background:var(--gray-ll);color:var(--text2)')+'" onclick="S.bandejaTab=\'log\';render()">📋 Log ('+cnt.procesados+')</button>'
-    +'<button class="btn btn-s" style="'+(tab==='papelera'?'background:var(--gray-l);color:#fff':'background:var(--gray-ll);color:var(--text2)')+'" onclick="S.bandejaTab=\'papelera\';render()">🗑 Papelera'+papBdg+'</button>'
+    +'<div style="display:flex;gap:6px;margin-bottom:12px">'
+    +(function(){var _nt=_bdjTocaN(),on=tab==='toca';
+      var b=function(id,txt,act,col,flex){return '<button onclick="S.bandejaTab=\''+id+'\';saveUIState();render()" style="flex:'+flex+';min-width:0;border:none;border-radius:10px;padding:9px 6px;font-size:14px;font-weight:800;cursor:pointer;white-space:nowrap;'+(act?'background:'+col+';color:#fff':'background:var(--gray-ll);color:var(--text2)')+'">'+txt+'</button>';};
+      return b('toca','🏓 Te toca'+(_nt?' <span style="background:'+(on?'rgba(255,255,255,.3)':'#dc2626')+';color:#fff;border-radius:10px;padding:0 7px;font-size:12px;margin-left:3px">'+_nt+'</span>':''),on,'#dc2626',2)
+        +b('historial','🕘 Historial',tab==='historial','#475569',1.4)
+        +b('papelera','🗑'+(cnt.papelera?' '+cnt.papelera:''),tab==='papelera','#64748b',0.7);})()
     +'</div>'
     +searchBox
     +'<div id="bandeja_body">'+_bandejaBodyHtml()+'</div>';
@@ -17645,7 +17734,8 @@ function _tlEventos(o){
   o=o||{};var ev=[];
   (D.formulariosPendientes||[]).forEach(function(f){
     if(f.mode==='visto'||f.estado==='eliminado'||f.estado==='papelera')return;
-    if(o.colabId?(f.token!==o.colabId&&f.colabId!==o.colabId):!_formEsDeObra(f))return;
+    if(o.colabId&&f.token!==o.colabId&&f.colabId!==o.colabId)return;
+    if(!_formEsDeObra(f))return;
     ev.push({t:f.receivedAt||f.fecha||'',k:'form',f:f});
   });
   (D.mensajesColab||[]).forEach(function(m){
@@ -18089,7 +18179,7 @@ function _toastDeshacer(txt,deshacer){
 }
 // Ejecuta sin los avisos propios de cada función (el aviso lo da la ficha)
 function _sinToast(fn){var t=window.toast;window.toast=function(){};try{fn();}finally{window.toast=t;}}
-function _fichaRefrescar(){var pf=document.getElementById('carpetaM');if(pf&&pf.dataset.colab)openPerfilColab(pf.dataset.colab,pf.dataset.tab||'recibido');}
+function _fichaRefrescar(){var pf=document.getElementById('carpetaM');if(pf&&pf.dataset.colab)openPerfilColab(pf.dataset.colab,pf.dataset.tab||'recibido');else if(S.mod==='bandeja')renderBandejaBody();}
 // Cuando se cierra una ventana abierta desde la ficha, la ficha se pone al día
 function _alCerrar(idMo,fn){
   var n=0,iv=setInterval(function(){if(!document.getElementById(idMo)||++n>3600){clearInterval(iv);fn();}},500);
