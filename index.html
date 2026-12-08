@@ -1162,7 +1162,7 @@ async function _saveViaScript(){
       if(!res||!res.ok)throw new Error((res&&res.error)||'no se pudo guardar');
     }
     if(!res||!res.ok)throw new Error('los datos estaban ocupados, se reintenta');
-    GD._eqUlt={version:res.version,revs:limpio._revs};
+    GD._eqUlt={version:res.version,revs:limpio._revs};GD._eqFallas=0;
     D.lastSync=nw();
     if(_baseCargada){GD._basePrevia=_BASE;GD._revPend=rev;_fijarBaseTrasEscribir(limpio);}
     // A los segundos se relee para confirmar que nadie escribió encima
@@ -1173,8 +1173,16 @@ async function _saveViaScript(){
     if((GD._genCambio||0)===gen){GD._cambiosSinSubir=false;try{localStorage.removeItem('oc_pend_desde');}catch(_){}}
     updateSyncIndicator('ok');
     setTimeout(function(){processPendingImages().catch(function(){});},1500);
+    // Con sesión de Google, lo que sigue necesitando Google (carpetas de cada
+    // obra con JSON, TXT y ZIP; resúmenes; eliminados) se hace igual que antes
+    if(GD.accessToken){
+      if((D.eliminadosPend||[]).length)setTimeout(function(){_subirEliminados().catch(function(){});},1500);
+      _programarSistema();
+      if(!GD._lastResumen||(Date.now()-GD._lastResumen)>3600000){GD._lastResumen=Date.now();setTimeout(function(){_guardarResumenesObras().catch(function(e){console.warn('resumenes:',e);});},4000);}
+    }
   }catch(e){
     console.warn('Guardado por el script:',e);
+    GD._eqFallas=(GD._eqFallas||0)+1;
     GD._ultimoError={ts:nw(),msg:(e&&e.message)||String(e)};
     await saveToIDB().catch(function(){});
     updateSyncIndicator(GD._eqSinPermiso?'noauth':'error');
@@ -1378,6 +1386,11 @@ async function _saveToDriveImpl() {
     updateSyncIndicator('offline');
     return;
   }
+  // Auditoría punto 3: un solo camino para los datos. Con el equipo vinculado
+  // van siempre por el script (como el celular y DOT); Google queda para los
+  // TXT, ZIP y fotos. Si el script falla dos veces seguidas y hay sesión de
+  // Google, se guarda por Google para no frenar.
+  if (_eqOk() && (!GD.accessToken || (GD._eqFallas || 0) < 2)) return _saveViaScript();
   const ok = await ensureAuth();
   if (!ok) {
     if (_eqOk()) return _saveViaScript();
@@ -2079,16 +2092,20 @@ async function saveLogToDrive(){
 }
 
 async function loadFromDrive() {
-  const ok = await ensureAuth();
-  if (!ok) {
-    if (!_eqOk()) return null;
+  // Con el equipo vinculado se lee por el script; si falla y hay sesión de
+  // Google, se lee por Google.
+  if (_eqOk()) {
     try {
       const L = await _eqApi('sync_leer');
-      if (!L || !L.ok || !L.datos) return null;
-      GD._eqUlt = { version: L.version, revs: Array.isArray(L.datos._revs) ? L.datos._revs : [] };
-      return L.datos;
-    } catch (e) { console.warn('Lectura por el script:', e); return null; }
+      if (L && L.ok && L.datos) {
+        GD._eqUlt = { version: L.version, revs: Array.isArray(L.datos._revs) ? L.datos._revs : [] };
+        return L.datos;
+      }
+    } catch (e) { console.warn('Lectura por el script:', e); }
+    if (!GD.accessToken) return null;
   }
+  const ok = await ensureAuth();
+  if (!ok) return null;
   try {
     await ensureFolders();
     const fileId = await findMainFile();
@@ -2632,6 +2649,7 @@ function _subirPendienteAlSalir(){
 document.addEventListener('visibilitychange',function(){
   if(document.visibilityState==='hidden')_subirPendienteAlSalir();
   // Al volver a la pestaña (en segundo plano no se revisa): ¿cambió algo?
+  else if(navigator.onLine&&!GD._cedida&&!_isPinLocked()&&_eqOk())_eqRevisarCambios();
   else if(GD.accessToken&&navigator.onLine&&SYNC.method&&!GD._cedida&&!_isPinLocked())_oaRevisarCambios();
 });
 window.addEventListener('pagehide',_subirPendienteAlSalir);
@@ -17213,10 +17231,10 @@ else{_pantallaAcceso();setTimeout(_autoAutorizarSilencioso,300);}
 
   // ── Polling: sincronizar con Drive cada 30 seg para ver cambios de otros dispositivos
   setInterval(function(){
-    if(GD.accessToken&&navigator.onLine&&SYNC.method){
-      if(!document.hidden)_oaRevisarCambios();
-    } else if(!GD.accessToken&&navigator.onLine&&!document.hidden&&!GD._cedida&&!_isPinLocked()&&_eqOk()){
+    if(navigator.onLine&&!document.hidden&&!GD._cedida&&!_isPinLocked()&&_eqOk()){
       _eqRevisarCambios();
+    } else if(GD.accessToken&&navigator.onLine&&SYNC.method){
+      if(!document.hidden)_oaRevisarCambios();
     }
   },30000);
 })().catch(console.warn);
