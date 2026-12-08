@@ -391,10 +391,41 @@ function instalarRespaldoAutomatico() {
   completarZips();
 }
 
+// Auditoría punto 8 (una sola vez): las carpetas «💾 Backups» viejas que quedaron
+// dentro de cada obra (copias de mayo a octubre de TODOS los datos) se juntan en
+// 🗄️ Archivo viejo / 💾 Backups viejos de las obras, con el nombre de la obra.
+// No se borra nada. Las copias nuevas siguen en SISTEMA_GESTION_OBRAS/💾 Backups.
+function _ordenarBackupsViejos() {
+  var props = PropertiesService.getScriptProperties();
+  if (props.getProperty('backupsViejosOrdenados')) return;
+  var raices = DriveApp.getFoldersByName(CARPETA_SISTEMA);
+  if (!raices.hasNext()) return;
+  var raiz = raices.next();
+  var hijo = function (padre, nombre) { var it = padre.getFoldersByName(nombre); return it.hasNext() ? it.next() : padre.createFolder(nombre); };
+  var archivo = hijo(raiz, '🗄️ Archivo viejo');
+  var destino = hijo(archivo, '💾 Backups viejos de las obras');
+  var movidas = [], obras = raiz.getFolders();
+  while (obras.hasNext()) {
+    var obra = obras.next(), nom = obra.getName();
+    if (/^(💾|🗄|🗑|📊)/.test(nom)) continue;
+    var subs = obra.getFolders(), lista = [];
+    while (subs.hasNext()) { var s = subs.next(); if (s.getName().indexOf('💾 Backups') === 0) lista.push(s); }
+    lista.forEach(function (s) {
+      var extra = s.getName().replace('💾 Backups', '').trim();
+      s.moveTo(destino);
+      s.setName('💾 Backups — ' + nom + (extra ? ' ' + extra : ''));
+      movidas.push(nom);
+    });
+  }
+  props.setProperty('backupsViejosOrdenados', new Date().toISOString() + ' · ' + movidas.length + ' carpetas');
+  console.log('Backups viejos ordenados: ' + movidas.length + ' carpetas (' + movidas.join(', ') + ')');
+}
+
 function completarZips() {
   try { _dotDrenarConLock(); } catch (err) {}
   try { _syncRespaldoDiario(); } catch (err) { console.warn('respaldo diario: ' + err); }
   try { _syncArchivarLogs(); } catch (err) { console.warn('archivo de actividad: ' + err); }
+  try { _ordenarBackupsViejos(); } catch (err) { console.warn('backups viejos: ' + err); }
   var raices = DriveApp.getFoldersByName(CARPETA_SISTEMA);
   if (!raices.hasNext()) return;
   var obras = raices.next().getFolders(), props = PropertiesService.getScriptProperties(), inicio = Date.now();
