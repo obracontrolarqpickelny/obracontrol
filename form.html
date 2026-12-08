@@ -448,7 +448,7 @@ function _fusionarInbox(lista){
 }
 function _actualizarBadgeBandeja(){
   var _msgs=_sinDuplicados(INBOX_MSGS.filter(function(m){return m&&m.tipo!=='biblioteca'&&m.tipo!=='miobra';}));
-  var pend=_msgs.filter(function(m){return !_resuelto(m)||_chatNuevos(m)>0;}).length;
+  var pend=_msgs.filter(function(m){return !(m._archivos||[]).length&&_turnoF(m)==='toca';}).length;
   var cnt=$('count-bdj'),bdg=$('badge-bdj');
   if(cnt){
     cnt.textContent=pend;
@@ -868,7 +868,15 @@ function _moPintar(){
 function _moActualizarTab(){
   var r=_moDatos(),tb=$('tab-obra'),nav=document.querySelector('.nav3');if(!tb)return;
   tb.style.display=r?'':'none';
-  if(nav)nav.style.gridTemplateColumns='repeat('+(r?4:3)+',minmax(0,1fr))';
+  // El propietario: Mi obra · Charlas · Escribir (lo resuelto está en «Hechos»)
+  var prop=!!r&&!_moPrev,th=$('tab-hist');if(th)th.style.display=prop?'none':'';
+  var tbb=$('tab-bdj');if(tbb&&tbb.childNodes[1])tbb.childNodes[1].nodeValue=prop?'Charlas':'Recibido';
+  var tbc=$('tab-cargar');if(tbc){tbc.querySelector('.nav-ico').textContent=prop?'✏️':'➕';if(tbc.childNodes[1])tbc.childNodes[1].nodeValue=prop?'Escribir':'Cargar';}
+  ['mc-tar','mc-mat','mc-chk'].forEach(function(id){var b=$(id);if(b)b.style.display=prop?'none':'';});
+  var mt=document.querySelector('#pane-cargar .menu-tit');if(mt)mt.textContent=prop?'¿Qué le querés contar al estudio?':'¿Qué querés cargar?';
+  var mm=$('mc-msg');if(mm&&prop){mm.querySelector('.m-tit').textContent='Escribile al estudio';mm.querySelector('.m-sub').textContent='Consulta, idea o foto';}
+  var mv=$('mc-mov');if(mv&&prop){mv.querySelector('.m-tit').textContent='Avisar un pago';mv.querySelector('.m-sub').textContent='Lo que pagaste';}
+  if(nav)nav.style.gridTemplateColumns='repeat('+(r?(prop?3:4):3)+',minmax(0,1fr))';
   var c=$('count-obra');if(c){var n=r?_moNuevos(r):0;c.style.display=n?'':'none';c.textContent=n;}
   if(currentTab==='obra')_moPintar();
 }
@@ -1583,6 +1591,19 @@ function _bdjYaVi(ids){
   _guardarResp();renderBandeja();_enviarRespuestas(ids);
 }
 // ── Tarjeta resumida: tipo, fecha, título y contadores (fotos, mensajes…) ──
+// Turno de cada tema, mirado desde el que abre el link (misma regla que la ficha del estudio)
+function _turnoF(m){
+  var l=_chatAplica(m)?_chatLista(m):[],ult=l[l.length-1];
+  if(ult&&ult.de==='arq'&&_chatNuevos(m)>0)return 'toca'; // el estudio escribió y no lo vio
+  if(m.chatCerrado)return 'hecho';
+  if(_resuelto(m)){
+    var srv=['completado','aceptado','rechazado'].indexOf(m.estadoColab)>=0;
+    return srv?'hecho':'espera'; // lo marcó hecho acá y falta que el estudio lo vea
+  }
+  if(ult)return ult.de==='col'?'espera':'toca';
+  return 'toca';
+}
+function _hechosToggle(){try{localStorage.setItem('oc_hechos_ab',localStorage.getItem('oc_hechos_ab')==='1'?'0':'1');}catch(_){}renderBandeja();}
 function _cardResumen(msg){
   var isDone=INBOX_RESP[msg.id]&&INBOX_RESP[msg.id].done;
   var tLabel=(msg.notaId&&msg.tipo!=='tarea')?'📝 Nota':msg.comentarioId?'💬 Comentario':msg.movimientoId?'💰 Movimiento':(tipoLabels[msg.tipo]||msg.tipo);
@@ -1591,7 +1612,7 @@ function _cardResumen(msg){
   var e=msg._entidad||{};
   var tit=msg.comentarioId?(msg.nota||String(msg.titulo||'').replace(/^(💬|💬)\s*Comentario:\s*/,'')):String(msg.titulo||'').replace(/^💰\s*Movimiento:\s*/,'');
   var lista=_chatAplica(msg)?_chatLista(msg):[];
-  var nuevos=_chatAplica(msg)?_chatNuevos(msg):0;
+  var nuevos=_chatAplica(msg)&&_turnoF(msg)==='toca'?_chatNuevos(msg):0;
   var nFotos=(e.photos||[]).filter(function(p){return p&&p.url&&String(p.url).indexOf('data:')!==0;}).length+(msg._archivos||[]).filter(_bibEsImg).length;
   lista.forEach(function(c){nFotos+=(c.fotos||[]).length;});
   var chip=function(t,col,bg,bd){return '<span style="display:inline-flex;align-items:center;font-size:11px;font-weight:700;color:'+col+';background:'+bg+';'+(bd?'border:1px solid #e2e8f0;':'')+'border-radius:10px;padding:1px 8px;white-space:nowrap">'+t+'</span>';};
@@ -1781,24 +1802,25 @@ function renderBandeja(){
   vis.sort(ordF);
   h+=_bdjBarra(F,'bdj');
   var esAvisoArch=function(m){return (m._archivos||[]).length>0;};
-  var bloques=[
-    ['💬 Comentarios y notas',vis.filter(function(m){return (m.comentarioId||m.notaId)&&m.tipo!=='tarea';})],
-    ['__fotos__',vis.filter(esAvisoArch)],
-    ['📋 Tareas',vis.filter(function(m){return m.tipo==='tarea';})],
-    ['💰 Movimientos',vis.filter(function(m){return m.movimientoId;})],
-    ['✅ Checklists',vis.filter(function(m){return m.tipo==='checklist';})],
-    ['📦 Materiales',vis.filter(function(m){return m.tipo==='materiales';})],
-    ['📝 Otros avisos',vis.filter(function(m){return !m.comentarioId&&!m.notaId&&!m.movimientoId&&!esAvisoArch(m)&&['tarea','checklist','materiales'].indexOf(m.tipo)<0;})]
-  ];
-  var tit=function(t,n){return '<div style="font-size:12px;font-weight:800;color:#0f766e;margin:12px 2px 6px;letter-spacing:.2px">'+t+' ('+n+')</div>';};
-  bloques.forEach(function(b){
-    if(!b[1].length)return;
-    if(b[0]==='__fotos__'){h+=_bdjFotosHtml(b[1],F,_bibImgs,tit);return;}
-    h+=tit(b[0],b[1].length);
-    b[1].forEach(function(m){h+=_cardMsg(m);});
-  });
+  // Por turno, como en la ficha del estudio: 👋🏻 Te toca · ⏳ Le toca al estudio · ✅ Hechos
+  var visH=_resueltos.filter(function(m){return _bdjPasa(m,F);}).sort(ordF);
+  var todos=vis.concat(visH).filter(function(m){return !esAvisoArch(m);});
+  var grT=todos.filter(function(m){return _turnoF(m)==='toca';}),
+      grE=todos.filter(function(m){return _turnoF(m)==='espera';}),
+      grH=todos.filter(function(m){return _turnoF(m)==='hecho';});
+  var gtit=function(t,n,col,bg,extra){return '<div '+(extra||'')+' style="display:flex;align-items:center;gap:6px;margin:14px 2px 6px;'+(extra?'cursor:pointer;':'')+'"><span style="font-size:13px;font-weight:800;color:'+col+';background:'+bg+';border-radius:9px;padding:3px 10px">'+t+' ('+n+')</span></div>';};
+  if(grT.length){h+=gtit('👋🏻 Te toca',grT.length,'#b91c1c','#fee2e2');grT.forEach(function(m){h+=_cardMsg(m);});}
+  else if(todos.length)h+='<div style="text-align:center;padding:14px 8px;color:#15803d;font-weight:700;font-size:14px">Estás al día con el estudio 🎉</div>';
+  if(grE.length){h+=gtit('⏳ Le toca al estudio',grE.length,'#a16207','#fef3c7');grE.forEach(function(m){h+=_cardMsg(m);});}
+  var fotosAv=vis.concat(visH).filter(esAvisoArch);
+  if(fotosAv.length)h+=_bdjFotosHtml(fotosAv,F,_bibImgs,function(t,n){return gtit(t,n,'#0f766e','#ccfbf1');});
+  if(grH.length){
+    var hab=false;try{hab=localStorage.getItem('oc_hechos_ab')==='1';}catch(_){}
+    h+=gtit('✅ Hechos '+(hab?'▲':'▼'),grH.length,'#15803d','#dcfce7','onclick="_hechosToggle()"');
+    if(hab)grH.forEach(function(m){h+=_cardMsg(m);});
+  }
   if(sorted.length&&!vis.length)h+='<div class="empty-tab"><div class="e-icon">🔎</div><div class="e-txt">Nada coincide con la búsqueda o el período.</div></div>';
-  if(!sorted.length)h+='<div class="empty-tab"><div class="e-icon">✅</div><div class="e-txt">No tenés pendientes.</div>'+(_resueltos.length?'<div style="font-size:12px;color:var(--text3);margin-top:6px">Lo que resolviste está en <strong>Historial</strong>.</div>':'')+'</div>';
+
   // Respuestas que no llegaron a salir (sin conexión o sin servidor)
   var sinEnviar=Object.keys(INBOX_RESP).filter(function(k){return INBOX_RESP[k].done&&!INBOX_RESP[k].enviado;}).length;
   if(sinEnviar>0){
