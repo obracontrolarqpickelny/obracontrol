@@ -3521,6 +3521,7 @@ function _lsSave(){if(GD._cedida)return;
 }
 function sv(){
   if(GD._cedida)return;
+  try{_miObraProgramar();}catch(_){}
   // 1. Always save to localStorage (instant, synchronous fallback)
   try{localStorage.setItem(SK,JSON.stringify(D));}
   catch(e){
@@ -4383,7 +4384,7 @@ function _renderMatGroupCard(key,group,estado){
     h+='<div class="mt-8">';
     group.items.forEach(function(p){
       h+='<div style="padding:6px 0;border-bottom:1px solid var(--gray-ll)"><div class="matrow">';
-      h+='<div class="matrow-txt"><div class="ts fw6">'+(p.matNombre||'Sin nombre')+_alertTag(p)+_notaBadge('matIngresos',p.id,'observations')+_envioColabBadge(p.id)+'</div>';
+      h+='<div class="matrow-txt"><div class="ts fw6">'+(p.matNombre||'Sin nombre')+_alertTag(p)+_notaBadge('matIngresos',p.id,'observations')+_envioColabBadge(p.id)+_ojo('matIngresos',p)+'</div>';
       h+='<div class="txxs tc3 mt-2">'+(p.qty?p.qty+' '+(p.unit||''):'-')+(p.proveedor?' | '+esc(p.proveedor):'')+(p.fecha?' | '+fmts(p.fecha):'')+(p.fechaNecesaria?' | <span style="color:var(--orange)">📅 Necesario '+fmts(p.fechaNecesaria)+'</span>':'')+'</div>';
       h+='</div><div class="matrow-acts">';
       h+=_alertBtn('matIngresos',p.id,p.alerta);
@@ -7575,7 +7576,7 @@ function renderMatItems(){
       _existH+='<div style="padding:8px 0;border-bottom:1px solid #fde68a">';
       _existH+='<div class="matrow">';
       _existH+='<div class="matrow-txt">';
-      _existH+='<div class="ts fw6">'+(e.matNombre||mn&&mn.name||'Sin nombre')+_notaBadge('matIngresos',e.id,'observations')+'</div>';
+      _existH+='<div class="ts fw6">'+(e.matNombre||mn&&mn.name||'Sin nombre')+_notaBadge('matIngresos',e.id,'observations')+_ojo('matIngresos',e)+'</div>';
       _existH+='<div class="txxs tc3 mt-2">'+(e.qty?e.qty+' '+(e.unit||'u'):'-')+(e.fecha?' | '+fmts(e.fecha):'')+(e.proveedor?' | '+e.proveedor:'')+'</div>';
       if(mn&&mn.name!==e.matNombre)_existH+='<div class="txxs mt-1" style="color:var(--purple)">&#x1F4E6; '+mn.name+'</div>';
       if(e.visitaId){var _vn=D.visitas.find(function(v){return v.id===e.visitaId;});_existH+='<div class="txxs mt-1" style="color:var(--blue)">&#x26D3; <button class="link-tag" style="font-size:10px" onclick="_escudoToque();S.visitaDetail=\''+e.visitaId+'\';S.mod=\'visitas\';render();">'+(_vn?_vn.title:'Visita')+'</button></div>';}
@@ -7602,7 +7603,7 @@ function renderMatItems(){
       _apGrp.ungrouped.forEach(function(p){
       var mn=p.materialId?D.materiales.find(function(m){return m.id===p.materialId;}):null;
       _apedirH+='<div style="padding:8px 0;border-bottom:1px solid var(--gray-ll)"><div class="matrow">';
-      _apedirH+='<div class="matrow-txt"><div class="ts fw6">'+(p.matNombre||'Sin nombre')+_alertTag(p)+_notaBadge('matIngresos',p.id,'observations')+_envioColabBadge(p.id)+'</div>';
+      _apedirH+='<div class="matrow-txt"><div class="ts fw6">'+(p.matNombre||'Sin nombre')+_alertTag(p)+_notaBadge('matIngresos',p.id,'observations')+_envioColabBadge(p.id)+_ojo('matIngresos',p)+'</div>';
       _apedirH+='<div class="txxs tc3 mt-2">'+(p.qty?p.qty+' '+(p.unit||''):'-')+(p.proveedor?' | '+p.proveedor:'')+(p.fecha?' | '+fmts(p.fecha):'')+(p.fechaNecesaria?' | <span style="color:var(--orange)">📅 Necesario '+fmts(p.fechaNecesaria)+'</span>':'')+'</div>';
       if(mn)_apedirH+='<div class="txxs mt-2" style="color:var(--purple)">&#x1F4E6; '+mn.name+'</div>';
       if(p.sourceType==='formulario'&&p.cargadoPor)_apedirH+='<div class="txxs mt-1" style="color:#16a34a;font-weight:700">&#x1F464; '+esc(p.cargadoPor||p.sourceName||'')+(p.date?' · '+fmts(p.date):'')+'</div>';
@@ -7639,7 +7640,7 @@ function renderMatItems(){
       var mn=p.materialId?D.materiales.find(function(m){return m.id===p.materialId;}):null;
       _pedH+='<div style="padding:8px 0;border-bottom:1px solid var(--gray-ll)">';
       _pedH+='<div class="matrow">';
-      _pedH+='<div class="matrow-txt"><div class="ts fw6">'+(p.matNombre||'Sin nombre')+_alertTag(p)+_notaBadge('matIngresos',p.id,'observations')+_envioColabBadge(p.id)+'</div>';
+      _pedH+='<div class="matrow-txt"><div class="ts fw6">'+(p.matNombre||'Sin nombre')+_alertTag(p)+_notaBadge('matIngresos',p.id,'observations')+_envioColabBadge(p.id)+_ojo('matIngresos',p)+'</div>';
       _pedH+='<div class="txxs tc3 mt-2">'+p.qty+' '+(p.unit||'')+(p.proveedor?' | '+p.proveedor:'')+(p.fecha?' | '+fmts(p.fecha):'')+(p.fechaNecesaria?' | <span style="color:var(--orange)">📅 Necesario '+fmts(p.fechaNecesaria)+'</span>':'')+'</div>';
       if(mn) _pedH+='<div class="txxs mt-2" style="color:var(--purple)">&#x1F4E6; '+mn.name+'</div>';
       if(p.sourceType==='formulario'&&p.cargadoPor)_pedH+='<div class="txxs mt-1" style="color:#16a34a;font-weight:700">&#x1F464; '+esc(p.cargadoPor||p.sourceName||'')+(p.date?' · '+fmts(p.date):'')+'</div>';
@@ -7678,7 +7679,7 @@ function renderMatItems(){
       var mn=p.materialId?D.materiales.find(function(m){return m.id===p.materialId;}):null;
       _compH+='<div style="padding:8px 0;border-bottom:1px solid var(--gray-ll)">';
       _compH+='<div class="matrow">';
-      _compH+='<div class="matrow-txt"><div class="ts fw6">'+(p.matNombre||'Sin nombre')+_alertTag(p)+_notaBadge('matIngresos',p.id,'observations')+_envioColabBadge(p.id)+'</div>';
+      _compH+='<div class="matrow-txt"><div class="ts fw6">'+(p.matNombre||'Sin nombre')+_alertTag(p)+_notaBadge('matIngresos',p.id,'observations')+_envioColabBadge(p.id)+_ojo('matIngresos',p)+'</div>';
       _compH+='<div class="txxs tc3 mt-2">'+p.qty+' '+(p.unit||'')+(p.proveedor?' | '+p.proveedor:'')+((p.fechaCompra||p.fecha)?' | Comprado '+fmts(p.fechaCompra||p.fecha):'')+(p.fechaNecesaria?' | <span style="color:#0f766e">📅 Necesario '+fmts(p.fechaNecesaria)+'</span>':'')+'</div>';
       if(mn) _compH+='<div class="txxs mt-2" style="color:var(--purple)">&#x1F4E6; '+mn.name+'</div>';
       if(p.sourceType==='formulario'&&p.cargadoPor)_compH+='<div class="txxs mt-1" style="color:#16a34a;font-weight:700">&#x1F464; '+esc(p.cargadoPor||p.sourceName||'')+(p.date?' · '+fmts(p.date):'')+'</div>';
@@ -10507,6 +10508,7 @@ function _notaCard(n,conFecha){
       if(n.cuaderno&&n.cuaderno!==NOTA_CUADERNO_DEF)l+=pill('📒 '+esc(n.cuaderno),'#f1f5f9','#475569');
       if(n.personas&&!(n.tipo==='pendiente'&&_mismoResp(n.personas,n.responsable)))l+=pill('👥 '+esc(n.personas),'#eff6ff','#2563eb');
       l+=_chatBtns('notas',n);
+      l+=_ojo('notas',n);
       if(esDot)l+=pill('DOT','#f1f5f9','#64748b');
       if(n.fijada)l+='<span title="Fijada">📌</span>';
       if(hecha)l+=pill('✓ Hecha','#dcfce7','#16a34a');
@@ -13634,7 +13636,7 @@ function rEconomia(mc,p){
     return `<div class="card" id="eco_item_${item.id}" style="padding:12px;${_reintPad(item)}${_chatTinte("economia",item.id)}border-left:3px solid ${col};${item.id===S.ecoResalt?'outline:2px solid var(--cyan);':''}">${_reintegroStrip(item)}
       <div class="flex justify-between items-start mb-4">
         <div class="flex-1">
-          <div class="ts fw6">${item.concepto||'Sin concepto'}${item.auto==='ticket'?' <span title="Cargado con Ticket automático" style="font-size:9px;background:#ccfbf1;color:#0f766e;border-radius:3px;padding:1px 5px;font-weight:700;white-space:nowrap">🧾 Ticket automático</span>':''}${_rendirBadge(item)}${_notaBadge('economia',item.id,'detalle')}${_desdeNotaTag(item)}${_chatBtns('economia',item)}${item.interno?' <span style="font-size:9px;background:#f1f5f9;border-radius:3px;padding:1px 4px;color:#64748b;white-space:nowrap">&#x1F512; Priv.</span>':''}${(item.sourceType==='formulario'||_esDot)?' <span style="font-size:9px;background:#f0fdf4;border:1px solid #bbf7d0;border-radius:9px;padding:1px 6px;color:#16a34a;white-space:nowrap;display:inline-block;vertical-align:middle">'+(_esDot?'&#x1F4BB; DOT':'&#x1F464; '+(item.cargadoPor||item.sourceName||''))+'</span>':''}</div>
+          <div class="ts fw6">${item.concepto||'Sin concepto'}${item.auto==='ticket'?' <span title="Cargado con Ticket automático" style="font-size:9px;background:#ccfbf1;color:#0f766e;border-radius:3px;padding:1px 5px;font-weight:700;white-space:nowrap">🧾 Ticket automático</span>':''}${_rendirBadge(item)}${_notaBadge('economia',item.id,'detalle')}${_desdeNotaTag(item)}${_chatBtns('economia',item)}${_ojo('economia',item)}${item.interno?' <span style="font-size:9px;background:#f1f5f9;border-radius:3px;padding:1px 4px;color:#64748b;white-space:nowrap">&#x1F512; Priv.</span>':''}${(item.sourceType==='formulario'||_esDot)?' <span style="font-size:9px;background:#f0fdf4;border:1px solid #bbf7d0;border-radius:9px;padding:1px 6px;color:#16a34a;white-space:nowrap;display:inline-block;vertical-align:middle">'+(_esDot?'&#x1F4BB; DOT':'&#x1F464; '+(item.cargadoPor||item.sourceName||''))+'</span>':''}</div>
           <div class="txxs tc3 mt-2">${fmts(item.fecha||item.date)} | ${item.medioPago||''} ${item.proveedor?`| <strong>${item.proveedor}</strong>`:''} ${(item.rubro||_ecoItemTexto(item))?`<span style="background:#f1f5f9;border-radius:3px;padding:1px 5px;margin-left:2px;color:#475569">${item.rubro||'Sin rubro'}${_ecoItemTexto(item)?' / '+_ecoItemTexto(item):''}</span>`:''}</div>
         </div>
         <div class="fw8" style="color:${col};font-size:15px;flex-shrink:0;margin-left:8px">${sign}$${(parseFloat(item.monto)||0).toLocaleString('es-AR')}</div>
@@ -13869,7 +13871,7 @@ function renderEcoItems(){
     return `<div class="card" id="eco_item_${item.id}" style="padding:12px;${_reintPad(item)}${_chatTinte("economia",item.id)}border-left:3px solid ${col};${item.id===S.ecoResalt?'outline:2px solid var(--cyan);':''  }">${_reintegroStrip(item)}
       <div class="flex justify-between items-start mb-4">
         <div class="flex-1">
-          <div class="ts fw6">${item.concepto||'Sin concepto'}${item.auto==='ticket'?' <span title="Cargado con Ticket automático" style="font-size:9px;background:#ccfbf1;color:#0f766e;border-radius:3px;padding:1px 5px;font-weight:700;white-space:nowrap">🧾 Ticket automático</span>':''}${_rendirBadge(item)}${_notaBadge('economia',item.id,'detalle')}${_desdeNotaTag(item)}${_chatBtns('economia',item)}${item.interno?' <span style="font-size:9px;background:#f1f5f9;border-radius:3px;padding:1px 4px;color:#64748b;white-space:nowrap">&#x1F512; Priv.</span>':''}${(item.sourceType==='formulario'||_esDot)?' <span style="font-size:9px;background:#f0fdf4;border:1px solid #bbf7d0;border-radius:9px;padding:1px 6px;color:#16a34a;white-space:nowrap;display:inline-block;vertical-align:middle">'+(_esDot?'&#x1F4BB; DOT':'&#x1F464; '+(item.cargadoPor||item.sourceName||''))+'</span>':''}</div>
+          <div class="ts fw6">${item.concepto||'Sin concepto'}${item.auto==='ticket'?' <span title="Cargado con Ticket automático" style="font-size:9px;background:#ccfbf1;color:#0f766e;border-radius:3px;padding:1px 5px;font-weight:700;white-space:nowrap">🧾 Ticket automático</span>':''}${_rendirBadge(item)}${_notaBadge('economia',item.id,'detalle')}${_desdeNotaTag(item)}${_chatBtns('economia',item)}${_ojo('economia',item)}${item.interno?' <span style="font-size:9px;background:#f1f5f9;border-radius:3px;padding:1px 4px;color:#64748b;white-space:nowrap">&#x1F512; Priv.</span>':''}${(item.sourceType==='formulario'||_esDot)?' <span style="font-size:9px;background:#f0fdf4;border:1px solid #bbf7d0;border-radius:9px;padding:1px 6px;color:#16a34a;white-space:nowrap;display:inline-block;vertical-align:middle">'+(_esDot?'&#x1F4BB; DOT':'&#x1F464; '+(item.cargadoPor||item.sourceName||''))+'</span>':''}</div>
           <div class="txxs tc3 mt-2">${fmts(item.fecha||item.date)} | ${item.medioPago||''} ${item.proveedor?`| <strong>${item.proveedor}</strong>`:''} ${(item.rubro||_ecoItemTexto(item))?`<span style="background:#f1f5f9;border-radius:3px;padding:1px 5px;margin-left:2px;color:#475569">${item.rubro||'Sin rubro'}${_ecoItemTexto(item)?' / '+_ecoItemTexto(item):''}</span>`:''}</div>
         </div>
         <div class="fw8" style="color:${col};font-size:15px;flex-shrink:0;margin-left:8px">${sign}$${(parseFloat(item.monto)||0).toLocaleString('es-AR')}</div>
@@ -15253,6 +15255,8 @@ function openPerfilColab(colabId,tab){
   d.dataset.tab=tab;
   var _nNov=_colabNovedades(colabId),_nArch=0;try{_nArch=_bibliotecaColab(colabId).length;}catch(_){}
   var tabDefs=[{id:'recibido',label:'Ida y vuelta',n:_nNov,rojo:true},{id:'carpeta',label:'Archivos',n:_nArch}];
+  if(_esPropietario(co))tabDefs.push({id:'miobra',label:'🏠 Qué ve'});
+  if(tab==='miobra'&&!_esPropietario(co))tab='recibido';
   var h='<div class="mo-c" style="display:flex;flex-direction:column;max-height:90vh;'+(_reuso?'animation:none':'')+'">';
   h+='<div class="mo-h"><h3 style="display:flex;align-items:center;gap:10px;min-width:0">'+_avatar(co.name||co.email,_colabColor(colabId),36)+'<span style="min-width:0"><span style="display:block">'+esc(co.name||co.email||'?')+'</span>'+(co.role?'<span style="display:block;font-size:11px;font-weight:500;color:var(--text3)">'+esc(co.role)+'</span>':'')+'</span></h3><button class="tbtn" onclick="document.getElementById(\'carpetaM\').remove()">'+I.x+'</button></div>';
   // Pestañas en varias líneas si no entran (antes se cortaban con una barra de desplazamiento)
@@ -15266,6 +15270,8 @@ function openPerfilColab(colabId,tab){
 
   if(tab==='recibido'){
     h+=_resumenColabHtml(colabId,co);
+  } else if(tab==='miobra'){
+    h+=_miObraPanelHtml(colabId,co);
   } else if(tab==='carpeta'){
     // reuse carpeta render logic
     var cp=getCarpeta(colabId);var archivos=cp.archivos||[];
@@ -18973,6 +18979,122 @@ function _bibliotecaParaColab(colabId,pid){
     return {id:f.id,nombre:f.nombre,tipo:f.tipo,url:u,driveId:_cDriveId(u),descripcion:f.descripcion||'',titulo:f.titulo||'',fecha:f.fecha||'',de:f.de};
   }).filter(Boolean);
 }
+// ═══════ 👁 LO QUE VE EL PROPIETARIO («Mi obra» en su link) ═══════
+// Cada nota, movimiento o material lleva el ojito 👁: si está marcado, el
+// propietario lo ve en su link, ubicado por SU fecha (no por el día en que se
+// compartió). Lo privado 🔒 de Economía nunca viaja, aunque tenga el ojito.
+// El resumen viaja dentro de su bandeja como un mensaje especial ('_miObra'),
+// igual que la biblioteca: no hace falta cambiar el script de Google.
+function _esPropietario(co){return !!(co&&/^(cliente|propietario)$/i.test(String(co.role||'').trim()));}
+function _propietariosObra(pid){return (D.colaboradores||[]).filter(function(c){return c.projectId===pid&&_esPropietario(c)&&c.estado!=='revocado';});}
+function _ojo(tbl,it){
+  if(!it||!it.id)return '';
+  if(tbl==='economia'&&it.interno)return '';
+  var on=!!it.alPropietario;
+  return ' <button onclick="event.stopPropagation();_ojoToggle(\''+tbl+'\',\''+it.id+'\')" title="'+(on?'Lo ve el propietario. Tocá para dejar de compartirlo':'Compartir con el propietario')+'" style="border:1px solid '+(on?'#60a5fa':'var(--brd)')+';background:'+(on?'#dbeafe':'transparent')+';border-radius:9px;padding:0 6px;font-size:11px;line-height:18px;cursor:pointer;vertical-align:middle;white-space:nowrap;'+(on?'':'opacity:.5;filter:grayscale(1)')+'">👁'+(on?'<span style="font-size:9px;font-weight:800;color:#1d4ed8;margin-left:3px">Propietario</span>':'')+'</button>';
+}
+function _ojoToggle(tbl,id){
+  var it=(D[tbl]||[]).find(function(x){return x.id===id;});if(!it)return;
+  if(tbl==='economia'&&it.interno){toast('Es privado 🔒: nunca se comparte con el propietario','var(--red)',3000);return;}
+  it.alPropietario=!it.alPropietario;it.alPropietarioAt=it.alPropietario?nw():null;it.updatedAt=nw();
+  sv();render();
+  var hay=_propietariosObra(it.projectId||S.proj).length;
+  if(it.alPropietario)toast(hay?'👁 Lo ve el propietario, en su fecha':'👁 Marcado. Cargá al propietario en Colaboradores para que lo vea',hay?'#2563eb':'var(--orange)',3200);
+  else toast('Ya no lo ve el propietario','var(--text2)',2200);
+}
+function _miObraCfg(co){var c=(co&&co.miObra)||{};return {dinero:c.dinero!==false,tareas:c.tareas!==false,notas:c.notas!==false,materiales:c.materiales!==false,total:parseFloat(c.total)||0};}
+var _MO_EST={a_pedir:'Falta pedir',pedido:'Pedido',comprado:'Comprado',ingresado:'Llegó a obra',recibido:'Llegó a obra',existente:'En obra'};
+function _miObraArmar(co){
+  var pid=co.projectId,p=(D.projects||[]).find(function(x){return x.id===pid;})||{};
+  var cfg=_miObraCfg(co);
+  var dia=function(x){return String(x.fecha||x.date||'').slice(0,10);};
+  var porFecha=function(a,b){return String(b.f).localeCompare(String(a.f));};
+  var foto=function(ph){var u=typeof ph==='string'?ph:(ph&&ph.url);u=String(u||'');if(u.indexOf('http')!==0)return null;return {u:u,c:(ph&&ph.caption)||''};};
+  var r={v:1,obra:p.name||'',cfg:{dinero:cfg.dinero,tareas:cfg.tareas,notas:cfg.notas,materiales:cfg.materiales}};
+  var g=null;try{g=_avGeneral(p);}catch(_){}
+  r.avance=g?Math.round(g.pct):null;
+  if(cfg.tareas){
+    r.etapas=[];
+    try{_avItems(p).forEach(function(it){var a=(p.avance||{})[it]||{};if(a.pct!=null)r.etapas.push({n:it,pct:Math.round(+a.pct),f:a.fecha||''});});}catch(_){}
+  }
+  if(cfg.dinero){
+    var movs=(D.economia||[]).filter(function(e){return e.projectId===pid&&e.alPropietario&&!e.interno&&!e.deletedAt;});
+    var pag=0;movs.forEach(function(e){if(e.tipo==='ingreso')pag+=parseFloat(e.monto)||0;});
+    r.dinero={total:cfg.total,pagado:pag,movs:movs.map(function(e){return {f:dia(e),t:e.tipo==='ingreso'?'i':'e',c:e.concepto||'',m:parseFloat(e.monto)||0,mp:e.medioPago||'',r:e.rubro||''};}).sort(porFecha)};
+  }
+  if(cfg.notas){
+    r.notas=(D.notas||[]).filter(function(n){return n.projectId===pid&&n.alPropietario&&!n.deletedAt;}).map(function(n){
+      return {f:dia(n),ti:n.titulo||'',tx:String(n.texto||'').slice(0,1200),h:!!(typeof _notaHecha==='function'?_notaHecha(n):n.hecha),tp:n.tipo||'',fo:(n.photos||[]).filter(function(x){return x&&!x.deletedAt;}).map(foto).filter(Boolean).slice(0,8)};
+    }).sort(porFecha);
+  }
+  if(cfg.materiales){
+    r.mats=(D.matIngresos||[]).filter(function(m){return m.projectId===pid&&m.alPropietario&&!m.deletedAt;}).map(function(m){
+      return {f:dia(m),n:m.matNombre||'',q:m.qty||'',u:m.unit||'',e:_MO_EST[m.estado]||m.estado||''};
+    }).sort(porFecha);
+  }
+  // Lo último: lo más reciente de todo, por su fecha
+  var ult=[];
+  (r.notas||[]).forEach(function(n){ult.push({k:'n',f:n.f,t:n.ti||String(n.tx).split('\n')[0].slice(0,70)});});
+  ((r.dinero&&r.dinero.movs)||[]).forEach(function(m){ult.push({k:'d',f:m.f,t:(m.t==='i'?'Pago recibido':'Gasto')+(m.c?': '+m.c:'')});});
+  (r.mats||[]).forEach(function(m){ult.push({k:'m',f:m.f,t:m.n+' · '+m.e});});
+  r.ultimo=ult.sort(porFecha).slice(0,5);
+  return r;
+}
+function _miObraMsg(co){return {id:'_miObra',tipo:'miobra',titulo:'Mi obra',resumen:_miObraArmar(co),fechaEnvio:nw()};}
+// Se publica solo, unos segundos después de cada cambio, si algo cambió de verdad
+var _moT=null;
+function _miObraProgramar(){clearTimeout(_moT);_moT=setTimeout(_miObraPublicarTodo,5000);}
+function _miObraHash(s){var h=5381;for(var i=0;i<s.length;i++)h=((h<<5)+h+s.charCodeAt(i))>>>0;return String(h);}
+function _miObraPublicarTodo(){
+  try{
+    if(!SYNC.apiUrl||!SYNC.apiSecret)return;
+    (D.colaboradores||[]).forEach(function(co){
+      if(!_esPropietario(co)||co.estado==='revocado'||!co.projectId)return;
+      var h=_miObraHash(JSON.stringify(_miObraArmar(co))),k='oc_mo_'+co.id;
+      if(localStorage.getItem(k)===h)return;
+      localStorage.setItem(k,h);
+      _publicarBandejaColab(co.id,co.projectId);
+    });
+  }catch(_){}
+}
+// Pestaña «🏠 Qué ve» en la ficha del propietario
+function _miObraSet(colabId,campo,val){
+  var co=(D.colaboradores||[]).find(function(c){return c.id===colabId;});if(!co)return;
+  co.miObra=co.miObra||{};co.miObra[campo]=val;co.updatedAt=nw();sv();
+  openPerfilColab(colabId,'miobra');
+}
+function _miObraPanelHtml(colabId,co){
+  var cfg=_miObraCfg(co),r=_miObraArmar(co),nom=String(co.name||'el propietario').split(' ')[0];
+  var nMov=co.projectId?(D.economia||[]).filter(function(e){return e.projectId===co.projectId&&e.alPropietario&&!e.interno;}).length:0;
+  var fila=function(campo,ico,bg,tit,sub,n){var on=cfg[campo];
+    return '<div style="display:flex;align-items:center;gap:10px;padding:11px 0;border-bottom:1px solid var(--gray-ll)">'
+      +'<span style="width:36px;height:36px;border-radius:10px;background:'+bg+';display:inline-flex;align-items:center;justify-content:center;font-size:19px;flex-shrink:0">'+ico+'</span>'
+      +'<div style="flex:1;min-width:0"><div class="ts fw7">'+tit+(on&&n!=null?' <span class="txxs tc3" style="font-weight:600">· '+n+' compartido'+(n===1?'':'s')+'</span>':'')+'</div><div class="txxs tc3">'+sub+'</div></div>'
+      +'<button onclick="_miObraSet(\''+colabId+'\',\''+campo+'\','+(!on)+')" title="'+(on?'Lo ve':'No lo ve')+'" style="width:48px;height:28px;border-radius:14px;border:none;background:'+(on?'#16a34a':'#cbd5e1')+';position:relative;cursor:pointer;flex-shrink:0;padding:0"><span style="position:absolute;top:3px;'+(on?'right:3px':'left:3px')+';width:22px;height:22px;border-radius:50%;background:#fff;box-shadow:0 1px 3px #0003"></span></button></div>';};
+  var h='<div style="background:#eff6ff;border:1px solid #bfdbfe;border-radius:12px;padding:10px 12px;margin-bottom:10px" class="txs">🏠 '+esc(nom)+' ve <b>«Mi obra»</b> en su link: el avance y lo que marques con 👁 en Notas, Economía y Materiales, cada cosa en su fecha. Se actualiza solo.</div>';
+  h+=fila('dinero','💰','#dcfce7','Dinero','Sus pagos y el saldo · lo privado 🔒 nunca',nMov)
+    +fila('tareas','📋','#ede9fe','Avance por etapas','Del «Avance de obra» del Panel',(r.etapas||[]).length)
+    +fila('notas','📝','#dbeafe','Notas y fotos','Solo las marcadas con 👁',(r.notas||[]).length)
+    +fila('materiales','📦','#ffedd5','Materiales','Solo los marcados con 👁 · sin precios',(r.mats||[]).length);
+  if(cfg.dinero)h+='<div style="margin-top:12px"><label class="txs fw7">Monto total acordado con '+esc(nom)+'</label><div class="txxs tc3 mb-4">Para mostrarle cuánto pagó y cuánto falta. Si lo dejás vacío, ve solo lo pagado.</div>'
+    +'<input class="fi" type="number" inputmode="decimal" placeholder="Ej.: 50000000" value="'+(cfg.total||'')+'" onblur="_miObraSet(\''+colabId+'\',\'total\',parseFloat(this.value)||0)" style="margin:0"></div>';
+  h+='<button onclick="_miObraVistaPrevia(\''+colabId+'\')" style="width:100%;margin-top:14px;border:none;background:#2563eb;color:#fff;border-radius:12px;padding:12px;font-size:15px;font-weight:800;cursor:pointer">📱 Ver como la ve '+esc(nom)+'</button>';
+  if(!(SYNC.apiUrl&&SYNC.apiSecret))h+='<div class="txxs mt-8" style="color:var(--orange)">⚠ Sin servidor configurado no le llega nada.</div>';
+  return h;
+}
+// Vista previa: la misma pantalla que ve el propietario (la dibuja form.html)
+function _miObraVistaPrevia(colabId){
+  var co=(D.colaboradores||[]).find(function(c){return c.id===colabId;});if(!co)return;
+  var res=_miObraArmar(co);
+  var d=document.createElement('div');d.className='mo open';d.id='moPrevM';
+  d.innerHTML='<div class="mo-c" style="max-width:420px;padding:0;overflow:hidden;display:flex;flex-direction:column;height:90vh">'
+    +'<div class="mo-h" style="padding:10px 14px;margin:0"><h3 style="font-size:14px">📱 Así lo ve '+esc(String(co.name||'').split(' ')[0])+'</h3><button class="tbtn" onclick="document.getElementById(\'moPrevM\').remove()">'+I.x+'</button></div>'
+    +'<iframe id="moPrevF" src="form.html#miobra-preview" style="flex:1;border:none;width:100%"></iframe></div>';
+  document.body.appendChild(d);
+  var f=document.getElementById('moPrevF');
+  f.onload=function(){try{f.contentWindow.renderMiObraPreview(res,co.name||'');}catch(e){toast('No se pudo abrir la vista previa','var(--red)');}};
+}
+
 function _msgsColabEnriquecidos(colabId,pid){
   pid=pid||S.proj;
   var bib=_bibliotecaParaColab(colabId,pid),porId={};bib.forEach(function(f){porId[f.id]=f;});
@@ -18999,6 +19121,8 @@ function _msgsColabEnriquecidos(colabId,pid){
   // La biblioteca completa viaja como un mensaje especial que el formulario no
   // muestra como pendiente: el servidor la guarda tal cual, sin cambios.
   lista.push({id:'_biblioteca',tipo:'biblioteca',titulo:'Biblioteca',archivos:bib,fechaEnvio:nw()});
+  var _coMo=(D.colaboradores||[]).find(function(c){return c.id===colabId;});
+  if(_esPropietario(_coMo))lista.push(_miObraMsg(Object.assign({},_coMo,{projectId:pid})));
   return lista;
 }
 // Republica la biblioteca de cada colaborador cuando cambió (por ejemplo, al

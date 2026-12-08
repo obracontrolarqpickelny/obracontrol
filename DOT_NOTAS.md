@@ -51,6 +51,7 @@ Están en la lista **`notas`** del nivel principal, al lado de `tareas`, `econom
 | `hecha` | `true` cuando ya está hecha. |
 | `derivados` | Lo completa la app cuando la nota se pasa a tarea, checklist, movimiento o comentario. Dejarlo `[]`. |
 | `cargadoPor` | **Siempre `"dot"`**: así la nota se muestra con la pastilla 💻 DOT. |
+| `alPropietario` | `true` si Federico dijo que lo vea el propietario (👁). Si no, no lo pongas. Ver «Antes de asentar: las preguntas». |
 | `date`, `updatedAt` | Fecha y hora de ahora en ISO UTC. Al editar una nota, actualizá `updatedAt`. |
 
 ## Ya no hay comentarios: todo es nota
@@ -74,6 +75,24 @@ Los cuadernos de cada obra se guardan en la lista **`cuadernosNotas`**. Cada uno
 - **"Libro de obra"** es el cuaderno principal y no hace falta crearlo.
 - Si asentás una nota en un cuaderno que no figura en `cuadernosNotas`, igual aparece en la app. Para que quede creado aunque no tenga notas, agregalo también a esa lista.
 - Usá exactamente el mismo nombre en el campo `cuaderno` de la nota y en `nombre`.
+
+## Antes de asentar: las preguntas (hábito obligatorio)
+
+Cada vez que Federico te pida registrar algo (una nota, un movimiento de dinero o un material), **antes de escribir** hacele en **un solo mensaje** las preguntas que falten. No preguntes lo que ya dijo:
+
+1. **¿A qué rubro o ítem va?** (por ejemplo «Estructura», «Pisos»). Va en `rubro`.
+2. **Medio de pago** (solo si es dinero): efectivo, transferencia, cheque, tarjeta… Va en `medioPago`.
+3. **Proveedor** (si es dinero o material): va en `proveedor`.
+4. **¿Lo compartimos con el propietario? 👁** Si dice que sí, poné `"alPropietario": true` y `"alPropietarioAt"` con la hora de ahora en ISO.
+
+Reglas del 👁:
+
+- **Nunca** pongas `alPropietario` en un movimiento con `"interno": true` (privado 🔒). Si es privado, ni preguntes la 4: la app jamás lo muestra, aunque tenga la marca.
+- La `fecha` es la del hecho, no la de hoy. El propietario lo ve **ordenado por esa fecha**, entre lo demás; aunque se comparta días después, no sale último.
+- Si Federico pide compartir algo ya cargado, buscalo, poné `alPropietario: true`, `alPropietarioAt` y `updatedAt` con la hora de ahora, y no cambies la `fecha`.
+- Para dejar de compartir: `alPropietario: false` y `updatedAt` de ahora.
+
+Los movimientos van en la lista `economia` y los materiales en `matIngresos`; los mismos campos `alPropietario` y `alPropietarioAt` valen ahí.
 
 ## Cómo asentar
 
