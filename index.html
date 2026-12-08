@@ -11,6 +11,7 @@
 <meta name="theme-color" content="#D97706">
 <!-- Google Identity Services - loaded dynamically by drive layer -->
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400..800&family=Roboto:wght@400;500;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Color+Emoji&text=%F0%9F%AB%B5&display=swap" rel="stylesheet">
 <style>
 /* ═══════════════════════════════════════════════════
    ESTILOS GLOBALES — ObraControl Pro
@@ -31,7 +32,7 @@
 --bg:#f8f9fb;--white:#fff;--brd:#e2e8f0;--text:#0f172a;--text2:#334155;--text3:#64748b;
 --r:12px;--rs:8px;
 }
-body{font-family:'Roboto',system-ui,-apple-system,'Segoe UI',sans-serif;background:var(--bg);color:var(--text);-webkit-tap-highlight-color:transparent;overflow-x:hidden;font-size:14px}
+body{font-family:'Roboto',system-ui,-apple-system,'Segoe UI',sans-serif,'Noto Color Emoji';background:var(--bg);color:var(--text);-webkit-tap-highlight-color:transparent;overflow-x:hidden;font-size:14px}
 button{font-family:inherit;cursor:pointer;border:none}input,select,textarea{font-family:inherit}
 a{color:var(--blue);text-decoration:none}
 .topbar{position:sticky;top:0;z-index:100;background:var(--white);border-bottom:1px solid var(--brd);display:flex;align-items:center;gap:8px;padding:10px 16px;box-shadow:0 1px 3px #0001}
@@ -280,7 +281,7 @@ mark.oc-hl{background:#fde047;color:inherit;border-radius:3px;padding:0 1px}
    cada elemento (style="font-weight:800") se ajustan con los selectores
    [style*=…]. Para volver atrás, alcanza con borrar este bloque. */
 :root{--text:#1c2433;--text2:#3e4858;--text3:#6b7586;--brd:#e5e8ee}
-body{font-family:'Inter','Roboto',system-ui,-apple-system,'Segoe UI',sans-serif;line-height:1.45;
+body{font-family:'Inter','Roboto',system-ui,-apple-system,'Segoe UI',sans-serif,'Noto Color Emoji';line-height:1.45;
   -webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;text-rendering:optimizeLegibility;
   font-feature-settings:'cv11','ss01';letter-spacing:-.003em}
 .fw8,[style*="font-weight:800"],[style*="font-weight: 800"]{font-weight:680!important}
@@ -5031,7 +5032,7 @@ function _zocaloBandeja(){
   var partes=['Con '+n.quien.slice(0,3).join(', ')+(n.quien.length>3?' y '+(n.quien.length-3)+' más':'')];
   var titulo='Te toca responder '+(n.total>1?n.total+' temas':'1 tema');
   return '<div onclick="S.mod=\'bandeja\';S.bandejaTab=\'toca\';render()" style="cursor:pointer;background:linear-gradient(90deg,#0d9488,#2dd4bf);color:#fff;border-radius:10px;padding:11px 14px;margin-bottom:12px;display:flex;align-items:center;gap:11px;box-shadow:0 3px 12px #0d948850">'
-    +'<span style="font-size:21px;line-height:1">🏓</span>'
+    +'<span style="font-size:21px;line-height:1">🫵</span>'
     +'<div style="flex:1;min-width:0"><div style="font-size:15px;font-weight:800;line-height:1.2">'+titulo+'</div>'
     +'<div style="font-size:11px;opacity:.92;margin-top:1px">'+esc(partes.join(' · '))+' — tocá para ver</div></div>'
     +'<span style="font-size:20px;opacity:.85">&#x203A;</span></div>';
@@ -11617,7 +11618,7 @@ function _chatPintar(){
   var rec=existe&&_colabOrigen(ent)===c.colabId;
   var fecha=fmts((m&&m.fechaEnvio)||ent.date||ent.fecha||'')||'';
   var turno=m?_temaTurno({k:'msg',m:m,rec:rec}):'';
-  var pill={toca:['🏓 Te toca','#fef2f2','#b91c1c'],espera:['⏳ Le toca a '+nom,'#fffbeb','#92400e'],hecho:['✅ Hecho','#f0fdf4','#166534']}[turno];
+  var pill={toca:['🫵 Te toca','#fef2f2','#b91c1c'],espera:['⏳ Le toca a '+nom,'#fffbeb','#92400e'],hecho:['✅ Hecho','#f0fdf4','#166534']}[turno];
   var adj=window._chatAdj||[];
   var txPrev=(document.getElementById('chat_tx')||{}).value||'';
   var h='<div class="mo-c" style="max-width:560px;display:flex;flex-direction:column;max-height:92vh;padding:14px 14px 10px">';
@@ -14993,7 +14994,7 @@ function rColaboradores(mc,p){
 
 // Novedades de una persona: lo que espera que hagas vos
 function _colabNovedades(id){
-  // Lo mismo que el grupo «🏓 Te toca» de su ficha
+  // Lo mismo que el grupo «🫵 Te toca» de su ficha
   var n=_colabTurnos(id).toca;
   var cp=(D.carpetas||[]).find(function(c){return c.colabId===id&&c.projectId===S.proj;});
   return n+(((cp&&cp.archivos)||[]).filter(function(a){return a.subidoPor==='col'&&a.visto===false;}).length?1:0);
@@ -15004,7 +15005,7 @@ function _colabNovedadesTop(colabs){
   colabs.forEach(function(co){
     if(co.estado==='revocado')return;
     var n=_colabNovedades(co.id);if(!n)return;
-    h+='<div onclick="openPerfilColab(\''+co.id+'\',\'recibido\')" style="cursor:pointer;display:flex;align-items:center;gap:10px;background:#fef2f2;border:1px solid #fecaca;border-radius:12px;padding:12px 14px;margin-bottom:8px"><span style="min-width:26px;height:26px;border-radius:13px;background:#dc2626;color:#fff;font-weight:800;font-size:13px;display:flex;align-items:center;justify-content:center;padding:0 6px">'+n+'</span><div style="flex:1;font-size:14px;font-weight:700;color:#991b1b">🏓 Te toca con '+esc(co.name||'')+(n>1?' · '+n+' temas':'')+'</div><span style="font-size:13px;font-weight:700;color:#b91c1c">Ver →</span></div>';
+    h+='<div onclick="openPerfilColab(\''+co.id+'\',\'recibido\')" style="cursor:pointer;display:flex;align-items:center;gap:10px;background:#fef2f2;border:1px solid #fecaca;border-radius:12px;padding:12px 14px;margin-bottom:8px"><span style="min-width:26px;height:26px;border-radius:13px;background:#dc2626;color:#fff;font-weight:800;font-size:13px;display:flex;align-items:center;justify-content:center;padding:0 6px">'+n+'</span><div style="flex:1;font-size:14px;font-weight:700;color:#991b1b">🫵 Te toca con '+esc(co.name||'')+(n>1?' · '+n+' temas':'')+'</div><span style="font-size:13px;font-weight:700;color:#b91c1c">Ver →</span></div>';
   });
   return h;
 }
@@ -15017,7 +15018,7 @@ function _colabTarjeta(co,rev,acept){
   var linea=res.join(' · ')||'Todavía sin actividad';
   if(!rev){var _tt=_colabTurnos(id),_tot=_tt.toca+_tt.espera+_tt.hecho;
     if(_tot){n=_tt.toca;linea='<span style="display:flex;height:6px;border-radius:3px;overflow:hidden;margin-bottom:6px;background:var(--gray-ll)">'+(_tt.toca?'<span style="flex:'+_tt.toca+';background:#dc2626"></span>':'')+(_tt.espera?'<span style="flex:'+_tt.espera+';background:#f59e0b"></span>':'')+(_tt.hecho?'<span style="flex:'+_tt.hecho+';background:#16a34a"></span>':'')+'</span>'
-      +'<span style="display:flex;gap:10px;flex-wrap:wrap;font-size:13px"><span style="color:#b91c1c;font-weight:'+(_tt.toca?800:500)+'">🏓 '+_tt.toca+' te toca'+(_tt.toca===1?'':'n')+'</span><span style="color:#92400e">⏳ '+_tt.espera+' esperando</span><span style="color:#166534">✅ '+_tt.hecho+' hecho'+(_tt.hecho===1?'':'s')+'</span></span>';}}
+      +'<span style="display:flex;gap:10px;flex-wrap:wrap;font-size:13px"><span style="color:#b91c1c;font-weight:'+(_tt.toca?800:500)+'">🫵 '+_tt.toca+' te toca'+(_tt.toca===1?'':'n')+'</span><span style="color:#92400e">⏳ '+_tt.espera+' esperando</span><span style="color:#166534">✅ '+_tt.hecho+' hecho'+(_tt.hecho===1?'':'s')+'</span></span>';}}
   var estado=rev?'<span style="color:var(--red)">Dado de baja</span>':(acept?'':'<span style="color:var(--orange)">Invitación sin aceptar</span>');
   var sub=[co.role?esc(co.role):'',estado].filter(Boolean).join(' · ');
   var principal=rev?'':(acept
@@ -15025,7 +15026,7 @@ function _colabTarjeta(co,rev,acept){
     :'<button class="btn btn-s" style="flex:2;background:#16a34a;color:#fff;font-weight:700;justify-content:center;height:38px" onclick="shareFormColaborador(\''+id+'\')">Invitar por WhatsApp</button>');
   return '<div class="card" style="padding:14px;margin-bottom:10px'+(rev?';opacity:.65':'')+'">'
     +'<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;cursor:pointer" onclick="openPerfilColab(\''+id+'\')"><div style="min-width:0;display:flex;align-items:center;gap:10px">'+_avatar(co.name||co.email,_colabColor(id),38)+'<div style="min-width:0"><div style="font-size:16px;font-weight:800">'+esc(co.name||co.email||'Sin nombre')+'</div>'+(sub?'<div class="txxs tc3 mt-2">'+sub+'</div>':'')+'</div></div>'
-    +(n?'<span style="flex-shrink:0;background:#dc2626;color:#fff;border-radius:11px;padding:3px 9px;font-size:12px;font-weight:800">🏓 '+n+'</span>':'')+'</div>'
+    +(n?'<span style="flex-shrink:0;background:#dc2626;color:#fff;border-radius:11px;padding:3px 9px;font-size:12px;font-weight:800">🫵 '+n+'</span>':'')+'</div>'
     +'<div class="ts" style="margin:10px 0 12px;color:var(--text2)">'+linea+'</div>'
     +'<div style="display:flex;gap:6px">'+principal
     +'<button class="btn btn-sec btn-s" style="flex:1;justify-content:center;height:38px;font-weight:700" onclick="openPerfilColab(\''+id+'\')">Ver todo</button>'
@@ -17417,7 +17418,7 @@ function _bandejaBodyHtml(){
   return _bdjTocaHtml(q);
 }
 // ═══════ BANDEJA: una fila por persona, como una lista de chats ═══════
-// 🏓 Te toca: las personas con temas esperando tu respuesta (y los archivos
+// 🫵 Te toca: las personas con temas esperando tu respuesta (y los archivos
 // nuevos que subieron), con su última frase. Debajo, sus temas: tocás y se
 // abre el chat. Los que esperan respuesta de ellos quedan en gris.
 function _bdjIdsObra(){
@@ -17473,7 +17474,7 @@ function _bdjTocaHtml(q){
     // Fila de la persona
     h+='<div onclick="openPerfilColab(\''+p.id+'\')" style="display:flex;align-items:center;gap:11px;padding:12px;cursor:pointer">'+_avatar(p.co.name,cc,42)
       +'<div style="flex:1;min-width:0"><div style="display:flex;justify-content:space-between;gap:6px;align-items:baseline"><span style="font-size:15px;font-weight:800;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+esc(p.co.name||'Colaborador')+(p.co.role?'<span class="txxs tc3" style="font-weight:500"> · '+esc(p.co.role)+'</span>':'')+'</span><span class="txxs tc3" style="flex-shrink:0">'+esc(_bdjCuando(p.ult))+'</span></div>'
-      +'<div style="display:flex;justify-content:space-between;gap:6px;align-items:center;margin-top:2px"><span class="txs" style="color:var(--text2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0">'+(p.frase?esc(p.frase.de==='arq'?'Vos: ':'')+'«'+esc(p.frase.texto)+'»':'🏓 Te toca')+'</span>'
+      +'<div style="display:flex;justify-content:space-between;gap:6px;align-items:center;margin-top:2px"><span class="txs" style="color:var(--text2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0">'+(p.frase?esc(p.frase.de==='arq'?'Vos: ':'')+'«'+esc(p.frase.texto)+'»':'🫵 Te toca')+'</span>'
       +'<span style="flex-shrink:0;min-width:22px;height:22px;border-radius:11px;background:#dc2626;color:#fff;font-size:12px;font-weight:800;display:inline-flex;align-items:center;justify-content:center;padding:0 6px">'+n+'</span></div></div></div>';
     // Sus temas que te tocan
     h+='<div style="border-top:1px solid var(--gray-ll);margin-left:64px">';
@@ -17605,7 +17606,7 @@ function rBandeja(mc,p){
     +'<div style="display:flex;gap:6px;margin-bottom:12px">'
     +(function(){var _nt=_bdjTocaN(),on=tab==='toca';
       var b=function(id,txt,act,col,flex){return '<button onclick="S.bandejaTab=\''+id+'\';saveUIState();render()" style="flex:'+flex+';min-width:0;border:none;border-radius:10px;padding:9px 6px;font-size:14px;font-weight:800;cursor:pointer;white-space:nowrap;'+(act?'background:'+col+';color:#fff':'background:var(--gray-ll);color:var(--text2)')+'">'+txt+'</button>';};
-      return b('toca','🏓 Te toca'+(_nt?' <span style="background:'+(on?'rgba(255,255,255,.3)':'#dc2626')+';color:#fff;border-radius:10px;padding:0 7px;font-size:12px;margin-left:3px">'+_nt+'</span>':''),on,'#dc2626',2)
+      return b('toca','🫵 Te toca'+(_nt?' <span style="background:'+(on?'rgba(255,255,255,.3)':'#dc2626')+';color:#fff;border-radius:10px;padding:0 7px;font-size:12px;margin-left:3px">'+_nt+'</span>':''),on,'#dc2626',2)
         +b('historial','🕘 Historial',tab==='historial','#475569',1.4)
         +b('papelera','🗑'+(cnt.papelera?' '+cnt.papelera:''),tab==='papelera','#64748b',0.7);})()
     +'</div>'
@@ -18135,7 +18136,7 @@ function _tlDetalleMsg(m){
   return h?'<div class="mt-6" onclick="event.stopPropagation()">'+h+'</div>':'';
 }
 // ═══════ FICHA DEL COLABORADOR: un tema por ida y vuelta, con turno ═══════
-// 🏓 Te toca (la pelota está de tu lado) · ⏳ Le toca a él · ✅ Hechos.
+// 🫵 Te toca (la pelota está de tu lado) · ⏳ Le toca a él · ✅ Hechos.
 // Cada puntito es un mensaje (violeta vos, color del colaborador él). El
 // círculo marca hecho o lo deshace; en el teléfono también se desliza:
 // → hecho, ← papelera, siempre con «Deshacer».
@@ -18412,7 +18413,7 @@ function _resumenColabHtml(colabId,co){
     return '<button onclick="S.colabTurno=\''+v+'\';saveUIState();_fichaRefrescar()" style="flex:1;min-width:0;border:2px solid '+(on?col:'transparent')+';background:'+(on?col:claro)+';color:'+(on?'#fff':osc)+';border-radius:12px;padding:8px 4px;cursor:pointer;text-align:center">'
       +'<div style="font-size:18px;line-height:1">'+ico+'</div><div style="font-size:20px;font-weight:900;line-height:1.2">'+n+'</div><div style="font-size:11px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+lab+'</div></button>';};
   h+='<div style="display:flex;gap:6px;margin-bottom:10px">'
-    +tile('toca','🏓','Te toca',g.toca.length,'#dc2626','#fef2f2','#b91c1c')
+    +tile('toca','🫵','Te toca',g.toca.length,'#dc2626','#fef2f2','#b91c1c')
     +tile('espera','⏳','Le toca a '+esc(nom),g.espera.length,'#d97706','#fffbeb','#92400e')
     +tile('hecho','✅','Hechos',g.hecho.length,'#16a34a','#f0fdf4','#166534')+'</div>';
   // Elegir temas para el PDF
@@ -20502,7 +20503,10 @@ async function _foHuella(blob){
   return Array.from(new Uint8Array(d).slice(0,12)).map(function(b){return b.toString(16).padStart(2,'0');}).join('');
 }
 function _foTokenOk(){return !!(GD.accessToken&&GD.tokenExpiry&&GD.tokenExpiry-Date.now()>60000);}
-function _foAuth(){return Promise.race([Promise.resolve().then(function(){return ensureAuth(false);}).catch(function(){return false;}),new Promise(function(ok){setTimeout(function(){ok(false);},25000);})]);}
+// Siempre se llama desde un toque (Guardar, Subir ahora, Conectar): ahí sí se
+// puede abrir la ventana de Google. Antes no se permitía y en el teléfono, que
+// sincroniza por el script, las fotos de WhatsApp nunca encontraban Drive.
+function _foAuth(){return Promise.race([Promise.resolve().then(function(){GD._popupOk=true;return ensureAuth(false);}).catch(function(){return false;}).then(function(r){GD._popupOk=false;return r;}),new Promise(function(ok){setTimeout(function(){ok(false);},25000);})]);}
 function _foAut(){return {'Authorization':'Bearer '+GD.accessToken};}
 async function _foSubir(url,metodo,meta,blob,mime,alAvanzar){
   var ini=await fetchWithTimeout(url,{method:metodo,headers:Object.assign(_foAut(),{'Content-Type':'application/json; charset=UTF-8','X-Upload-Content-Type':mime,'X-Upload-Content-Length':String(blob.size)}),body:JSON.stringify(meta)},30000);
@@ -20700,7 +20704,7 @@ async function _foGuardarElegidos(){
     await _foGuardarMeta('ultimaObra',pid);
     _foPick=null;
     if(!conectado){
-      _foOverlay('<div class="ts" style="padding:6px;line-height:1.5"><b>Quedaron guardadas en este teléfono.</b><br>No pude conectarme con Drive. Se suben solas cuando abras la app con Drive conectado.</div><button class="btn btn-p btn-w mt-8" onclick="_foCerrar()">Entendido</button>');
+      _foOverlay('<div class="ts" style="padding:6px;line-height:1.5"><b>Quedaron guardadas en este teléfono.</b><br>No pude conectarme con Drive. Tocá «Conectar y subir» y elegí tu cuenta de Google; si no, se suben la próxima vez que Drive esté conectado.</div><button class="btn btn-p btn-w mt-8" style="background:#16a34a" onclick="_foSubirPendientes()">🔄 Conectar y subir</button><button class="btn btn-p btn-w mt-8" onclick="_foCerrar()">Entendido</button>');
       return;
     }
     await _foProcesar();
