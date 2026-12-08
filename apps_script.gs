@@ -787,6 +787,11 @@ function _syncPost(b) {
   if (!eq) return _json({ ok: false, sinPermiso: true, error: 'Este equipo no está vinculado.' });
   if (b.accion === 'sync_escribir') return _syncEscribir(b, eq);
   if (b.accion === 'sync_foto') return _syncFoto(b);
+  try {
+    if (b.accion === 'sync_fw_listar') return _syncFwListar(b);
+    if (b.accion === 'sync_fw_subir') return _syncFwSubir(b);
+    if (b.accion === 'sync_fw_bajar') return _syncFwBajar(b);
+  } catch (err) { return _json({ ok: false, error: String(err && err.message || err) }); }
   if (b.accion === 'sync_respaldar') return _json({ ok: true, respaldo: _syncRespaldarAhora(b.motivo) });
   return _json({ ok: false, error: 'Acción desconocida.' });
 }
@@ -811,6 +816,68 @@ function _syncEscribir(b, eq) {
   if (String(b.datos).length > 9.5 * 1024 * 1024) return _json({ ok: false, grande: true, error: 'Los datos superan lo que acepta el script.' });
   f.setContent(String(b.datos));
   return _json({ ok: true, version: _syncVersion(f) });
+}
+
+// ─── Fotos de WhatsApp por el script (sin la ventana de Google) ───────────
+// El teléfono sincroniza por el script y casi nunca tiene sesión de Google.
+// Estas tres acciones hacen lo mismo que la app hace con Google, en la carpeta
+// «📷 Fotos WhatsApp» de la obra y con los mismos datos (nombre, fecha,
+// appProperties), así se ven igual desde cualquier equipo.
+var FW_CAMPOS = 'id,name,mimeType,size,thumbnailLink,webViewLink,appProperties,createdTime';
+var FW_TOPE = 30 * 1024 * 1024;
+function _fwCarpeta(pid) {
+  var cache = CacheService.getScriptCache(), k = 'fw_' + pid, id = cache.get(k);
+  if (id) return id;
+  var d = _dotDatos(), p = (d.projects || []).filter(function (x) { return x.id === pid; })[0];
+  if (!p || !p.driveFolderId) throw new Error('La obra todavía no tiene carpeta en Drive.');
+  id = _carpeta(DriveApp.getFolderById(p.driveFolderId), SYNC_MODULOS.fotos).getId();
+  cache.put(k, id, 21600);
+  return id;
+}
+function _fwApi(url, op) {
+  op = op || {};
+  op.headers = op.headers || {};
+  op.headers.Authorization = 'Bearer ' + ScriptApp.getOAuthToken();
+  op.muteHttpExceptions = true;
+  var r = UrlFetchApp.fetch(url, op);
+  if (r.getResponseCode() >= 300) throw new Error('Drive ' + r.getResponseCode() + ': ' + r.getContentText().slice(0, 200));
+  return r;
+}
+function _syncFwListar(b) {
+  var fid = _fwCarpeta(String(b.pid || '')), todos = [], pag = '';
+  var q = "'" + fid + "' in parents and trashed=false and mimeType!='application/vnd.google-apps.folder'";
+  do {
+    var j = JSON.parse(_fwApi('https://www.googleapis.com/drive/v3/files?q=' + encodeURIComponent(q) + '&pageSize=1000&orderBy=name%20desc&fields=' + encodeURIComponent('nextPageToken,files(' + FW_CAMPOS + ')') + (pag ? '&pageToken=' + encodeURIComponent(pag) : '')).getContentText());
+    todos = todos.concat(j.files || []); pag = j.nextPageToken || '';
+  } while (pag);
+  return _json({ ok: true, fid: fid, files: todos });
+}
+function _syncFwSubir(b) {
+  var fid = _fwCarpeta(String(b.pid || ''));
+  var mime = String(b.mime || '');
+  if (!/^(image|video)\//.test(mime) || !b.b64) return _json({ ok: false, error: 'Falta el archivo.' });
+  var bytes = Utilities.base64Decode(String(b.b64).replace(/^data:[^,]*,/, ''));
+  if (bytes.length > FW_TOPE) return _json({ ok: false, error: 'Es muy pesado para subir por el servidor.' });
+  var meta = b.meta || {};
+  // Sólo se aceptan estos datos, y siempre en la carpeta de fotos de esa obra
+  var m = { name: String(meta.name || ('foto_' + Date.now())).slice(0, 200), parents: [fid], mimeType: mime, description: String(meta.description || '').slice(0, 2000), appProperties: meta.appProperties || {} };
+  if (meta.createdTime) m.createdTime = meta.createdTime;
+  if (meta.modifiedTime) m.modifiedTime = meta.modifiedTime;
+  var limite = 'oc' + Date.now().toString(36);
+  var ini = Utilities.newBlob('--' + limite + '\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n' + JSON.stringify(m) + '\r\n--' + limite + '\r\nContent-Type: ' + mime + '\r\n\r\n').getBytes();
+  var fin = Utilities.newBlob('\r\n--' + limite + '--').getBytes();
+  var r = _fwApi('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=' + encodeURIComponent(FW_CAMPOS), {
+    method: 'post', contentType: 'multipart/related; boundary=' + limite, payload: ini.concat(bytes, fin)
+  });
+  return _json({ ok: true, file: JSON.parse(r.getContentText()) });
+}
+function _syncFwBajar(b) {
+  var fid = _fwCarpeta(String(b.pid || '')), id = String(b.id || '');
+  var info = JSON.parse(_fwApi('https://www.googleapis.com/drive/v3/files/' + encodeURIComponent(id) + '?fields=parents,mimeType,size').getContentText());
+  if ((info.parents || []).indexOf(fid) < 0) return _json({ ok: false, error: 'Ese archivo no es de las fotos de la obra.' });
+  if (+info.size > FW_TOPE) return _json({ ok: false, error: 'Es muy pesado para bajar por el servidor.' });
+  var blob = _fwApi('https://www.googleapis.com/drive/v3/files/' + encodeURIComponent(id) + '?alt=media').getBlob();
+  return _json({ ok: true, mime: info.mimeType, b64: Utilities.base64Encode(blob.getBytes()) });
 }
 
 function _syncFoto(b) {

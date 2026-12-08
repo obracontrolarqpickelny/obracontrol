@@ -11,7 +11,6 @@
 <meta name="theme-color" content="#D97706">
 <!-- Google Identity Services - loaded dynamically by drive layer -->
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400..800&family=Roboto:wght@400;500;700&display=swap" rel="stylesheet">
-<link href="https://fonts.googleapis.com/css2?family=Noto+Color+Emoji&text=%F0%9F%AB%B5&display=swap" rel="stylesheet">
 <style>
 /* ═══════════════════════════════════════════════════
    ESTILOS GLOBALES — ObraControl Pro
@@ -32,7 +31,7 @@
 --bg:#f8f9fb;--white:#fff;--brd:#e2e8f0;--text:#0f172a;--text2:#334155;--text3:#64748b;
 --r:12px;--rs:8px;
 }
-body{font-family:'Roboto',system-ui,-apple-system,'Segoe UI',sans-serif,'Noto Color Emoji';background:var(--bg);color:var(--text);-webkit-tap-highlight-color:transparent;overflow-x:hidden;font-size:14px}
+body{font-family:'Roboto',system-ui,-apple-system,'Segoe UI',sans-serif;background:var(--bg);color:var(--text);-webkit-tap-highlight-color:transparent;overflow-x:hidden;font-size:14px}
 button{font-family:inherit;cursor:pointer;border:none}input,select,textarea{font-family:inherit}
 a{color:var(--blue);text-decoration:none}
 .topbar{position:sticky;top:0;z-index:100;background:var(--white);border-bottom:1px solid var(--brd);display:flex;align-items:center;gap:8px;padding:10px 16px;box-shadow:0 1px 3px #0001}
@@ -281,7 +280,7 @@ mark.oc-hl{background:#fde047;color:inherit;border-radius:3px;padding:0 1px}
    cada elemento (style="font-weight:800") se ajustan con los selectores
    [style*=…]. Para volver atrás, alcanza con borrar este bloque. */
 :root{--text:#1c2433;--text2:#3e4858;--text3:#6b7586;--brd:#e5e8ee}
-body{font-family:'Inter','Roboto',system-ui,-apple-system,'Segoe UI',sans-serif,'Noto Color Emoji';line-height:1.45;
+body{font-family:'Inter','Roboto',system-ui,-apple-system,'Segoe UI',sans-serif;line-height:1.45;
   -webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;text-rendering:optimizeLegibility;
   font-feature-settings:'cv11','ss01';letter-spacing:-.003em}
 .fw8,[style*="font-weight:800"],[style*="font-weight: 800"]{font-weight:680!important}
@@ -1082,7 +1081,7 @@ async function _rescueBase64BeforeSync(){
   //    Drive, así que en otro dispositivo —o si se perdía el celular— el
   //    documento no existía. Se sube a la carpeta Documentos y se guarda su
   //    link; la copia local se conserva para verlo sin conexión.
-  if(GD.online&&GD.accessToken){
+  if(GD.online&&_hayNube()){
     var _docs=(D.documentos||[]).filter(function(d){
       return d&&d.projectId&&!d.driveId&&!d._subiendo&&typeof d.fileData==='string'&&d.fileData.indexOf('data:')===0;
     });
@@ -1090,8 +1089,8 @@ async function _rescueBase64BeforeSync(){
       var _d=_docs[_di];
       _d._subiendo=true;
       try{
-        var _dFid=await carpetaObra(_d.projectId,'documentos');
-        var _r=await uploadImageToDrive(_d.fileData,'doc_'+(_d.fileName||_d.name||_d.id),_dFid,_d.projectId);
+        var _dFid=GD.accessToken?await carpetaObra(_d.projectId,'documentos'):null;
+        var _r=await uploadImageToDrive(_d.fileData,'doc_'+(_d.fileName||_d.name||_d.id),_dFid,_d.projectId,'documentos');
         if(_r&&_r.driveId){
           _d.driveId=_r.driveId;
           _d.url=(_d.fileData.indexOf('data:image')===0)?_r.url:_r.viewUrl;
@@ -5032,7 +5031,7 @@ function _zocaloBandeja(){
   var partes=['Con '+n.quien.slice(0,3).join(', ')+(n.quien.length>3?' y '+(n.quien.length-3)+' más':'')];
   var titulo='Te toca responder '+(n.total>1?n.total+' temas':'1 tema');
   return '<div onclick="S.mod=\'bandeja\';S.bandejaTab=\'toca\';render()" style="cursor:pointer;background:linear-gradient(90deg,#0d9488,#2dd4bf);color:#fff;border-radius:10px;padding:11px 14px;margin-bottom:12px;display:flex;align-items:center;gap:11px;box-shadow:0 3px 12px #0d948850">'
-    +'<span style="font-size:21px;line-height:1">🫵</span>'
+    +'<span style="font-size:21px;line-height:1">👋🏻</span>'
     +'<div style="flex:1;min-width:0"><div style="font-size:15px;font-weight:800;line-height:1.2">'+titulo+'</div>'
     +'<div style="font-size:11px;opacity:.92;margin-top:1px">'+esc(partes.join(' · '))+' — tocá para ver</div></div>'
     +'<span style="font-size:20px;opacity:.85">&#x203A;</span></div>';
@@ -9566,16 +9565,16 @@ async function saveDocF(){
     }
     // Intentar subir a Drive en carpeta Documentos
     const _docFid=GD.moduleFolders[S.proj+'_documentos']||null;
-    if(GD.online && GD.accessToken && S.proj && file.type.startsWith('image/')){
+    if(GD.online && _hayNube() && S.proj && (file.type.startsWith('image/')||fileSizeMB<=15)){
       let _b64=null;
       try{
         _b64=await new Promise(res=>{const r=new FileReader();r.onload=e=>res(e.target.result);r.readAsDataURL(file);});
-        const result=await uploadImageToDrive(_b64,'doc_'+uid()+'_'+file.name,_docFid,S.proj);
-        if(result&&result.url){ doc.url=result.url; doc.driveId=result.driveId; }
+        const result=await uploadImageToDrive(_b64,'doc_'+uid()+'_'+file.name,_docFid,S.proj,'documentos');
+        if(result&&result.url){ doc.url=file.type.startsWith('image/')?result.url:(result.viewUrl||result.url); doc.driveId=result.driveId; }
       }catch(e){}
       // Si la subida fallaba, la imagen se perdía y el documento quedaba "sin
       // archivo". Ahora se guarda en el dispositivo y la sincronización la sube.
-      if(!doc.driveId&&_b64&&fileSizeMB<=5){ doc.fileData=_b64; doc.url=_b64; }
+      if(!doc.driveId&&_b64&&fileSizeMB<=5){ doc.fileData=_b64; if(file.type.startsWith('image/'))doc.url=_b64; }
     } else {
       // Guardar base64 solo si < 5 MB
       if(fileSizeMB <= 5){
@@ -11618,7 +11617,7 @@ function _chatPintar(){
   var rec=existe&&_colabOrigen(ent)===c.colabId;
   var fecha=fmts((m&&m.fechaEnvio)||ent.date||ent.fecha||'')||'';
   var turno=m?_temaTurno({k:'msg',m:m,rec:rec}):'';
-  var pill={toca:['🫵 Te toca','#fef2f2','#b91c1c'],espera:['⏳ Le toca a '+nom,'#fffbeb','#92400e'],hecho:['✅ Hecho','#f0fdf4','#166534']}[turno];
+  var pill={toca:['👋🏻 Te toca','#fef2f2','#b91c1c'],espera:['⏳ Le toca a '+nom,'#fffbeb','#92400e'],hecho:['✅ Hecho','#f0fdf4','#166534']}[turno];
   var adj=window._chatAdj||[];
   var txPrev=(document.getElementById('chat_tx')||{}).value||'';
   var h='<div class="mo-c" style="max-width:560px;display:flex;flex-direction:column;max-height:92vh;padding:14px 14px 10px">';
@@ -14994,7 +14993,7 @@ function rColaboradores(mc,p){
 
 // Novedades de una persona: lo que espera que hagas vos
 function _colabNovedades(id){
-  // Lo mismo que el grupo «🫵 Te toca» de su ficha
+  // Lo mismo que el grupo «👋🏻 Te toca» de su ficha
   var n=_colabTurnos(id).toca;
   var cp=(D.carpetas||[]).find(function(c){return c.colabId===id&&c.projectId===S.proj;});
   return n+(((cp&&cp.archivos)||[]).filter(function(a){return a.subidoPor==='col'&&a.visto===false;}).length?1:0);
@@ -15005,7 +15004,7 @@ function _colabNovedadesTop(colabs){
   colabs.forEach(function(co){
     if(co.estado==='revocado')return;
     var n=_colabNovedades(co.id);if(!n)return;
-    h+='<div onclick="openPerfilColab(\''+co.id+'\',\'recibido\')" style="cursor:pointer;display:flex;align-items:center;gap:10px;background:#fef2f2;border:1px solid #fecaca;border-radius:12px;padding:12px 14px;margin-bottom:8px"><span style="min-width:26px;height:26px;border-radius:13px;background:#dc2626;color:#fff;font-weight:800;font-size:13px;display:flex;align-items:center;justify-content:center;padding:0 6px">'+n+'</span><div style="flex:1;font-size:14px;font-weight:700;color:#991b1b">🫵 Te toca con '+esc(co.name||'')+(n>1?' · '+n+' temas':'')+'</div><span style="font-size:13px;font-weight:700;color:#b91c1c">Ver →</span></div>';
+    h+='<div onclick="openPerfilColab(\''+co.id+'\',\'recibido\')" style="cursor:pointer;display:flex;align-items:center;gap:10px;background:#fef2f2;border:1px solid #fecaca;border-radius:12px;padding:12px 14px;margin-bottom:8px"><span style="min-width:26px;height:26px;border-radius:13px;background:#dc2626;color:#fff;font-weight:800;font-size:13px;display:flex;align-items:center;justify-content:center;padding:0 6px">'+n+'</span><div style="flex:1;font-size:14px;font-weight:700;color:#991b1b">👋🏻 Te toca con '+esc(co.name||'')+(n>1?' · '+n+' temas':'')+'</div><span style="font-size:13px;font-weight:700;color:#b91c1c">Ver →</span></div>';
   });
   return h;
 }
@@ -15018,7 +15017,7 @@ function _colabTarjeta(co,rev,acept){
   var linea=res.join(' · ')||'Todavía sin actividad';
   if(!rev){var _tt=_colabTurnos(id),_tot=_tt.toca+_tt.espera+_tt.hecho;
     if(_tot){n=_tt.toca;linea='<span style="display:flex;height:6px;border-radius:3px;overflow:hidden;margin-bottom:6px;background:var(--gray-ll)">'+(_tt.toca?'<span style="flex:'+_tt.toca+';background:#dc2626"></span>':'')+(_tt.espera?'<span style="flex:'+_tt.espera+';background:#f59e0b"></span>':'')+(_tt.hecho?'<span style="flex:'+_tt.hecho+';background:#16a34a"></span>':'')+'</span>'
-      +'<span style="display:flex;gap:10px;flex-wrap:wrap;font-size:13px"><span style="color:#b91c1c;font-weight:'+(_tt.toca?800:500)+'">🫵 '+_tt.toca+' te toca'+(_tt.toca===1?'':'n')+'</span><span style="color:#92400e">⏳ '+_tt.espera+' esperando</span><span style="color:#166534">✅ '+_tt.hecho+' hecho'+(_tt.hecho===1?'':'s')+'</span></span>';}}
+      +'<span style="display:flex;gap:10px;flex-wrap:wrap;font-size:13px"><span style="color:#b91c1c;font-weight:'+(_tt.toca?800:500)+'">👋🏻 '+_tt.toca+' te toca'+(_tt.toca===1?'':'n')+'</span><span style="color:#92400e">⏳ '+_tt.espera+' esperando</span><span style="color:#166534">✅ '+_tt.hecho+' hecho'+(_tt.hecho===1?'':'s')+'</span></span>';}}
   var estado=rev?'<span style="color:var(--red)">Dado de baja</span>':(acept?'':'<span style="color:var(--orange)">Invitación sin aceptar</span>');
   var sub=[co.role?esc(co.role):'',estado].filter(Boolean).join(' · ');
   var principal=rev?'':(acept
@@ -15026,7 +15025,7 @@ function _colabTarjeta(co,rev,acept){
     :'<button class="btn btn-s" style="flex:2;background:#16a34a;color:#fff;font-weight:700;justify-content:center;height:38px" onclick="shareFormColaborador(\''+id+'\')">Invitar por WhatsApp</button>');
   return '<div class="card" style="padding:14px;margin-bottom:10px'+(rev?';opacity:.65':'')+'">'
     +'<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;cursor:pointer" onclick="openPerfilColab(\''+id+'\')"><div style="min-width:0;display:flex;align-items:center;gap:10px">'+_avatar(co.name||co.email,_colabColor(id),38)+'<div style="min-width:0"><div style="font-size:16px;font-weight:800">'+esc(co.name||co.email||'Sin nombre')+'</div>'+(sub?'<div class="txxs tc3 mt-2">'+sub+'</div>':'')+'</div></div>'
-    +(n?'<span style="flex-shrink:0;background:#dc2626;color:#fff;border-radius:11px;padding:3px 9px;font-size:12px;font-weight:800">🫵 '+n+'</span>':'')+'</div>'
+    +(n?'<span style="flex-shrink:0;background:#dc2626;color:#fff;border-radius:11px;padding:3px 9px;font-size:12px;font-weight:800">👋🏻 '+n+'</span>':'')+'</div>'
     +'<div class="ts" style="margin:10px 0 12px;color:var(--text2)">'+linea+'</div>'
     +'<div style="display:flex;gap:6px">'+principal
     +'<button class="btn btn-sec btn-s" style="flex:1;justify-content:center;height:38px;font-weight:700" onclick="openPerfilColab(\''+id+'\')">Ver todo</button>'
@@ -17229,7 +17228,7 @@ else{_pantallaAcceso();setTimeout(_autoAutorizarSilencioso,300);}
   else window._arranqueDrive();
 
   // Process any pending image uploads
-  if(navigator.onLine&&GD.accessToken){
+  if(navigator.onLine&&(GD.accessToken||_eqOk())){
     await processPendingImages();
   }
 
@@ -17418,7 +17417,7 @@ function _bandejaBodyHtml(){
   return _bdjTocaHtml(q);
 }
 // ═══════ BANDEJA: una fila por persona, como una lista de chats ═══════
-// 🫵 Te toca: las personas con temas esperando tu respuesta (y los archivos
+// 👋🏻 Te toca: las personas con temas esperando tu respuesta (y los archivos
 // nuevos que subieron), con su última frase. Debajo, sus temas: tocás y se
 // abre el chat. Los que esperan respuesta de ellos quedan en gris.
 function _bdjIdsObra(){
@@ -17474,7 +17473,7 @@ function _bdjTocaHtml(q){
     // Fila de la persona
     h+='<div onclick="openPerfilColab(\''+p.id+'\')" style="display:flex;align-items:center;gap:11px;padding:12px;cursor:pointer">'+_avatar(p.co.name,cc,42)
       +'<div style="flex:1;min-width:0"><div style="display:flex;justify-content:space-between;gap:6px;align-items:baseline"><span style="font-size:15px;font-weight:800;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+esc(p.co.name||'Colaborador')+(p.co.role?'<span class="txxs tc3" style="font-weight:500"> · '+esc(p.co.role)+'</span>':'')+'</span><span class="txxs tc3" style="flex-shrink:0">'+esc(_bdjCuando(p.ult))+'</span></div>'
-      +'<div style="display:flex;justify-content:space-between;gap:6px;align-items:center;margin-top:2px"><span class="txs" style="color:var(--text2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0">'+(p.frase?esc(p.frase.de==='arq'?'Vos: ':'')+'«'+esc(p.frase.texto)+'»':'🫵 Te toca')+'</span>'
+      +'<div style="display:flex;justify-content:space-between;gap:6px;align-items:center;margin-top:2px"><span class="txs" style="color:var(--text2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0">'+(p.frase?esc(p.frase.de==='arq'?'Vos: ':'')+'«'+esc(p.frase.texto)+'»':'👋🏻 Te toca')+'</span>'
       +'<span style="flex-shrink:0;min-width:22px;height:22px;border-radius:11px;background:#dc2626;color:#fff;font-size:12px;font-weight:800;display:inline-flex;align-items:center;justify-content:center;padding:0 6px">'+n+'</span></div></div></div>';
     // Sus temas que te tocan
     h+='<div style="border-top:1px solid var(--gray-ll);margin-left:64px">';
@@ -17606,7 +17605,7 @@ function rBandeja(mc,p){
     +'<div style="display:flex;gap:6px;margin-bottom:12px">'
     +(function(){var _nt=_bdjTocaN(),on=tab==='toca';
       var b=function(id,txt,act,col,flex){return '<button onclick="S.bandejaTab=\''+id+'\';saveUIState();render()" style="flex:'+flex+';min-width:0;border:none;border-radius:10px;padding:9px 6px;font-size:14px;font-weight:800;cursor:pointer;white-space:nowrap;'+(act?'background:'+col+';color:#fff':'background:var(--gray-ll);color:var(--text2)')+'">'+txt+'</button>';};
-      return b('toca','🫵 Te toca'+(_nt?' <span style="background:'+(on?'rgba(255,255,255,.3)':'#dc2626')+';color:#fff;border-radius:10px;padding:0 7px;font-size:12px;margin-left:3px">'+_nt+'</span>':''),on,'#dc2626',2)
+      return b('toca','👋🏻 Te toca'+(_nt?' <span style="background:'+(on?'rgba(255,255,255,.3)':'#dc2626')+';color:#fff;border-radius:10px;padding:0 7px;font-size:12px;margin-left:3px">'+_nt+'</span>':''),on,'#dc2626',2)
         +b('historial','🕘 Historial',tab==='historial','#475569',1.4)
         +b('papelera','🗑'+(cnt.papelera?' '+cnt.papelera:''),tab==='papelera','#64748b',0.7);})()
     +'</div>'
@@ -18136,7 +18135,7 @@ function _tlDetalleMsg(m){
   return h?'<div class="mt-6" onclick="event.stopPropagation()">'+h+'</div>':'';
 }
 // ═══════ FICHA DEL COLABORADOR: un tema por ida y vuelta, con turno ═══════
-// 🫵 Te toca (la pelota está de tu lado) · ⏳ Le toca a él · ✅ Hechos.
+// 👋🏻 Te toca (la pelota está de tu lado) · ⏳ Le toca a él · ✅ Hechos.
 // Cada puntito es un mensaje (violeta vos, color del colaborador él). El
 // círculo marca hecho o lo deshace; en el teléfono también se desliza:
 // → hecho, ← papelera, siempre con «Deshacer».
@@ -18413,7 +18412,7 @@ function _resumenColabHtml(colabId,co){
     return '<button onclick="S.colabTurno=\''+v+'\';saveUIState();_fichaRefrescar()" style="flex:1;min-width:0;border:2px solid '+(on?col:'transparent')+';background:'+(on?col:claro)+';color:'+(on?'#fff':osc)+';border-radius:12px;padding:8px 4px;cursor:pointer;text-align:center">'
       +'<div style="font-size:18px;line-height:1">'+ico+'</div><div style="font-size:20px;font-weight:900;line-height:1.2">'+n+'</div><div style="font-size:11px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+lab+'</div></button>';};
   h+='<div style="display:flex;gap:6px;margin-bottom:10px">'
-    +tile('toca','🫵','Te toca',g.toca.length,'#dc2626','#fef2f2','#b91c1c')
+    +tile('toca','👋🏻','Te toca',g.toca.length,'#dc2626','#fef2f2','#b91c1c')
     +tile('espera','⏳','Le toca a '+esc(nom),g.espera.length,'#d97706','#fffbeb','#92400e')
     +tile('hecho','✅','Hechos',g.hecho.length,'#16a34a','#f0fdf4','#166534')+'</div>';
   // Elegir temas para el PDF
@@ -20502,6 +20501,20 @@ async function _foHuella(blob){
   var d=await crypto.subtle.digest('SHA-256',_foUnir([new Uint8Array(inicio),extra]));
   return Array.from(new Uint8Array(d).slice(0,12)).map(function(b){return b.toString(16).padStart(2,'0');}).join('');
 }
+// Sin sesión de Google pero con el equipo vinculado: las fotos de WhatsApp van
+// por el script (listar, subir y bajar), igual que los datos.
+function _foScript(){return !_foTokenOk()&&_eqOk();}
+function _foPuede(){return _foTokenOk()||_eqOk();}
+function _foB64(blob){return new Promise(function(ok,mal){var r=new FileReader();r.onload=function(){ok(String(r.result).replace(/^data:[^,]*,/,''));};r.onerror=function(){mal(r.error);};r.readAsDataURL(blob);});}
+function _foDeB64(b64,mime){var bin=atob(b64),u=new Uint8Array(bin.length);for(var i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);return new Blob([u],{type:mime||'application/octet-stream'});}
+function _foPidDe(id){for(var k in _foCache){var l=_foCache[k];for(var i=0;l&&i<l.length;i++)if(l[i].id===id)return k;}return null;}
+async function _foBajar(id,pid){
+  if(_foTokenOk()){var r=await fetchWithTimeout(FO_API+'/'+id+'?alt=media',{headers:_foAut()},300000);if(!r.ok)throw new Error('Drive '+r.status);return await r.blob();}
+  if(!_eqOk())throw new Error('Drive sin conectar');
+  var j=await _eqApi('sync_fw_bajar',{pid:pid||_foPidDe(id),id:id},300000);
+  if(!j||!j.ok)throw new Error((j&&j.error)||'no se pudo bajar');
+  return _foDeB64(j.b64,j.mime);
+}
 function _foTokenOk(){return !!(GD.accessToken&&GD.tokenExpiry&&GD.tokenExpiry-Date.now()>60000);}
 // Siempre se llama desde un toque (Guardar, Subir ahora, Conectar): ahí sí se
 // puede abrir la ventana de Google. Antes no se permitía y en el teléfono, que
@@ -20533,6 +20546,11 @@ async function _foSubir(url,metodo,meta,blob,mime,alAvanzar){
 async function _foListar(pid,forzar){
   var c=_foCache[pid];
   if(c&&!forzar&&Date.now()-c.ts<1800000)return c;
+  if(_foScript()){
+    var js=await _eqApi('sync_fw_listar',{pid:pid},90000);
+    if(!js||!js.ok)throw new Error((js&&js.error)||'no se pudo listar');
+    var ts=js.files||[];ts.ts=Date.now();ts.fid=js.fid;_foCache[pid]=ts;return ts;
+  }
   var fid=await carpetaObra(pid,'fotos'),todos=[],pag='';
   do{
     var q="'"+fid+"' in parents and trashed=false and mimeType!='application/vnd.google-apps.folder'";
@@ -20560,7 +20578,14 @@ async function _foSubirItem(it){
   var cuerpo=await _foMarcar(it.archivo,mime,m,geo);
   var iso=_foComoDate(m).toISOString();
   var meta={name:it.fecha+' '+_foNombreObra(p)+' '+String(num).padStart(3,'0')+'.'+_foExt(it.nombre,mime),parents:[lista.fid],mimeType:mime,createdTime:iso,modifiedTime:iso,description:'Recibida por WhatsApp · '+(p.name||'')+(p.location?' · '+p.location:''),appProperties:{ocFotoWA:'1',ocFecha:m.fecha,ocHora:m.hora,ocHash:huella,ocGeo:_foClaveGeo(geo)}};
-  var f=await _foSubir(FO_UP+'?uploadType=resumable&fields='+encodeURIComponent(FO_CAMPOS),'POST',meta,cuerpo,mime,function(fr){_foAvance(fr);});
+  var f;
+  if(_foScript()){
+    if(cuerpo.size>30*1048576)throw new Error('Es muy pesado para subir sin Google: tocá «Conectar y subir»');
+    _foAvance(0.15);
+    var js=await _eqApi('sync_fw_subir',{pid:it.pid,meta:meta,mime:mime,b64:await _foB64(cuerpo)},360000);
+    if(!js||!js.ok||!js.file)throw new Error((js&&js.error)||'no se pudo subir');
+    f=js.file;_foAvance(1);
+  } else f=await _foSubir(FO_UP+'?uploadType=resumable&fields='+encodeURIComponent(FO_CAMPOS),'POST',meta,cuerpo,mime,function(fr){_foAvance(fr);});
   lista.unshift(f);
   await _foGuardarMini(f.id,it.archivo,mime);
   return 'ok';
@@ -20693,7 +20718,7 @@ async function _foGuardarElegidos(){
   try{
     var pid=P.obra;
     _foOverlay('<div class="ts tac" style="padding:18px">Preparando…</div>');
-    var conectado=await _foAuth();
+    var conectado=_foPuede()||await _foAuth();
     var cola=(await _foCola()).filter(function(x){return !x.pid&&P.fechas[x.id]!==undefined;});
     for(var i=0;i<cola.length;i++){
       var it=cola[i],n=_foFechaDe(it),f=uno?P.uno:P.fechas[it.id];
@@ -20785,12 +20810,12 @@ async function _foRevisar(prefer){
   var sin=cola.filter(function(x){return !x.pid;}),con=cola.filter(function(x){return x.pid;});
   if(sin.length){if(!prefer&&_foFirma(sin)===_foPospuesta)return;_foMostrarElegir(sin,prefer);return;}
   if(!con.length)return;
-  if(_foTokenOk())_foProcesar();
+  if(_foPuede())_foProcesar();
   else _foOverlay('<div class="ts" style="padding:6px;line-height:1.5"><b>'+_foCuenta(con)+' esperando subir a Drive.</b></div><button class="btn btn-p btn-w mt-8" onclick="_foSubirPendientes()">Subir ahora</button><button class="btn btn-g btn-w mt-8" onclick="_foCerrar()">Más tarde</button>');
 }
 async function _foSubirPendientes(){
   _foOverlay('<div class="ts tac" style="padding:18px">Conectando con Drive…</div>');
-  if(await _foAuth())_foProcesar();
+  if(_foPuede()||await _foAuth())_foProcesar();
   else _foOverlay('<div class="ts" style="padding:6px">No pude conectarme con Drive. Probá de nuevo más tarde.</div><button class="btn btn-p btn-w mt-8" onclick="_foCerrar()">Entendido</button>');
 }
 async function _foAgregarArchivos(inp){
@@ -20801,7 +20826,7 @@ async function _foAgregarArchivos(inp){
 }
 async function _foCargar(pid){
   if(_foCargando[pid])return;
-  if(!_foTokenOk()){_foError[pid]='auth';return;}
+  if(!_foPuede()){_foError[pid]='auth';return;}
   _foCargando[pid]=true;delete _foError[pid];
   try{await _foListar(pid,true);}
   catch(e){console.error(e);_foError[pid]=e&&e.message||'error';}
@@ -20863,7 +20888,11 @@ async function _foGuardarMini(id,blob,mime){
 async function _foTraerMini(id){
   var g=await _foLeerMeta('th_'+id);
   if(g){_foThumb[id]=g;_foPonerMini(id,g);return;}
-  if(!_foTokenOk())return;
+  if(!_foTokenOk()){
+    var fx=_foBuscarArchivo(id);
+    if(!_eqOk()||!fx||!/^image\//.test(fx.mimeType||'')||+fx.size>15*1048576)return;
+    await _foGuardarMini(id,await _foBajar(id),fx.mimeType);return;
+  }
   var f=_foBuscarArchivo(id),r=await fetchWithTimeout(FO_API+'/'+id+'?fields=thumbnailLink,mimeType',{headers:_foAut()},20000);
   if(!r.ok)return;
   var j=await r.json();
@@ -20880,12 +20909,10 @@ setInterval(function(){if(S.mod==='fotos'&&!document.hidden)_foCompletarMinis();
 async function _foDescargar(ev,id){
   ev.preventDefault();ev.stopPropagation();
   var f=_foBuscarArchivo(id);if(!f)return;
-  if(!_foTokenOk()){toast('Conectá Drive para descargar','var(--orange)',3500);return;}
+  if(!_foPuede()){toast('Conectá Drive para descargar','var(--orange)',3500);return;}
   toast('Descargando…','var(--blue)',2000);
   try{
-    var r=await fetchWithTimeout(FO_API+'/'+id+'?alt=media',{headers:_foAut()},300000);
-    if(!r.ok)throw new Error('Drive '+r.status);
-    _bajarBlob(await r.blob(),f.name);
+    _bajarBlob(await _foBajar(id),f.name);
     toast('Descargada ✓','var(--green)',2500);
   }catch(e){toast('No se pudo descargar: '+(e&&e.message||e),'var(--red)',5000);}
 }
@@ -20893,14 +20920,12 @@ async function _foDescargarDia(ev,pid,dia){
   ev.preventDefault();ev.stopPropagation();
   var fs=(_foCache[pid]||[]).filter(function(f){return _foDia(f)===dia;});
   if(!fs.length)return;
-  if(!_foTokenOk()){toast('Conectá Drive para descargar','var(--orange)',3500);return;}
+  if(!_foPuede()){toast('Conectá Drive para descargar','var(--orange)',3500);return;}
   var e2=[],mal=0;
   for(var i=0;i<fs.length;i++){
     toast('Preparando '+(i+1)+' de '+fs.length+'…','var(--blue)',1500);
     try{
-      var r=await fetchWithTimeout(FO_API+'/'+fs[i].id+'?alt=media',{headers:_foAut()},300000);
-      if(!r.ok)throw new Error('Drive '+r.status);
-      e2.push({nombre:fs[i].name,datos:new Uint8Array(await r.arrayBuffer())});
+      e2.push({nombre:fs[i].name,datos:new Uint8Array(await (await _foBajar(fs[i].id,pid)).arrayBuffer())});
     }catch(err){mal++;}
   }
   if(!e2.length){toast('No se pudieron descargar','var(--red)',4000);return;}
