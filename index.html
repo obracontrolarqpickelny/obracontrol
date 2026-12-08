@@ -856,6 +856,9 @@ async function _ensureFoldersImpl(pid) {
 
   // Create module subfolders inside the obra folder
   for (const [mod, folderName] of Object.entries(DRIVE_MODULE_FOLDERS)) {
+    // Las copias van todas a SISTEMA_GESTION_OBRAS/💾 Backups: ya no se crea
+    // una carpeta de copias vacía en cada obra (auditoría, punto 8)
+    if (mod === 'backups') continue;
     const key = `${pid}_${mod}`;
     if (!GD.moduleFolders[key]) {
       GD.moduleFolders[key] = await findOrCreateFolder(folderName, obraFolderId);
