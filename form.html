@@ -467,8 +467,10 @@ function _traerBandejaServidor(){
     if(!j||!j.ok||!j.mensajes)return;
     // La lista del servidor es la vigente: reemplaza a la guardada en el teléfono
     // (antes sólo se sumaba y quedaban avisos viejos o duplicados para siempre)
+    var _teniaMo=!!_moDatos();
     INBOX_MSGS=j.mensajes.slice();_guardarInboxLocal();
     _actualizarBadgeBandeja();
+    if(!_teniaMo&&_moDatos()&&!_tocoTab&&currentTab==='cargar')showTab('obra');
     var _ae=document.activeElement;
     if(currentTab==='bdj'&&!(_ae&&_ae.id&&(_ae.id.indexOf('chtx_')===0||_ae.id.indexOf('resp_')===0))&&!$('chDib'))renderBandeja();
   }).catch(function(){});
@@ -769,6 +771,7 @@ function showFormScreen(){
   if(INBOX_MSGS.length)_guardarInboxLocal();
   _actualizarBadgeBandeja();
   if(_moDatos())showTab('obra');
+  _tocoTab=false;
   _traerBandejaServidor();
   setTimeout(function(){_chatMandar();},2500);
   setInterval(function(){if(!document.hidden){_traerBandejaServidor();_chatMandar();}},60000);
@@ -822,6 +825,8 @@ function _moHtml(r,nombre){
     h+='<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:12px 0">'+tiles.map(function(t){
       return '<button onclick="_moIr(\''+t[0]+'\')" style="border:1px solid #e2e8f0;background:#fff;border-radius:16px;padding:14px 10px;text-align:left;cursor:pointer;box-shadow:0 1px 2px #0000000d"><span style="display:inline-flex;width:40px;height:40px;border-radius:12px;background:'+t[2]+';align-items:center;justify-content:center;font-size:22px">'+t[1]+'</span><div style="font-size:15px;font-weight:800;margin-top:8px;color:#0f172a">'+t[3]+'</div><div style="font-size:12px;color:#64748b">'+t[4]+'</div></button>';}).join('')+'</div>';
     var v=_moVisto();
+    if(r.avance==null&&!(r.etapas||[]).length&&!((r.dinero||{}).movs||[]).length&&!(r.notas||[]).length&&!(r.mats||[]).length)
+      h+='<div style="background:#fff;border:1px dashed #cbd5e1;border-radius:14px;padding:14px;text-align:center;color:#64748b;font-size:14px">🏗️ Todavía no hay novedades compartidas.<br>Cuando el estudio cargue el avance o comparta notas, fotos y pagos, aparecen acá en su fecha.</div>';
     if((r.ultimo||[]).length){
       h+='<div style="font-size:14px;font-weight:800;margin:6px 0 8px">🕘 Lo último</div>';
       h+=r.ultimo.map(function(u){var nuevo=v&&u.f>v;
@@ -881,7 +886,9 @@ window.renderMiObraPreview=function(r,nom){
 // tarea, materiales, checklist) cuelgan de Cargar.
 var currentTab='cargar';
 var _SUBS={msg:'cmt',mov:'mov',tar:'tar',mat:'mat',chk:'chk'};
+var _tocoTab=false;
 function showTab(t){
+  _tocoTab=true;
   ['cargar','msg','mov','tar','mat','chk','bdj','hist','obra'].forEach(function(id){
     var p=$('pane-'+id);if(p)p.classList.remove('active');
   });

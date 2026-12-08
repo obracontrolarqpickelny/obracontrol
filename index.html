@@ -15395,6 +15395,7 @@ function openPerfilColab(colabId,tab){
   h+='<div data-scroll-perfil style="flex:1;overflow-y:auto">';
 
   if(tab==='recibido'){
+    if(_esPropietario(co))try{h+=_miObraFranja(colabId,co);}catch(_){}
     h+=_resumenColabHtml(colabId,co);
   } else if(tab==='miobra'){
     h+=_miObraPanelHtml(colabId,co);
@@ -19170,6 +19171,13 @@ function _miObraArmar(co){
   r.ultimo=ult.sort(porFecha).slice(0,5);
   return r;
 }
+function _miObraVacio(r){return r.avance==null&&!(r.etapas||[]).length&&!((r.dinero||{}).movs||[]).length&&!(r.notas||[]).length&&!(r.mats||[]).length;}
+// Franja en «Ida y vuelta» del propietario: qué ve hoy en su link, a un toque de cambiarlo
+function _miObraFranja(colabId,co){
+  var r=_miObraArmar(co),nom=esc(String(co.name||'el propietario').split(' ')[0]),vac=_miObraVacio(r);
+  var n=((r.dinero||{}).movs||[]).length+(r.notas||[]).length+(r.mats||[]).length;
+  return '<button onclick="openPerfilColab(\''+colabId+'\',\'miobra\')" style="width:100%;text-align:left;display:flex;gap:10px;align-items:center;border:1px solid '+(vac?'#fdba74':'#86efac')+';background:'+(vac?'#fff7ed':'#f0fdf4')+';border-radius:12px;padding:10px 12px;margin-bottom:10px;cursor:pointer"><span style="font-size:22px">🏠</span><span style="flex:1;min-width:0"><span class="ts fw7" style="display:block">Propietario · ve «Mi obra» en su link</span><span class="txxs tc3">'+(vac?'Hoy la ve vacía: todavía no compartiste nada con 👁':(r.avance!=null?'Avance '+r.avance+'% · ':'')+n+' cosa'+(n===1?'':'s')+' compartida'+(n===1?'':'s'))+'</span></span><span class="txs fw7" style="color:#2563eb;white-space:nowrap">Qué ve ›</span></button>';
+}
 function _miObraMsg(co){return {id:'_miObra',tipo:'miobra',titulo:'Mi obra',resumen:_miObraArmar(co),fechaEnvio:nw()};}
 // Se publica solo, unos segundos después de cada cambio, si algo cambió de verdad
 var _moT=null;
@@ -19182,8 +19190,8 @@ function _miObraPublicarTodo(){
       if(!_esPropietario(co)||co.estado==='revocado'||!co.projectId)return;
       var h=_miObraHash(JSON.stringify(_miObraArmar(co))),k='oc_mo_'+co.id;
       if(localStorage.getItem(k)===h)return;
-      localStorage.setItem(k,h);
-      _publicarBandejaColab(co.id,co.projectId);
+      var pr=_publicarBandejaColab(co.id,co.projectId);
+      if(pr&&pr.then)pr.then(function(ok){if(ok)localStorage.setItem(k,h);});
     });
   }catch(_){}
 }
@@ -19201,7 +19209,9 @@ function _miObraPanelHtml(colabId,co){
       +'<span style="width:36px;height:36px;border-radius:10px;background:'+bg+';display:inline-flex;align-items:center;justify-content:center;font-size:19px;flex-shrink:0">'+ico+'</span>'
       +'<div style="flex:1;min-width:0"><div class="ts fw7">'+tit+(on&&n!=null?' <span class="txxs tc3" style="font-weight:600">· '+n+' compartido'+(n===1?'':'s')+'</span>':'')+'</div><div class="txxs tc3">'+sub+'</div></div>'
       +'<button onclick="_miObraSet(\''+colabId+'\',\''+campo+'\','+(!on)+')" title="'+(on?'Lo ve':'No lo ve')+'" style="width:48px;height:28px;border-radius:14px;border:none;background:'+(on?'#16a34a':'#cbd5e1')+';position:relative;cursor:pointer;flex-shrink:0;padding:0"><span style="position:absolute;top:3px;'+(on?'right:3px':'left:3px')+';width:22px;height:22px;border-radius:50%;background:#fff;box-shadow:0 1px 3px #0003"></span></button></div>';};
-  var h='<div style="background:#eff6ff;border:1px solid #bfdbfe;border-radius:12px;padding:10px 12px;margin-bottom:10px" class="txs">🏠 '+esc(nom)+' ve <b>«Mi obra»</b> en su link: el avance y lo que marques con 👁 en Notas, Economía y Materiales, cada cosa en su fecha. Se actualiza solo.</div>';
+  var _nada=_miObraVacio(r);
+  var h=_nada?'<div style="background:#fff7ed;border:1px solid #fdba74;border-radius:12px;padding:10px 12px;margin-bottom:10px" class="txs">⚠ Hoy '+esc(nom)+' abre «🏠 Mi obra» y la ve <b>vacía</b>: no hay avance cargado ni nada marcado con 👁. Marcá con 👁 las notas, pagos o materiales que quieras que vea, o cargá el «Avance de obra» del Panel.</div>':'';
+  h+='<div style="background:#eff6ff;border:1px solid #bfdbfe;border-radius:12px;padding:10px 12px;margin-bottom:10px" class="txs">🏠 '+esc(nom)+' ve <b>«Mi obra»</b> en su link: el avance y lo que marques con 👁 en Notas, Economía y Materiales, cada cosa en su fecha. Se actualiza solo.</div>';
   h+=fila('dinero','💰','#dcfce7','Dinero','Sus pagos y el saldo · lo privado 🔒 nunca',nMov)
     +fila('tareas','📋','#ede9fe','Avance por etapas','Del «Avance de obra» del Panel',(r.etapas||[]).length)
     +fila('notas','📝','#dbeafe','Notas y fotos','Solo las marcadas con 👁',(r.notas||[]).length)
@@ -19280,12 +19290,12 @@ function _publicarBandejaColab(colabId,pid){
   try{
     if(!SYNC.apiUrl||!SYNC.apiSecret||!colabId)return;
     if(_limpiarDuplicadosColab())sv();
-    fetch(SYNC.apiUrl,{
+    return fetch(SYNC.apiUrl,{
       method:'POST',
       headers:{'Content-Type':'text/plain;charset=utf-8'}, // evita el preflight CORS
       body:JSON.stringify({secreto:SYNC.apiSecret,accion:'bandeja',token:colabId,
         mensajes:_msgsColabEnriquecidos(colabId,pid)}),
-    }).catch(function(){});
+    }).then(function(r){return r.json();}).then(function(j){return !!(j&&j.ok);}).catch(function(){return false;});
   }catch(_){}
 }
 // soloMsgs: los avisos que se acaban de compartir. Si viene, el WhatsApp nombra
