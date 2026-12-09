@@ -17986,7 +17986,7 @@ function _tlCard(e,o){
       '<div style="flex:1;min-width:0;cursor:pointer" onclick="'+_tog+'">'
       +'<div class="flex justify-between gap-6"><span class="ts fw7">'+tit+'</span><span class="txxs fw7" style="color:'+es[1]+';white-space:nowrap">'+es[0]+' '+(abierto?'▲':'▼')+'</span></div>'
       +'<div class="flex gap-6 items-center mt-2" style="flex-wrap:wrap">'+_tag(true)+_quien+'<span class="txxs tc3">📅 '+fecha+'</span>'+_icos('form',f.id)+'</div>'
-      +_chipsInforme(f,rc)+acc+'</div>',f.id);
+      +_chipsInforme(f,rc)+_propPendHtml(f)+acc+'</div>',f.id);
   }
   if(e.k==='msg'){
     var m=e.m;
@@ -18559,6 +18559,55 @@ function marcarEnvioCarpetaVisto(id){
   _archivosDeEnvioCarpeta(sub).forEach(function(a){a.visto=true;});
   sv();document.getElementById('ifmM')?.remove();render();toast('Marcado como visto','var(--green)',1800);
 }
+// ── Lo que manda el propietario: aceptar o no, de un toque, en la misma tarjeta ──
+// Se muestra cómo lo va a ver él en «Mi obra» (el pago en rojo, la nota, el material).
+function _propPendHtml(f){
+  if(!_colabEsCliente(f.token)||f.estado!=='pendiente'||f.mode==='carpeta')return '';
+  var its=_itemsForm(f).filter(function(it){return !_resueltoForm(f,it.key);});
+  if(!its.length)return '';
+  var ico={cmt:'💬',msg:'💬',mov:'💰',mrec:'📦',mex:'📦',mpe:'📦',tar:'📋',chk:'✅'};
+  var b=function(txt,fn,col,llena){return '<button onclick="event.stopPropagation();'+fn+'" style="border:1.5px solid '+col+';background:'+(llena?col:'#fff')+';color:'+(llena?'#fff':col)+';border-radius:8px;padding:6px 12px;font-size:12px;font-weight:800;cursor:pointer;white-space:nowrap">'+txt+'</button>';};
+  var h='<div style="margin-top:8px;background:#fff;border:1px solid #bbf7d0;border-radius:10px;padding:8px 10px" onclick="event.stopPropagation()"><div class="txxs fw7" style="color:#15803d;margin-bottom:4px">🏠 Lo manda el propietario · si lo aceptás, lo ven los dos en «Mi obra»</div>';
+  its.forEach(function(it){
+    var x=it.x||{},nf=_fotosFormItem(x).length,ver;
+    if(it.sec==='mov')ver='<span style="color:#dc2626;font-weight:800">'+(x.tipo==='ingreso'?'+ ':'− ')+'$'+fmt$(x.monto)+'</span> '+esc(x.concepto||'Pago')+(x.proveedor?' · '+esc(x.proveedor):'');
+    else ver=esc(String(it.tit||'').slice(0,140))+(it.sec!=='cmt'&&it.lin?' <span class="tc3">· '+esc(it.lin)+'</span>':'');
+    h+='<div class="flex items-center gap-6" style="padding:6px 0;border-top:1px solid var(--gray-ll)"><span style="font-size:16px">'+(ico[it.sec]||'•')+'</span><div class="txs" style="flex:1;min-width:0">'+ver+(nf?' <span class="txxs tc3">· 📷 '+nf+'</span>':'')+'</div>'
+      +b('✓ Aceptar','_propAcep(\''+f.id+'\',\''+it.key+'\')','#16a34a',true)+b('✕','_propRech(\''+f.id+'\',\''+it.key+'\')','#dc2626',false)+'</div>';
+  });
+  if(its.length>1)h+='<div style="text-align:right;margin-top:4px">'+b('✓ Aceptar todo','_propAcep(\''+f.id+'\')','#16a34a',true)+'</div>';
+  return h+'</div>';
+}
+function _propAcep(formId,key){
+  var sub=(D.formulariosPendientes||[]).find(function(x){return x.id===formId;});
+  if(!sub||sub.estado!=='pendiente')return;
+  if(!_asegurarObraForm(sub))return;
+  sub.itemsInc=sub.itemsInc||[];
+  var keys=key?[key]:_getAllFormKeys(sub).filter(function(k){return !_resueltoForm(sub,k);});
+  keys.forEach(function(k){if(sub.itemsInc.indexOf(k)>=0)return;sub.itemsRech=(sub.itemsRech||[]).filter(function(x){return x!==k;});_doIncItem(sub,k);sub.itemsInc.push(k);});
+  sub.updatedAt=nw();_cerrarSiResuelto(sub);
+  sv();_tlRefrescar();
+  toast('✓ Aceptado: ya lo ven los dos en «Mi obra»','var(--green)',2500);
+}
+function _propRech(formId,key){
+  var sub=(D.formulariosPendientes||[]).find(function(x){return x.id===formId;});if(!sub)return;
+  sub.itemsRech=sub.itemsRech||[];if(sub.itemsRech.indexOf(key)<0)sub.itemsRech.push(key);
+  sub.updatedAt=nw();_cerrarSiResuelto(sub);
+  sv();_tlRefrescar();
+  toast('No se cargó · le aparece «No se cargó» en su link','var(--orange)',2500);
+}
+// Fotos de lo que mandó el propietario: al aceptarlo van también a Fotos de obra en Drive
+async function _propFotosACola(pid,srcs,desc){
+  try{
+    var lote='q'+Date.now().toString(36),n=0,dia=_foHoyDe(Date.now());
+    for(var i=0;i<srcs.length;i++){
+      var du=_resolveImg(srcs[i]);if(typeof du!=='string'||du.indexOf('data:')!==0)continue;
+      var mime=(/^data:([^;,]+)/.exec(du)||[])[1]||'image/jpeg',blob=_foDeB64(du.replace(/^data:[^,]*,/,''),mime);
+      await _foPonerCola({id:lote+'_'+i,lote:lote,orden:i,archivo:blob,nombre:'Propietario foto '+(i+1)+'.jpg',tipo:mime,tam:blob.size,recibido:Date.now(),pid:pid,fecha:dia,hora:null,desc:'Mandada por el propietario'+(desc?' · '+desc:'')});n++;
+    }
+    if(n&&_foPuede())_foProcesar();
+  }catch(e){console.warn('Fotos del propietario a Drive',e);}
+}
 // Fotos que manda el propietario: al aceptarlas van a la carpeta de Fotos de obra
 // en Drive (la misma de lo que llega por WhatsApp, con su fecha) y a la biblioteca
 // de «Mi obra», que la ven los dos.
@@ -18759,6 +18808,9 @@ function _doIncItem(sub,key){
     if(['notas','economia','matIngresos','materiales'].indexOf(rf.tbl)<0)return;
     var it=(D[rf.tbl]||[]).find(function(x){return x.id===rf.id;});if(!it)return;
     it.alPropietario=true;if(rf.tbl==='economia')it.interno=false;it.updatedAt=nw();
+    var fs=rf.tbl==='economia'?[it.imagen].concat((it.fotosExtra||[]).map(function(x){return x&&x.url;})):(it.photos||[]).map(function(x){return typeof x==='string'?x:(x&&x.url);});
+    fs=fs.filter(Boolean);
+    if(fs.length)_propFotosACola(pid,fs,String(it.concepto||it.titulo||it.texto||it.matNombre||it.name||'').slice(0,60));
   });
 }
 // Ítem resuelto = incorporado o rechazado
@@ -19211,6 +19263,11 @@ function _miObraArmar(co){
       return {f:String(m.date||'').slice(0,10),n:m.name||'',q:m.qty||'',u:m.unit||'',e:'En obra',pv:'',rm:'',ob:String(m.notes||'').replace(/\s*\[[^\]]*\]\s*$/,'').slice(0,400),fo:fotosDe(m)};
     })).sort(porFecha);
   }
+  // Estado de lo que mandó él: a aceptado · r no se cargó · p esperando
+  r.env={};
+  (D.formulariosPendientes||[]).filter(function(f){return f.token===co.id&&f.mode!=='carpeta'&&f.estado!=='eliminado'&&f.estado!=='papelera';})
+    .sort(function(a,b){return String(b.receivedAt||b.fecha||'').localeCompare(String(a.receivedAt||a.fecha||''));}).slice(0,40)
+    .forEach(function(f){r.env[f.id]=f.estado==='pendiente'?'p':((f.itemsInc||[]).length?'a':'r');});
   // Biblioteca de fotos: las de lo compartido y las que mandó el propietario y se aceptaron
   var fl=[];
   (r.notas||[]).forEach(function(n){(n.fo||[]).forEach(function(x){fl.push({u:x.u,c:x.c||n.ti||'',f:n.f,o:'e'});});});

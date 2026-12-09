@@ -826,7 +826,8 @@ function _moHtml(r,nombre){
     if(r.fotos)tiles.push(['fotos','📷','#e0f2fe','Fotos',_n(r.fotos.length,'foto','fotos')]);
     h+='<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:12px 0">'+tiles.map(function(t){
       return '<button onclick="_moIr(\''+t[0]+'\')" style="border:1px solid #e2e8f0;background:#fff;border-radius:16px;padding:14px 10px;text-align:left;cursor:pointer;box-shadow:0 1px 2px #0000000d"><span style="display:inline-flex;width:40px;height:40px;border-radius:12px;background:'+t[2]+';align-items:center;justify-content:center;font-size:22px">'+t[1]+'</span><div style="font-size:15px;font-weight:800;margin-top:8px;color:#0f172a">'+t[3]+'</div><div style="font-size:12px;color:#64748b">'+t[4]+'</div></button>';}).join('')+'</div>';
-    var v=_moVisto();
+    var v=_moVisto(),envs=_moPrev?[]:_moEnviados(r);
+    if(envs.length)h+='<div style="font-size:14px;font-weight:800;margin:6px 0 8px">⏳ Lo que mandaste</div>'+_moEnvHtml(envs);
     if(r.avance==null&&!(r.etapas||[]).length&&!((r.dinero||{}).movs||[]).length&&!(r.notas||[]).length&&!(r.mats||[]).length&&!(r.fotos||[]).length)
       h+='<div style="background:#fff;border:1px dashed #cbd5e1;border-radius:14px;padding:14px;text-align:center;color:#64748b;font-size:14px">🏗️ Todavía no hay novedades compartidas.<br>Cuando el estudio cargue el avance o comparta notas, fotos y pagos, aparecen acá en su fecha.</div>';
     if((r.ultimo||[]).length){
@@ -846,6 +847,7 @@ function _moHtml(r,nombre){
       +(d2.total?'<div style="height:10px;background:#e2e8f0;border-radius:5px;margin:10px 0 4px;overflow:hidden"><div style="height:100%;width:'+pct+'%;background:#dc2626"></div></div><div style="font-size:12px;color:#64748b">Total acordado '+_moPlata(d2.total)+' · '+Math.round(pct)+'% pagado · '+nm2+' movimiento'+(nm2===1?'':'s')+'</div>':'')
       +(d2.aportado?'<div style="font-size:13px;color:#15803d;margin-top:6px">Aportes recibidos: <b>'+_moPlata(d2.aportado)+'</b></div>':'')+'</div>';
     if(nm2)h+='<div style="font-size:12px;color:#64748b;margin:0 0 6px">Tocá un movimiento para ver el detalle</div>';
+    h+=_moEnvHtml((_moPrev?[]:_moEnviados(r)).filter(function(e){return e.k==='d';}));
     h+=nm2?d2.movs.map(function(m,i){var ing=m.t==='i',col=ing?'#16a34a':'#dc2626';
       var det=[['Proveedor',m.pv],['Medio de pago',m.mp],['Rubro',m.r],['Ítem',m.it],['Nota',m.dt]].filter(function(x){return x[1];});
       var cuerpo=det.map(function(x){return '<div style="display:flex;gap:8px;font-size:13px;padding:3px 0"><span style="color:#64748b;min-width:96px">'+x[0]+'</span><span style="flex:1;white-space:pre-wrap">'+esc(x[1])+'</span></div>';}).join('')
@@ -857,12 +859,14 @@ function _moHtml(r,nombre){
     h+=(r.etapas||[]).length?r.etapas.map(function(e){var c=e.pct>=100?'#16a34a':e.pct>0?'#2563eb':'#cbd5e1';
       return '<div style="background:#fff;border:1px solid #e2e8f0;border-radius:12px;padding:10px 12px;margin-bottom:6px"><div style="display:flex;justify-content:space-between;font-size:14px;font-weight:600"><span>'+(e.pct>=100?'✅ ':'')+esc(e.n)+'</span><span style="color:'+c+';font-weight:800">'+e.pct+'%</span></div><div style="height:8px;background:#e2e8f0;border-radius:4px;margin-top:6px;overflow:hidden"><div style="height:100%;width:'+Math.min(100,e.pct)+'%;background:'+c+'"></div></div></div>';}).join(''):_moVacio('Todavía no hay avance cargado.');
   } else if(_moSec==='notas'){
-    h+='<div style="font-size:19px;font-weight:800;margin-bottom:10px">📝 Notas y fotos</div>';
+    h+='<div style="font-size:19px;font-weight:800;margin-bottom:10px">📝 Notas</div>';
+    h+=_moEnvHtml((_moPrev?[]:_moEnviados(r)).filter(function(e){return e.k==='n';}));
     h+=(r.notas||[]).length?r.notas.map(function(n){
       return '<div style="background:#fff;border:1px solid #e2e8f0;border-radius:12px;padding:12px;margin-bottom:8px"><div style="font-size:12px;color:#64748b;margin-bottom:3px">'+_moDia(n.f)+(n.h?' · ✅ Hecho':'')+'</div>'+(n.ti?'<div style="font-size:15px;font-weight:800">'+esc(n.ti)+'</div>':'')+(n.tx?'<div style="font-size:14px;white-space:pre-wrap;line-height:1.5;margin-top:3px">'+esc(n.tx)+'</div>':'')
         +((n.fo||[]).length?'<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:5px;margin-top:8px">'+n.fo.map(function(f){return '<img src="'+esc(f.u)+'" loading="lazy" onclick="_moFoto(this.src)" style="width:100%;aspect-ratio:1;object-fit:cover;border-radius:8px;cursor:pointer">';}).join('')+'</div>':'')+'</div>';}).join(''):_moVacio('Todavía no hay notas compartidas.');
   } else if(_moSec==='mats'){
     h+='<div style="font-size:19px;font-weight:800;margin-bottom:10px">📦 Materiales</div>';
+    h+=_moEnvHtml((_moPrev?[]:_moEnviados(r)).filter(function(e){return e.k==='m';}));
     h+=(r.mats||[]).length?r.mats.map(function(m){var ok=/Llegó|En obra/.test(m.e);
       var det=[['Proveedor',m.pv],['Remito',m.rm],['Nota',m.ob]].filter(function(x){return x[1];});
       var cuerpo=det.map(function(x){return '<div style="display:flex;gap:8px;font-size:13px;padding:3px 0"><span style="color:#64748b;min-width:80px">'+x[0]+'</span><span style="flex:1;white-space:pre-wrap">'+esc(x[1])+'</span></div>';}).join('')
@@ -904,13 +908,93 @@ function _moActualizarTab(){
   var mt=document.querySelector('#pane-cargar .menu-tit');if(mt)mt.textContent=prop?'¿Qué le querés contar al estudio?':'¿Qué querés cargar?';
   var mm=$('mc-msg');if(mm&&prop){mm.querySelector('.m-tit').textContent='Escribile al estudio';mm.querySelector('.m-sub').textContent='Consulta, idea o foto';}
   var mv=$('mc-mov');if(mv&&prop){mv.querySelector('.m-tit').textContent='Dinero';mv.querySelector('.m-sub').textContent='Un pago que hiciste';}
-  var ay=$('mc-ayuda');if(!ay&&prop&&mt){ay=document.createElement('div');ay.id='mc-ayuda';ay.style.cssText='font-size:13px;color:#64748b;text-align:center;margin:-4px 8px 12px;line-height:1.4';ay.textContent='El estudio lo revisa y, cuando lo acepta, les aparece a los dos en 🏠 Mi obra.';mt.parentNode.insertBefore(ay,mt.nextSibling);}
-  if(ay)ay.style.display=prop?'':'none';
+  // El propietario escribe en un solo lugar: el menú de tarjetas y la barra de Enviar se esconden
+  var pc=$('pane-cargar'),eb=$('esc-box');
+  if(prop&&pc&&!eb){eb=document.createElement('div');eb.id='esc-box';eb.innerHTML=_escHtml();pc.appendChild(eb);_escElegir('n');}
+  var mg=pc&&pc.querySelector('.menu-grid');if(mg)mg.style.display=prop?'none':'';
+  if(mt)mt.style.display=prop?'none':'';
+  if(eb)eb.style.display=prop?'':'none';
+  var sbar=$('sendBar');if(sbar)sbar.style.display=prop?'none':'';
+  var bv=$('ocBienv');if(bv&&prop&&bv.children[1])bv.children[1].innerHTML='En <strong>🏠 Mi obra</strong> ves el avance, los pagos y las fotos. En <strong>✏️ Escribir</strong> le contás algo al estudio, y en <strong>Charlas</strong> siguen la conversación.';
   if(nav)nav.style.gridTemplateColumns='repeat('+(r?(prop?3:4):3)+',minmax(0,1fr))';
   var c=$('count-obra');if(c){var n=r?_moNuevos(r):0;c.style.display=n?'':'none';c.textContent=n;}
   if(currentTab==='obra')_moPintar();
 }
 function _moAlEntrar(){_moPintar();var r=_moDatos();setTimeout(function(){try{var f=(r&&r.ultimo&&r.ultimo[0]&&r.ultimo[0].f)||'';if(f&&f>_moVisto())localStorage.setItem('oc_mov_'+TOKEN,f);var c=$('count-obra');if(c)c.style.display='none';}catch(_){}},1500);}
+// ── ✏️ Escribir del propietario: un solo lugar ─────────────────
+// Escribe (o dicta), suma fotos y, si es plata o un material, lo toca. Se manda
+// como un envío normal: el estudio lo acepta y les aparece a los dos en Mi obra.
+// Mientras tanto lo ve en Mi obra como «⏳ En revisión».
+var _escTipo='n',_escEnviando=false;
+function _escHtml(){
+  var u=(typeof UNITS!=='undefined'?UNITS:['u','m','m2','m3','kg','bolsa 25kg']).map(function(x){return '<option>'+x+'</option>';}).join('');
+  var chip=function(k,t){return '<button type="button" id="esc_c_'+k+'" onclick="_escElegir(\''+k+'\')" style="flex:1;border:1.5px solid #cbd5e1;background:#fff;border-radius:12px;padding:9px 4px;font-size:13px;font-weight:700;cursor:pointer">'+t+'</button>';};
+  return '<div class="menu-tit">¿Qué le querés contar al estudio?</div>'
+    +'<div style="font-size:13px;color:#64748b;text-align:center;margin:-4px 8px 12px;line-height:1.4">El estudio lo revisa y, cuando lo acepta, les aparece a los dos en 🏠 Mi obra.</div>'
+    +'<div class="card" style="padding:14px">'
+    +'<textarea class="ft" id="esc_tx" rows="4" placeholder="Escribí acá… (o tocá el micrófono del teclado y dictalo)" style="font-size:16px"></textarea>'
+    +_fotosHtml('esc','Fotos (opcional)')
+    +'<div style="font-size:12px;color:#64748b;margin:4px 0 6px">¿Es algo de plata o un material?</div>'
+    +'<div style="display:flex;gap:6px">'+chip('n','💬 Mensaje')+chip('d','💰 Un pago')+chip('m','📦 Material')+'</div>'
+    +'<div id="esc_f_d" style="display:none;margin-top:10px"><div class="fg"><label class="fl">¿Cuánto pagaste?</label><input class="fi" id="esc_monto" type="number" inputmode="decimal" placeholder="$"></div><div class="fg"><label class="fl">¿A quién? (opcional)</label><input class="fi" id="esc_prov" placeholder="Proveedor, corralón, gremio…"></div></div>'
+    +'<div id="esc_f_m" style="display:none;margin-top:10px"><div style="font-size:12px;color:#64748b;margin-bottom:6px">Arriba poné el material (por ejemplo «Porcelanato 60×60 gris»).</div><div style="display:flex;gap:6px"><div class="fg" style="flex:1"><label class="fl">Cantidad</label><input class="fi" id="esc_qty" type="number" inputmode="decimal"></div><div class="fg" style="flex:1"><label class="fl">Unidad</label><select class="fs" id="esc_uni">'+u+'</select></div></div><div class="fg"><label class="fl">¿Dónde lo compraste? (opcional)</label><input class="fi" id="esc_mprov"></div></div>'
+    +'<button class="btn btn-pri" id="esc_btn" onclick="_escEnviar()" style="margin-top:12px;width:100%;padding:14px;font-size:16px">📤 Mandar al estudio</button>'
+    +'<div id="esc_msg" style="display:none;margin-top:10px;font-size:14px;border-radius:10px;padding:10px 12px"></div>'
+    +'</div>';
+}
+function _escElegir(k){
+  _escTipo=k;
+  ['n','d','m'].forEach(function(x){var c=$('esc_c_'+x);if(c){var on=x===k;c.style.borderColor=on?'#2563eb':'#cbd5e1';c.style.background=on?'#eff6ff':'#fff';c.style.color=on?'#1d4ed8':'';}});
+  var d=$('esc_f_d'),m=$('esc_f_m');if(d)d.style.display=k==='d'?'':'none';if(m)m.style.display=k==='m'?'':'none';
+}
+function _escAviso(txt,ok){var el=$('esc_msg');if(!el)return;el.style.display='block';el.style.background=ok?'#f0fdf4':'#fef2f2';el.style.color=ok?'#15803d':'#b91c1c';el.textContent=txt;}
+function _escEnvLista(){try{return JSON.parse(localStorage.getItem('oc_esc_env_'+TOKEN)||'[]');}catch(_){return [];}}
+function _escEnvGuardar(l){try{localStorage.setItem('oc_esc_env_'+TOKEN,JSON.stringify(l.slice(0,40)));}catch(_){}}
+async function _escEnviar(){
+  if(_escEnviando)return;
+  var tx=(v('esc_tx')||'').trim(),fotos=_fotosDe('esc'),k=_escTipo;
+  var monto=parseFloat(String(v('esc_monto')||'').replace(',','.'))||0;
+  if(k==='n'&&!tx&&!fotos.length){_escAviso('Escribí algo o agregá una foto.');return;}
+  if(k==='d'&&!monto){_escAviso('Poné cuánto pagaste.');var em=$('esc_monto');if(em)em.focus();return;}
+  if(k==='m'&&!tx){_escAviso('Escribí arriba qué material es.');return;}
+  if(!API_URL){_escAviso('Este link no puede mandar solo. Pedile al estudio un link nuevo.');return;}
+  var data=collectData();
+  ['comentarios','movimientos','tareas','materialesExistentes','materialesPedidos','materialesIngresados'].forEach(function(x){data[x]=[];});
+  data.mensajeGeneral='';data.checklist=null;
+  var lin=tx.split('\n'),pri=lin[0].trim(),resto=lin.slice(1).join('\n').trim();
+  var it,env={id:data.id,k:k,f:new Date().toISOString(),d:_hoyLocal(),nf:fotos.length};
+  if(k==='d'){it=_conFotos({tipo:'egreso',monto:monto,concepto:tx||'Pago',proveedor:(v('esc_prov')||'').trim()},'esc');data.movimientos.push(it);env.t=tx||'Pago';env.m=monto;}
+  else if(k==='m'){it=_conFotos({nombre:pri,cantidad:parseFloat(v('esc_qty'))||0,unidad:v('esc_uni')||'u',proveedor:(v('esc_mprov')||'').trim(),notas:resto},'esc');data.materialesIngresados.push(it);env.t=pri+(it.cantidad?' · '+it.cantidad+' '+it.unidad:'');}
+  else {it=_conFotos({tipo:'general',texto:tx||'📷 Fotos',rubro:'Otro',etapa:'',fecha:_hoyLocal()},'esc');data.comentarios.push(it);env.t=tx||(fotos.length===1?'📷 1 foto':'📷 '+fotos.length+' fotos');}
+  _escEnviando=true;var b=$('esc_btn');if(b){b.disabled=true;b.textContent='Mandando…';}
+  var ok=false;
+  try{var r=await _postServidor(data);ok=!!(r&&r.ok);}catch(_){ok=false;}
+  _escEnviando=false;if(b){b.disabled=false;b.textContent='📤 Mandar al estudio';}
+  if(!ok){_escAviso('No se pudo mandar. Revisá la conexión y probá de nuevo: no se borró nada.');return;}
+  sendCount++;try{localStorage.setItem('oc_v_'+TOKEN,sendCount);}catch(_){}
+  var l=_escEnvLista();l.unshift(env);_escEnvGuardar(l);
+  var ta=$('esc_tx');if(ta)ta.value='';['esc_monto','esc_prov','esc_qty','esc_mprov'].forEach(function(id){var e=$(id);if(e)e.value='';});
+  fotosItem.esc=[];_pintarFotos('esc');_escElegir('n');
+  _escAviso('✓ Mandado. Lo ves en Mi obra como «En revisión» hasta que el estudio lo acepte.',true);
+  setTimeout(function(){var m=$('esc_msg');if(m)m.style.display='none';showTab('obra');},1800);
+}
+// Lo mandado por el propietario y su estado según el estudio (r.env: a aceptado, r no, p pendiente)
+function _moEnviados(r){
+  var env=(r&&r.env)||{},l=_escEnvLista(),hoy=Date.now(),cambio=false;
+  var out=l.filter(function(e){var st=env[e.id];
+    if(st==='a'){cambio=true;return false;}
+    if(st==='r'&&hoy-Date.parse(e.f)>7*864e5){cambio=true;return false;}
+    return true;}).map(function(e){e.st=env[e.id]==='r'?'r':'p';return e;});
+  if(cambio)_escEnvGuardar(out);
+  return out;
+}
+var _MO_EICO={n:'💬',d:'💰',m:'📦'};
+function _moEnvHtml(lista){
+  return lista.map(function(e){var no=e.st==='r';
+    return '<div style="display:flex;gap:10px;align-items:center;background:#f8fafc;border:1px dashed #cbd5e1;border-radius:12px;padding:10px 12px;margin-bottom:6px;opacity:.9"><span style="font-size:18px">'+(_MO_EICO[e.k]||'💬')+'</span><div style="flex:1;min-width:0"><div style="font-size:14px;font-weight:600;color:#475569;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+esc(e.t||'')+'</div><div style="font-size:12px;color:#94a3b8">'+_moDia(e.d||String(e.f).slice(0,10))+(e.nf?' · 📷 '+e.nf:'')+'</div></div>'
+      +(e.m?'<div style="font-weight:800;color:#94a3b8;white-space:nowrap">− '+_moPlata(e.m)+'</div>':'')
+      +'<span style="background:'+(no?'#fee2e2':'#e2e8f0')+';color:'+(no?'#b91c1c':'#475569')+';border-radius:9px;padding:2px 8px;font-size:11px;font-weight:700;white-space:nowrap">'+(no?'✕ No se cargó':'⏳ En revisión')+'</span></div>';}).join('');
+}
 // Vista previa desde la app del estudio: «Ver como la ve…»
 window.renderMiObraPreview=function(r,nom){
   _moPrev=r;window._moPrevNom=String(nom||'').split(' ')[0];_moSec='inicio';
@@ -1061,7 +1145,7 @@ function actualizarCarrito(){
   });
   // "Fotos y archivos": se pinta con la cantidad de fotos adjuntas en lo que se
   // está cargando, más lo elegido para la carpeta y todavía no enviado.
-  var nFotos=0;Object.keys(fotosItem).forEach(function(k){nFotos+=(fotosItem[k]||[]).length;});
+  var nFotos=0;Object.keys(fotosItem).forEach(function(k){if(k!=='esc')nFotos+=(fotosItem[k]||[]).length;});
   var nCarp=(typeof _carpetaFiles!=='undefined'?_carpetaFiles.length:0);
   var mcc=$('mc-carpeta');
   if(mcc){var bc=mcc.querySelector('.m-cnt'),tot=nFotos+nCarp;
