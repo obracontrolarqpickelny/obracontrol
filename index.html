@@ -10867,7 +10867,13 @@ function abrirDibujoNota(destino){
   // Centrado y quieto: no se desplaza ni queda tapado por la barra del celular
   d.style.alignItems='center';d.style.paddingTop='0';d.style.overflow='hidden';d.style.overscrollBehavior='none';d.style.touchAction='none';
   d.innerHTML='<div class="mo-c" style="max-width:900px;width:96vw;padding:10px;height:85vh;height:85dvh;max-height:85dvh;display:flex;flex-direction:column;overflow:hidden">'
-    +'<div class="flex items-center mb-6"><div class="ts fw7" id="dib_titulo" style="flex:1;color:'+MC.notas+'">'+(nueva?(destino.reemplazo!=null?'📷 Editar foto · marcá con el lápiz o corregí el comentario':'📷 Foto'+(destino.cola.length>1?' '+(destino.i+1)+' de '+destino.cola.length:'')+' · marcá con el lápiz y comentala'):'✏️ Dibujo')+'</div><button class="tbtn" title="'+(nueva?'Descartar esta foto':'Cerrar sin guardar')+'" onclick="'+cerrar+'">'+I.x+'</button></div>'
+    +'<div class="flex items-center gap-6 mb-6"><div class="ts fw7" id="dib_titulo" style="flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:'+MC.notas+'">'+(nueva?(destino.reemplazo!=null?'📷 Editar foto':'📷 Foto'+(destino.cola.length>1?' '+(destino.i+1)+' de '+destino.cola.length:'')):'✏️ Dibujo')+'</div>'
+    // Girar, recortar, emojis y achicar: arriba, en la misma línea del título, para que la foto quede alta
+    +'<button class="btn btn-sec btn-s dib-hb" onclick="_dibGirar()" title="Girar 90°">⟳</button>'
+    +'<button class="btn btn-sec btn-s dib-hb" onclick="_dibRecortar()" title="Recortar">✂️</button>'
+    +'<button class="btn btn-sec btn-s dib-hb" id="dib_emo_btn" onclick="_dibEmojis()" title="Poner un emoji">😀</button>'
+    +'<button class="btn btn-sec btn-s" id="dib_tam_btn" onclick="_dibTam()" title="Achicar la foto: pesa menos y se manda más rápido">🗜 Normal</button>'
+    +'<button class="tbtn" title="'+(nueva?'Descartar esta foto':'Cerrar sin guardar')+'" onclick="'+cerrar+'">'+I.x+'</button></div>'
     +'<div class="flex gap-6 items-center mb-6" style="flex-wrap:wrap">'
     +cols.map(function(cl,i){return '<button class="dib-col" data-c="'+cl+'" onclick="_dibSet({color:\''+cl+'\',goma:false},this)" style="width:26px;height:26px;border-radius:50%;background:'+cl+';border:3px solid '+(i===0?'#fbbf24':'#fff')+';box-shadow:0 0 0 1px #cbd5e1;cursor:pointer"></button>';}).join('')
     +'<select class="fs" style="margin:0;width:auto" onchange="_dibSet({ancho:+this.value})"><option value="2">Fino</option><option value="4" selected>Medio</option><option value="9">Grueso</option><option value="22">Marcador</option></select>'
@@ -10881,18 +10887,15 @@ function abrirDibujoNota(destino){
     +(nueva?'':'<button class="btn btn-sec btn-s" onclick="document.getElementById(\'dibM\').remove()">Cancelar</button>'
     +'<button class="btn btn-s" style="background:'+MC.notas+';color:#fff" onclick="_dibGuardar()">'+I.save+' Usar dibujo</button>')
     +'</div>'
-    +'<div class="flex gap-6 items-center mb-6" style="flex-wrap:wrap">'
-    +'<button class="btn btn-sec btn-s" onclick="_dibGirar()" title="Girar 90°">⟳ Girar</button>'
-    +'<button class="btn btn-sec btn-s" onclick="_dibRecortar()">✂️ Recortar</button>'
-    +'<button class="btn btn-sec btn-s" id="dib_emo_btn" onclick="_dibEmojis()">😀 Emoji</button>'
-    +'<select class="fs" title="Tamaño de la foto al guardar" style="margin:0;width:auto" onchange="window._dib.maxPx=+this.value;window._dib.trazos=true"><option value="1600" selected>📏 Grande</option><option value="1100">📏 Mediana</option><option value="700">📏 Chica</option></select>'
-    +'</div>'
-    +'<div id="dib_emo" style="display:none;flex-wrap:wrap;gap:2px;margin-bottom:6px;background:var(--gray-ll);border-radius:10px;padding:4px">'+_DIB_EMOS.map(function(e){return '<button class="dib-emo" onclick="_dibElegirEmoji(\''+e+'\',this)" style="border:none;background:none;font-size:22px;width:38px;height:38px;border-radius:8px;cursor:pointer">'+e+'</button>';}).join('')+'</div>'
     // Dos capas: abajo el fondo (blanco, cuadrícula o foto), arriba lo dibujado.
     // La goma sólo borra la capa de arriba: la foto no se toca.
     +'<div id="dib_box" style="position:relative;width:100%;flex:1 1 auto;min-height:0;border:1px solid var(--brd);border-radius:8px;overflow:hidden;background:#fff">'
     +'<canvas id="dib_bg" style="position:absolute;inset:0;width:100%;height:100%;display:block"></canvas>'
     +'<canvas id="dib_cv" style="position:absolute;inset:0;width:100%;height:100%;touch-action:none;display:block"></canvas>'
+    // Emojis: flotan sobre el pie de la foto (no la empujan hacia abajo), con 4 grupos y se desliza de costado
+    +'<div id="dib_emo" style="display:none;position:absolute;left:4px;right:4px;bottom:4px;z-index:4;background:rgba(255,255,255,.96);border-radius:10px;box-shadow:0 2px 10px #0004;padding:4px">'
+    +'<div style="display:flex;gap:4px;margin-bottom:2px">'+_DIB_EMOS.map(function(g,i){return '<button class="dib-emo-g" onclick="_dibEmoGrupo('+i+')" style="flex:1;border:none;border-radius:8px;padding:3px 0;font-size:12px;font-weight:700;cursor:pointer;background:'+(i===0?'#fde68a':'#f1f5f9')+'">'+g.t+'</button>';}).join('')+'</div>'
+    +'<div id="dib_emo_l" style="display:flex;gap:2px;overflow-x:auto;white-space:nowrap;-webkit-overflow-scrolling:touch"></div></div>'
     +'</div>'
     +(nueva?'<div class="flex gap-6 mt-8" style="align-items:stretch"><textarea class="ft" id="dib_cap" rows="2" style="margin:0;flex:1" placeholder="Comentario de la foto (opcional)…">'+esc(destino.cap||'')+'</textarea>'
       +'<button class="btn btn-sec btn-s" title="Dictar el comentario" style="font-size:17px" onclick="dictarNota(\'dib_cap\',this)">🎤</button></div>'
@@ -10912,14 +10915,42 @@ function abrirDibujoNota(destino){
   var pos=function(ev){var b=cv.getBoundingClientRect();return {x:ev.clientX-b.left,y:ev.clientY-b.top};};
   var modo=function(ctx){ctx.globalCompositeOperation=window._dib.goma?'destination-out':'source-over';};
   cv.onpointerdown=function(ev){ev.preventDefault();_dibAjustar();
-    if(window._dib.emoji){var D3=window._dib,pe=pos(ev),cx=D3.ctx,fz=Math.round(28+D3.ancho*3);_dibSnap();cx.globalCompositeOperation='source-over';cx.font=fz+'px "Segoe UI Emoji","Apple Color Emoji","Noto Color Emoji",sans-serif';cx.textAlign='center';cx.textBaseline='middle';cx.fillText(D3.emoji,pe.x,pe.y);D3.trazos=true;return;}
+    // Emoji: aparece donde se toca y, sin soltar, se arrastra hasta su lugar
+    if(window._dib.emoji){var D3=window._dib;try{cv.setPointerCapture(ev.pointerId);}catch(_){}_dibSnap();D3.emoArr={base:D3.ctx.getImageData(0,0,cv.width,cv.height)};_dibEmoPintar(pos(ev));D3.trazos=true;return;}
     try{cv.setPointerCapture(ev.pointerId);}catch(_){}_dibSnap();dib=true;window._dib.trazos=true;ult=pos(ev);var D2=window._dib,ctx=D2.ctx;modo(ctx);ctx.beginPath();ctx.fillStyle=D2.goma?'#000':D2.color;ctx.arc(ult.x,ult.y,(D2.goma?D2.ancho*3:D2.ancho)/2,0,Math.PI*2);ctx.fill();};
-  cv.onpointermove=function(ev){if(!dib)return;var p=pos(ev),D2=window._dib,ctx=D2.ctx;modo(ctx);ctx.strokeStyle=D2.goma?'#000':D2.color;ctx.lineWidth=D2.goma?D2.ancho*3:D2.ancho*(ev.pressure&&ev.pointerType==='pen'?(0.5+ev.pressure):1);ctx.beginPath();ctx.moveTo(ult.x,ult.y);ctx.lineTo(p.x,p.y);ctx.stroke();ult=p;};
-  cv.onpointerup=cv.onpointercancel=function(){dib=false;var c=window._dib&&window._dib.ctx;if(c)c.globalCompositeOperation='source-over';};
+  cv.onpointermove=function(ev){if(window._dib.emoArr){_dibEmoPintar(pos(ev));return;}if(!dib)return;var p=pos(ev),D2=window._dib,ctx=D2.ctx;modo(ctx);ctx.strokeStyle=D2.goma?'#000':D2.color;ctx.lineWidth=D2.goma?D2.ancho*3:D2.ancho*(ev.pressure&&ev.pointerType==='pen'?(0.5+ev.pressure):1);ctx.beginPath();ctx.moveTo(ult.x,ult.y);ctx.lineTo(p.x,p.y);ctx.stroke();ult=p;};
+  cv.onpointerup=cv.onpointercancel=function(){dib=false;if(window._dib)window._dib.emoArr=null;var c=window._dib&&window._dib.ctx;if(c)c.globalCompositeOperation='source-over';};
 }
 // ── Girar, recortar, emojis y tamaño (como en la galería del teléfono) ──
 // Girar y recortar «hornean» lo dibujado en la foto; Deshacer vuelve atrás.
-var _DIB_EMOS=['✅','❌','⚠️','❓','❗','👉','👈','👆','👇','➡️','⬅️','⬆️','⬇️','⭕','🔴','⭐','👍','👎','💧','⚡','🔥','🧱','🔧','📏'];
+var _DIB_EMOS=[
+  {t:'Señales',e:['✅','❌','⚠️','❓','❗','⭕','🔴','🟢','🟡','⭐','🚫','⛔','👀','💯','🆗','🆕','📌','🔍']},
+  {t:'Caras',e:['😀','😃','😊','😉','😍','😎','🤔','😐','😕','😟','😮','😱','😡','🤦','🙏','👍','👎','👏','💪','👌','✋','🤝']},
+  {t:'Flechas',e:['👉','👈','👆','👇','➡️','⬅️','⬆️','⬇️','↗️','↘️','↙️','↖️','↔️','↕️','🔄','↩️']},
+  {t:'Obra',e:['🧱','🔧','🔨','🪛','🪚','📏','📐','🪜','🚿','🚽','🛁','💡','🔌','⚡','💧','🔥','🚪','🪟','🎨','🪵','🏠','🚧','🧹','🗑️','📦','🚚']}
+];
+function _dibEmoPintar(p){
+  var D3=window._dib,cx=D3.ctx,fz=Math.round(28+D3.ancho*3);
+  cx.putImageData(D3.emoArr.base,0,0);
+  cx.globalCompositeOperation='source-over';cx.font=fz+'px "Segoe UI Emoji","Apple Color Emoji","Noto Color Emoji",sans-serif';cx.textAlign='center';cx.textBaseline='middle';cx.fillText(D3.emoji,p.x,p.y);
+}
+function _dibEmoGrupo(i){
+  var l=document.getElementById('dib_emo_l');if(!l)return;var D2=window._dib;
+  document.querySelectorAll('.dib-emo-g').forEach(function(b,j){b.style.background=j===i?'#fde68a':'#f1f5f9';});
+  l.innerHTML=_DIB_EMOS[i].e.map(function(e){return '<button class="dib-emo" onclick="_dibElegirEmoji(\''+e+'\',this)" style="flex:0 0 auto;border:none;font-size:24px;width:40px;height:40px;border-radius:8px;cursor:pointer;background:'+(D2&&D2.emoji===e?'#fde68a':'none')+'">'+e+'</button>';}).join('');
+  l.scrollLeft=0;
+}
+// Achicar: Normal → Mediana → Chica, y avisa el tamaño en que va a quedar
+// (relativo a la foto: Mediana = 65 %, Chica = 40 %, así siempre achica de verdad)
+var _DIB_TAMS=[{n:'Normal',f:1},{n:'Mediana',f:0.65},{n:'Chica',f:0.4}];
+function _dibTam(){
+  if(!_dibHayFoto())return;var D2=window._dib,fi=D2.fotoImg;
+  D2.tamI=((D2.tamI||0)+1)%_DIB_TAMS.length;var i=D2.tamI,t=_DIB_TAMS[i];
+  D2.maxPx=Math.round(Math.min(1600,Math.max(fi.width,fi.height))*t.f);D2.trazos=true;
+  var b=document.getElementById('dib_tam_btn');if(b){b.textContent='🗜 '+t.n;b.style.background=i?'#fde68a':'';}
+  var e=Math.min(1,D2.maxPx/Math.max(fi.width,fi.height));
+  toast((i?'Se va a guardar más chica: ':'Se guarda en tamaño normal: ')+Math.round(fi.width*e)+' × '+Math.round(fi.height*e)+' px'+(i?' · pesa menos y se manda más rápido':''),'#2563eb',3000);
+}
 function _dibHayFoto(){var D2=window._dib;if(D2&&D2.fotoImg&&D2.foto)return true;toast('Primero poné una foto','var(--orange)',2200);return false;}
 function _dibLienzo(maxPx){
   var D2=window._dib,fi=D2.fotoImg,e=Math.min(1,(maxPx||2400)/Math.max(fi.width,fi.height));
@@ -10976,13 +11007,14 @@ function _dibCropAplicar(){
 }
 function _dibEmojis(){
   var p=document.getElementById('dib_emo');if(!p)return;
-  var ab=p.style.display==='none';p.style.display=ab?'flex':'none';
-  if(!ab)_dibSet({emoji:null});
+  var ab=p.style.display==='none';p.style.display=ab?'block':'none';
+  var b=document.getElementById('dib_emo_btn');if(b)b.style.background=ab?'#fde68a':'';
+  if(ab)_dibEmoGrupo(0);else _dibSet({emoji:null});
 }
 function _dibElegirEmoji(e,btn){
   _dibCropCerrar();_dibSet({emoji:e,goma:false});
   document.querySelectorAll('.dib-emo').forEach(function(b){b.style.background=b===btn?'#fde68a':'';});
-  toast('Tocá la foto donde va '+e,'#2563eb',1800);
+  toast('Tocá la foto donde va '+e+' · sin soltar, lo podés mover','#2563eb',2200);
 }
 // Ajusta las dos capas a su tamaño en pantalla conservando lo que tenían
 function _dibAjustar(){
