@@ -2891,7 +2891,7 @@ const _UI_KEYS=[
   'cmtFilter','cmtSearch','cmtTipoFilter','cmtSort','cmtState',
   // Economía
   'ecoFilter','ecoTipoFilter','ecoSort','ecoMetrosOpen',
-  'ecoVerPrivados','ecoSoloPriv','ecoPresOpen','ecoDistribOpen','ecoAnalisisOpen','ecoPendOpen',
+  'ecoVerPrivados','ecoSoloPriv','ecoSoloOjo','notasSoloOjo','matSoloOjo','ecoPresOpen','ecoDistribOpen','ecoAnalisisOpen','ecoPendOpen',
   // Pantalla Hoy
   'hoyOculto','hoyMio','hoyAb_urgentes','hoyAb_proximos','hoyTodo_vencido','hoyTodo_hoy','hoyTodo_alertas','hoyTodo_bandeja','hoyTodo_urgentes','hoyTodo_proximos','hoyTodo_pres','avOpen','matCompMin','infPara','infSecc','infDesde','infHasta','infFotos','notasVista','notasVerHechas','compFotos','compFormato','matFiltrosOpen','docBuscar','docFiltrosOpen','visBuscar','visEstado','visOrden','visFiltrosOpen','ecoMesesOpen','ecoFiltrosOpen','ecoRubroFilter','ecoItemFilter','ecoFechaDesde','ecoFechaHasta',
   // Grupos de materiales plegados, alertas resueltas, obras cerradas del inicio
@@ -7429,7 +7429,8 @@ function rMat(mc){
     const q=S.matFilter;
     items=items.filter(m=>_coincideBusqueda(m,q)||(D.matIngresos||[]).some(i=>i.materialId===m.id&&_coincideBusqueda(i,q)));
   }
-  const hasFilter=S.matFilter||S.matCatFilter;
+  if(S.matSoloOjo)items=items.filter(function(m){return m.alPropietario;});
+  const hasFilter=S.matFilter||S.matCatFilter||S.matSoloOjo;
   // Build display categories from filtered items
   const cats={};
   items.forEach(m=>{
@@ -7570,7 +7571,8 @@ function renderMatItems(){
   // Busca en todo el material (nombre, categoría, notas, nota) y en sus ingresos
   // (proveedor, remito, observaciones). Antes sólo nombre, categoría y notas.
   if(S.matFilter){const q=S.matFilter;items=items.filter(m=>_coincideBusqueda(m,q)||ings.some(i=>i.materialId===m.id&&_coincideBusqueda(i,q)));}
-  const hasFilter=S.matFilter||S.matCatFilter;
+  if(S.matSoloOjo)items=items.filter(function(m){return m.alPropietario;});
+  const hasFilter=S.matFilter||S.matCatFilter||S.matSoloOjo;
   const cats={};
   // Build enriched items with pct before sorting
   const enriched=items.map(m=>{
@@ -7595,7 +7597,7 @@ function renderMatItems(){
   const el=$('mat_items_list');if(!el)return;
   // ── Sección Existentes ─────────────────────────────────────────
   // Existentes — más recientes primero
-  var _exist=(D.matIngresos||[]).filter(function(i){return i.projectId===S.proj&&i.estado==='existente';})
+  var _exist=(D.matIngresos||[]).filter(function(i){return i.projectId===S.proj&&i.estado==='existente'&&_ojoPasa(i);})
     .sort(function(a,b){return (b.updatedAt||b.date||'').localeCompare(a.updatedAt||a.date||'');});
   if(S.matFilter)_exist=_exist.filter(function(i){return _coincideBusqueda(i,S.matFilter);});
   var _existH='';
@@ -7623,7 +7625,7 @@ function renderMatItems(){
     _existH+='</div>';
   }
   // ── Sección A pedir ────────────────────────────────────────────
-  var _apedir=(D.matIngresos||[]).filter(function(i){return i.projectId===S.proj&&i.estado==='a_pedir';});
+  var _apedir=(D.matIngresos||[]).filter(function(i){return i.projectId===S.proj&&i.estado==='a_pedir'&&_ojoPasa(i);});
   if(S.matFilter)_apedir=_apedir.filter(function(i){return _coincideBusqueda(i,S.matFilter);});
   var _apedirH='';
   if(_apedir.length){
@@ -7658,7 +7660,7 @@ function renderMatItems(){
     }
     _apedirH+='</div>';
   }
-  var _peds=(D.matIngresos||[]).filter(function(i){return i.projectId===S.proj&&i.estado==='pedido';});
+  var _peds=(D.matIngresos||[]).filter(function(i){return i.projectId===S.proj&&i.estado==='pedido'&&_ojoPasa(i);});
   if(S.matFilter)_peds=_peds.filter(function(i){return _coincideBusqueda(i,S.matFilter);});
 
   var _pedH='';
@@ -7697,7 +7699,7 @@ function renderMatItems(){
     _pedH+='</div>';
   }
   // ── Comprados: se compraron pero todavía no llegaron a obra ──
-  var _comps=(D.matIngresos||[]).filter(function(i){return i.projectId===S.proj&&i.estado==='comprado';});
+  var _comps=(D.matIngresos||[]).filter(function(i){return i.projectId===S.proj&&i.estado==='comprado'&&_ojoPasa(i);});
   if(S.matFilter)_comps=_comps.filter(function(i){return _coincideBusqueda(i,S.matFilter);});
 
   var _compH='';
@@ -7737,7 +7739,7 @@ function renderMatItems(){
   // Ingresados sin cómputo — SIEMPRE calcular, no solo cuando items.length==0
   const _allMatIds=new Set(allItems.map(function(m){return m.id;}));
   const _sinComp=(D.matIngresos||[]).filter(function(i){
-    return (i.estado==='ingresado'||!i.estado)&&(!i.materialId||!_allMatIds.has(i.materialId))&&i.projectId===S.proj&&(!S.matFilter||_coincideBusqueda(i,S.matFilter));
+    return (i.estado==='ingresado'||!i.estado)&&(!i.materialId||!_allMatIds.has(i.materialId))&&i.projectId===S.proj&&_ojoPasa(i)&&(!S.matFilter||_coincideBusqueda(i,S.matFilter));
   });
   var _sinCompH='';
   if(_sinComp.length>0){
@@ -7783,13 +7785,13 @@ function renderMatItems(){
       +'</div>';
   }
   if(!items.length){
-  el.innerHTML=_existH+_sinCompH+_apedirH+_pedH+_compH+`<div class="empty"><span style="color:${c}">${I.pkg}</span><div class="ts mt-8">${hasFilter?'Sin resultados':'Sin materiales'}</div>${hasFilter?`<button class="btn btn-sec btn-s mt-8" onclick="S.matFilter='';S.matCatFilter='';renderMatItems()">Limpiar</button>`:''}</div>`;
+  el.innerHTML=_ojoFranja('mat','matIngresos',pf('matIngresos').concat(pf('materiales')))+_existH+_sinCompH+_apedirH+_pedH+_compH+`<div class="empty"><span style="color:${c}">${I.pkg}</span><div class="ts mt-8">${hasFilter?'Sin resultados':'Sin materiales'}</div>${hasFilter?`<button class="btn btn-sec btn-s mt-8" onclick="S.matFilter='';S.matCatFilter='';renderMatItems()">Limpiar</button>`:''}</div>`;
     return;
   }
   // Filas compactas: el nombre y el % comparten renglón, la barra queda fina y
   // los tres números van en una línea sola. Así entran bastantes más materiales
   // en la pantalla del celular sin perder ningún dato.
-  el.innerHTML=_existH+_sinCompH+_apedirH+_pedH+_compH+Object.entries(cats).map(([cat,mats])=>`<div class="mb-12"><div class="ts fw7 mb-6" style="color:var(--purple)">${cat} (${mats.length})</div>${mats.map(m=>{const col=m.status==='ok'?'var(--green)':m.status==='limit'?'var(--orange)':m.status==='under'?'var(--blue)':'var(--gray-l)';return `<div class="card card-click matrow-compact" onclick="_escudoToque();S.matDetail='${m.id}';render();">
+  el.innerHTML=_ojoFranja('mat','matIngresos',pf('matIngresos').concat(pf('materiales')))+_existH+_sinCompH+_apedirH+_pedH+_compH+Object.entries(cats).map(([cat,mats])=>`<div class="mb-12"><div class="ts fw7 mb-6" style="color:var(--purple)">${cat} (${mats.length})</div>${mats.map(m=>{const col=m.status==='ok'?'var(--green)':m.status==='limit'?'var(--orange)':m.status==='under'?'var(--blue)':'var(--gray-l)';return `<div class="card card-click matrow-compact" onclick="_escudoToque();S.matDetail='${m.id}';render();">
     <div class="flex justify-between items-center gap-8"><div class="fw6 mat-nm">${m.name}${m.photos&&m.photos.length?`<span class="txxs tc3" style="font-weight:400;margin-left:5px">${I.cam}${m.photos.length}</span>`:''}</div>${m.computado?`<div class="fw8 mat-pct" style="color:${col}">${m.pct}%</div>`:''}</div>
     ${m.computado?`<div class="prog prog-slim"><div class="prog-bar" style="width:${m.computado>0?Math.min(m.totalIng/m.computado*100,100):0}%;background:${col}"></div></div><div class="flex justify-between mat-nums"><span>Comp: ${m.computado} ${m.unit||''}</span><span>Ing: ${m.totalIng}</span><span style="color:${col}">Falta: ${Math.max(m.computado-m.totalIng,0)}</span></div>`:`<div class="mat-nums tc3">${m.qty||0} ${m.unit||''}</div>`}
   </div>`;}).join('')}</div>`).join('');
@@ -9961,6 +9963,7 @@ function _migrarAvanceNotas(){
 function _notasFiltradas(){
   var q=_normTxt(S.notasBuscar||'');
   return pf('notas').filter(function(n){
+    if(S.notasSoloOjo&&!n.alPropietario)return false;
     if(S.notasCuaderno&&(n.cuaderno||NOTA_CUADERNO_DEF)!==S.notasCuaderno)return false;
     if(S.notasVista==='registro'&&n.tipo==='pendiente')return false;
     if(S.notasVista==='tareas'&&n.tipo!=='pendiente')return false;
@@ -10446,6 +10449,7 @@ function rNotas(mc){
       +'<button class="btn btn-sec btn-s" onclick="_notasSelSalir()">✕</button></div>';}
   if(S.notasVencF){var _nv=_notasVenc(),_nvv=_nv.filter(function(x){return x.d<0;}).length;
     h+='<div class="flex items-center gap-6 mb-10" style="padding:6px 10px;border-radius:10px;background:'+(_nvv?'#fef2f2':'#fff7ed')+';border:1px solid '+(_nvv?'#fecaca':'#fed7aa')+'"><span class="txs fw7" style="flex:1;color:'+(_nvv?'#dc2626':'#c2410c')+'">⏰ Vencidas y por vencer ('+_nv.length+')</span><button class="btn btn-sec btn-s" onclick="S.notasVencF=false;S.notasOrden=\'desc\';saveUIState();render()">✕ Ver todas</button></div>';}
+  h+=_ojoFranja('notas','notas',pf('notas'));
   if(!lista.length){
     h+='<div class="empty"><span style="color:'+c+'">'+I.edit+'</span><div class="ts mt-8">'+((S.notasBuscar||S.notasTipo||S.notasEstado||S.notasAlerta||S.notasChat||S.notasVencF)?'Sin notas con ese filtro':S.notasCuaderno?'El cuaderno «'+esc(S.notasCuaderno)+'» todavía no tiene notas':'Todavía no hay notas')+'</div><div class="txxs tc3 mt-4">Asentá lo que pasa en la obra: avances, acuerdos, llamadas, ideas.</div></div>';
   } else {
@@ -13662,6 +13666,7 @@ function rEconomia(mc,p){
   const proveedores=[...new Set(all.map(e=>e.proveedor).filter(Boolean))].sort();
   // Apply filters
   let items=allVisible;
+  if(S.ecoSoloOjo)items=items.filter(function(e){return e.alPropietario&&!e.interno;});
   if(S.ecoSingleId){items=items.filter(e=>e.id===S.ecoSingleId);}  // navegación desde Materiales
   else{
     if(S.ecoTipoFilter)items=items.filter(e=>e.tipo===S.ecoTipoFilter);
@@ -13685,7 +13690,7 @@ function rEconomia(mc,p){
   const saldo=totalIng-totalEgr;
   const allIng=all.filter(i=>i.tipo==='ingreso').reduce((s,i)=>s+(parseFloat(i.monto)||0),0);
   const allEgr=all.filter(i=>i.tipo==='egreso').reduce((s,i)=>s+(parseFloat(i.monto)||0),0);
-  const hasFilter=S.ecoFilter||S.ecoTipoFilter||S.ecoSingleId||S.ecoFechaDesde||S.ecoFechaHasta||S.ecoRubroFilter||S.ecoSoloPriv;
+  const hasFilter=S.ecoFilter||S.ecoTipoFilter||S.ecoSingleId||S.ecoFechaDesde||S.ecoFechaHasta||S.ecoRubroFilter||S.ecoSoloPriv||S.ecoSoloOjo;
   const _nPriv=all.filter(function(e){return e.interno;}).length;
   const _singleItem=S.ecoSingleId?items[0]:null;
   const ecoCtxBanner=S.ecoSingleId
@@ -13754,7 +13759,7 @@ function rEconomia(mc,p){
     <div id="eco_metros_body" style="${S.ecoMetrosOpen?'margin-top:12px':'display:none'}"></div>
   </div>
   </div></div>`}
-  <div id="eco_items_list">${!items.length?`<div class="empty" style="padding:24px 0"><span style="color:${c}">${I.eco}</span><div class="ts mt-8">${hasFilter?'Sin resultados para este filtro':'Sin movimientos'}</div>${hasFilter?`<button class="btn btn-sec btn-s mt-8" onclick="S.ecoFilter='';S.ecoTipoFilter='';var _sp=S.ecoSoloPriv;S.ecoSoloPriv=false;if($('eco_search'))$('eco_search').value='';if(_sp)render();else renderEcoItems()">Limpiar filtro</button>`:''}</div>`:items.map(item=>{
+  ${_ojoFranja('eco','economia',all)}<div id="eco_items_list">${!items.length?`<div class="empty" style="padding:24px 0"><span style="color:${c}">${I.eco}</span><div class="ts mt-8">${hasFilter?'Sin resultados para este filtro':'Sin movimientos'}</div>${hasFilter?`<button class="btn btn-sec btn-s mt-8" onclick="S.ecoFilter='';S.ecoTipoFilter='';var _sp=S.ecoSoloPriv;S.ecoSoloPriv=false;if($('eco_search'))$('eco_search').value='';if(_sp)render();else renderEcoItems()">Limpiar filtro</button>`:''}</div>`:items.map(item=>{
     const _esDot=/^dot$/i.test(String(item.cargadoPor||item.sourceName||'').trim());
     const esIng=item.tipo==='ingreso';
     const col=esIng?'var(--green)':'var(--red)';
@@ -13940,6 +13945,7 @@ function renderEcoItems(){
   // Re-render only the items list, keeping the filter input focused
   const all=pf('economia');
   let items=S.ecoSoloPriv?all.filter(function(e){return e.interno;}):(S.ecoVerPrivados!==false)?all:all.filter(function(e){return !e.interno;});
+  if(S.ecoSoloOjo)items=items.filter(function(e){return e.alPropietario&&!e.interno;});
   if(S.ecoSingleId){items=items.filter(e=>e.id===S.ecoSingleId);}
   else{
     if(S.ecoTipoFilter)items=items.filter(e=>e.tipo===S.ecoTipoFilter);
@@ -17430,6 +17436,12 @@ function _bandejaBodyHtml(){
   if(tab==='historial')return _bdjHistHtml(q);
   return _bdjTocaHtml(q);
 }
+function _bdjArchVistos(colabId){
+  var n=0;
+  (D.carpetas||[]).forEach(function(cp){if(cp.colabId!==colabId||cp.projectId!==S.proj)return;(cp.archivos||[]).forEach(function(a){if(a.subidoPor==='col'&&a.visto===false){a.visto=true;n++;}});});
+  (D.formulariosPendientes||[]).forEach(function(f){if(f.mode==='carpeta'&&f.token===colabId&&f.estado==='pendiente'&&(!f.obraId||f.obraId===S.proj)){f.estado='incorporado';f.fechaIncorporado=nw();f.updatedAt=nw();_archivosDeEnvioCarpeta(f).forEach(function(a){a.visto=true;});n++;}});
+  sv();render();toast('✓ Marcado como visto','var(--green)',1800);
+}
 // ═══════ BANDEJA: una fila por persona, como una lista de chats ═══════
 // 👋🏻 Te toca: las personas con temas esperando tu respuesta (y los archivos
 // nuevos que subieron), con su última frase. Debajo, sus temas: tocás y se
@@ -17499,8 +17511,13 @@ function _bdjTocaHtml(q){
         +(dice?'<span class="txxs fw7" style="color:#92400e;background:#fef3c7;border-radius:8px;padding:1px 7px;white-space:nowrap">✋ hecho</span>':k==='form'?'<span class="txxs fw7" style="color:#9a3412;background:#ffedd5;border-radius:8px;padding:1px 7px;white-space:nowrap">📥 nuevo</span>':'')
         +((e.nChat||e.nl)?'<span style="background:'+(e.nl?'#16a34a':'var(--gray-ll)')+';color:'+(e.nl?'#fff':'var(--text2)')+';border-radius:11px;padding:1px 7px;font-size:12px;font-weight:800;white-space:nowrap">💬 '+(e.nl||e.nChat)+'</span>':'')
         +'<span style="color:var(--text3);font-size:16px">›</span></div>';
+      // Lo que manda el propietario se acepta acá mismo, sin abrir nada
+      if(k==='form'&&e.f&&_colabEsCliente(p.id))h+='<div style="padding:0 12px 8px 0">'+_propPendHtml(e.f)+'</div>';
     });
     if(p.nArch)h+='<div onclick="openPerfilColab(\''+p.id+'\',\'carpeta\')" style="display:flex;align-items:center;gap:8px;padding:9px 12px 9px 0;cursor:pointer"><span style="font-size:15px">📁</span><span class="ts" style="flex:1;font-weight:600">Subió '+p.nArch+' archivo'+(p.nArch>1?'s':'')+' nuevo'+(p.nArch>1?'s':'')+'</span><span style="color:var(--text3);font-size:16px">›</span></div>';
+    // Fotos y archivos de un colaborador (no del propietario): todo visto de un toque
+    var _nCarp=p.toca.filter(function(x){return x.k==='form'&&x.f&&x.f.mode==='carpeta';}).length+(p.nArch?1:0);
+    if(_nCarp>1&&!_colabEsCliente(p.id))h+='<div style="padding:8px 12px 10px 0;text-align:right"><button onclick="event.stopPropagation();_bdjArchVistos(\''+p.id+'\')" style="border:1.5px solid #16a34a;background:#fff;color:#16a34a;border-radius:8px;padding:5px 12px;font-size:12px;font-weight:800;cursor:pointer">✓ Marcar fotos y archivos como vistos</button></div>';
     h+='</div></div>';
   });
   if(esp.length){
@@ -19217,6 +19234,13 @@ function _ojo(tbl,it){
   if(tbl==='economia'&&it.interno)return '';
   var on=!!it.alPropietario;
   return ' <button onclick="event.stopPropagation();_ojoToggle(\''+tbl+'\',\''+it.id+'\')" title="'+(on?'Lo ve el propietario. Tocá para dejar de compartirlo':'Compartir con el propietario')+'" style="border:1px solid '+(on?'#60a5fa':'var(--brd)')+';background:'+(on?'#dbeafe':'transparent')+';border-radius:9px;padding:0 6px;font-size:11px;line-height:18px;cursor:pointer;vertical-align:middle;white-space:nowrap;'+(on?'':'opacity:.5;filter:grayscale(1)')+'">👁'+(on?'<span style="font-size:9px;font-weight:800;color:#1d4ed8;margin-left:3px">Propietario</span>':'')+'</button>';
+}
+function _ojoPasa(it){return !S.matSoloOjo||!!(it&&it.alPropietario);}
+// Franja arriba de Economía, Notas y Materiales: cuántos ve el propietario y filtro «solo esos»
+function _ojoFranja(clave,tbl,lista){
+  if(!S.proj||!_propietariosObra(S.proj).length)return '';
+  var n=(lista||[]).filter(function(x){return x&&x.alPropietario&&!(tbl==='economia'&&x.interno);}).length,k=clave+'SoloOjo',on=!!S[k];
+  return '<div style="display:flex;align-items:center;gap:8px;background:#eff6ff;border:1px solid #bfdbfe;border-radius:10px;padding:7px 10px;margin-bottom:10px"><span class="txs" style="flex:1">👁 El propietario ve <b>'+n+'</b> de '+(lista||[]).length+(on?' · <b>mostrando solo esos</b>':'')+'</span><button class="btn btn-s '+(on?'btn-p':'btn-sec')+'" onclick="S.'+k+'=!S.'+k+';saveUIState();render()">'+(on?'Ver todos':'Ver solo esos')+'</button></div>';
 }
 function _ojoToggle(tbl,id){
   var it=(D[tbl]||[]).find(function(x){return x.id===id;});if(!it)return;

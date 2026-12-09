@@ -817,6 +817,11 @@ function _moHtml(r,nombre){
   var cfg=r.cfg||{},h='';
   if(_moSec==='inicio'){
     h+='<div style="text-align:center;padding:6px 0 2px"><div style="font-size:13px;color:#64748b">'+(nombre?'Hola, '+esc(nombre)+' 👋 · ':'')+'tu obra</div><div style="font-size:19px;font-weight:800;margin:2px 0 6px">'+esc(r.obra||'Mi obra')+'</div>'+(r.avance!=null?_moAnillo(r.avance):'')+'</div>';
+    // En una línea: lo que pasó en los últimos 7 días
+    var _d7=new Date(Date.now()-7*864e5),_lim=_d7.getFullYear()+'-'+String(_d7.getMonth()+1).padStart(2,'0')+'-'+String(_d7.getDate()).padStart(2,'0');
+    var _cu=function(l){return (l||[]).filter(function(x){return x&&x.f&&String(x.f)>=_lim;}).length;};
+    var _sem=[[_cu((r.dinero||{}).movs),'pago','pagos'],[_cu(r.notas),'nota','notas'],[_cu(r.mats),'material','materiales'],[_cu(r.fotos),'foto','fotos']].filter(function(x){return x[0];}).map(function(x){return x[0]+' '+(x[0]===1?x[1]:x[2]);});
+    if(_sem.length)h+='<div style="background:#f0fdf4;border:1px solid #bbf7d0;border-radius:12px;padding:9px 12px;margin:8px 0 0;font-size:14px;text-align:center"><b>Esta semana:</b> '+_sem.join(' · ')+'</div>';
     var tiles=[];
     var _n=function(k,s,p){return k+' '+(k===1?s:p);};
     if(cfg.dinero&&r.dinero){var d=r.dinero,nm=d.n!=null?d.n:(d.movs||[]).length;tiles.push(['dinero','💰','#fee2e2','Dinero','<span style="color:#dc2626;font-weight:800">'+_moPlata(d.pagado)+' pagado</span><br>'+_n(nm,'movimiento','movimientos')]);}
