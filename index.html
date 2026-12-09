@@ -10881,6 +10881,13 @@ function abrirDibujoNota(destino){
     +(nueva?'':'<button class="btn btn-sec btn-s" onclick="document.getElementById(\'dibM\').remove()">Cancelar</button>'
     +'<button class="btn btn-s" style="background:'+MC.notas+';color:#fff" onclick="_dibGuardar()">'+I.save+' Usar dibujo</button>')
     +'</div>'
+    +'<div class="flex gap-6 items-center mb-6" style="flex-wrap:wrap">'
+    +'<button class="btn btn-sec btn-s" onclick="_dibGirar()" title="Girar 90°">⟳ Girar</button>'
+    +'<button class="btn btn-sec btn-s" onclick="_dibRecortar()">✂️ Recortar</button>'
+    +'<button class="btn btn-sec btn-s" id="dib_emo_btn" onclick="_dibEmojis()">😀 Emoji</button>'
+    +'<select class="fs" title="Tamaño de la foto al guardar" style="margin:0;width:auto" onchange="window._dib.maxPx=+this.value;window._dib.trazos=true"><option value="1600" selected>📏 Grande</option><option value="1100">📏 Mediana</option><option value="700">📏 Chica</option></select>'
+    +'</div>'
+    +'<div id="dib_emo" style="display:none;flex-wrap:wrap;gap:2px;margin-bottom:6px;background:var(--gray-ll);border-radius:10px;padding:4px">'+_DIB_EMOS.map(function(e){return '<button class="dib-emo" onclick="_dibElegirEmoji(\''+e+'\',this)" style="border:none;background:none;font-size:22px;width:38px;height:38px;border-radius:8px;cursor:pointer">'+e+'</button>';}).join('')+'</div>'
     // Dos capas: abajo el fondo (blanco, cuadrícula o foto), arriba lo dibujado.
     // La goma sólo borra la capa de arriba: la foto no se toca.
     +'<div id="dib_box" style="position:relative;width:100%;flex:1 1 auto;min-height:0;border:1px solid var(--brd);border-radius:8px;overflow:hidden;background:#fff">'
@@ -10904,9 +10911,78 @@ function abrirDibujoNota(destino){
   var dib=false,ult=null;
   var pos=function(ev){var b=cv.getBoundingClientRect();return {x:ev.clientX-b.left,y:ev.clientY-b.top};};
   var modo=function(ctx){ctx.globalCompositeOperation=window._dib.goma?'destination-out':'source-over';};
-  cv.onpointerdown=function(ev){ev.preventDefault();_dibAjustar();try{cv.setPointerCapture(ev.pointerId);}catch(_){}_dibSnap();dib=true;window._dib.trazos=true;ult=pos(ev);var D2=window._dib,ctx=D2.ctx;modo(ctx);ctx.beginPath();ctx.fillStyle=D2.goma?'#000':D2.color;ctx.arc(ult.x,ult.y,(D2.goma?D2.ancho*3:D2.ancho)/2,0,Math.PI*2);ctx.fill();};
+  cv.onpointerdown=function(ev){ev.preventDefault();_dibAjustar();
+    if(window._dib.emoji){var D3=window._dib,pe=pos(ev),cx=D3.ctx,fz=Math.round(28+D3.ancho*3);_dibSnap();cx.globalCompositeOperation='source-over';cx.font=fz+'px "Segoe UI Emoji","Apple Color Emoji","Noto Color Emoji",sans-serif';cx.textAlign='center';cx.textBaseline='middle';cx.fillText(D3.emoji,pe.x,pe.y);D3.trazos=true;return;}
+    try{cv.setPointerCapture(ev.pointerId);}catch(_){}_dibSnap();dib=true;window._dib.trazos=true;ult=pos(ev);var D2=window._dib,ctx=D2.ctx;modo(ctx);ctx.beginPath();ctx.fillStyle=D2.goma?'#000':D2.color;ctx.arc(ult.x,ult.y,(D2.goma?D2.ancho*3:D2.ancho)/2,0,Math.PI*2);ctx.fill();};
   cv.onpointermove=function(ev){if(!dib)return;var p=pos(ev),D2=window._dib,ctx=D2.ctx;modo(ctx);ctx.strokeStyle=D2.goma?'#000':D2.color;ctx.lineWidth=D2.goma?D2.ancho*3:D2.ancho*(ev.pressure&&ev.pointerType==='pen'?(0.5+ev.pressure):1);ctx.beginPath();ctx.moveTo(ult.x,ult.y);ctx.lineTo(p.x,p.y);ctx.stroke();ult=p;};
   cv.onpointerup=cv.onpointercancel=function(){dib=false;var c=window._dib&&window._dib.ctx;if(c)c.globalCompositeOperation='source-over';};
+}
+// ── Girar, recortar, emojis y tamaño (como en la galería del teléfono) ──
+// Girar y recortar «hornean» lo dibujado en la foto; Deshacer vuelve atrás.
+var _DIB_EMOS=['✅','❌','⚠️','❓','❗','👉','👈','👆','👇','➡️','⬅️','⬆️','⬇️','⭕','🔴','⭐','👍','👎','💧','⚡','🔥','🧱','🔧','📏'];
+function _dibHayFoto(){var D2=window._dib;if(D2&&D2.fotoImg&&D2.foto)return true;toast('Primero poné una foto','var(--orange)',2200);return false;}
+function _dibLienzo(maxPx){
+  var D2=window._dib,fi=D2.fotoImg,e=Math.min(1,(maxPx||2400)/Math.max(fi.width,fi.height));
+  var k=document.createElement('canvas');k.width=Math.round(fi.width*e);k.height=Math.round(fi.height*e);
+  var x=k.getContext('2d');x.drawImage(fi,0,0,k.width,k.height);
+  var dpr=D2.cv.width/(D2.w||1),f=D2.foto;
+  x.drawImage(D2.cv,Math.round(f.x*dpr),Math.round(f.y*dpr),Math.round(f.w*dpr),Math.round(f.h*dpr),0,0,k.width,k.height);
+  return k;
+}
+function _dibGeoSnap(){var D2=window._dib;D2.hist.push({geo:D2.fotoImg.src,ink:D2.ctx.getImageData(0,0,D2.cv.width,D2.cv.height)});if(D2.hist.length>25)D2.hist.shift();}
+function _dibNuevaFoto(canvas){
+  var D2=window._dib,img=new Image();
+  img.onload=function(){D2.fotoImg=img;D2.ctx.clearRect(0,0,D2.w,D2.h);_dibPintarFondo(null,false,true);D2.trazos=true;};
+  img.src=canvas.toDataURL('image/jpeg',0.92);
+}
+function _dibGirar(){
+  if(!_dibHayFoto())return;_dibCropCerrar();
+  _dibGeoSnap();
+  var k=_dibLienzo(),r=document.createElement('canvas');r.width=k.height;r.height=k.width;
+  var x=r.getContext('2d');x.translate(r.width,0);x.rotate(Math.PI/2);x.drawImage(k,0,0);
+  _dibNuevaFoto(r);
+}
+// Recortar: un recuadro con 4 esquinas que se arrastran; adentro se mueve entero
+function _dibRecortar(){
+  if(!_dibHayFoto())return;
+  var D2=window._dib,f=D2.foto,box=document.getElementById('dib_box');if(!box)return;
+  _dibCropCerrar();_dibSet({emoji:null});
+  D2.crop={x:f.x+f.w*0.08,y:f.y+f.h*0.08,w:f.w*0.84,h:f.h*0.84};
+  var ov=document.createElement('div');ov.id='dib_crop';ov.style.cssText='position:absolute;inset:0;z-index:5;touch-action:none';
+  var esq=['nw','ne','sw','se'].map(function(c){return '<span data-c="'+c+'" style="position:absolute;width:26px;height:26px;'+(c[0]==='n'?'top:-13px;':'bottom:-13px;')+(c[1]==='w'?'left:-13px;':'right:-13px;')+'background:#fff;border:3px solid #2563eb;border-radius:50%;box-shadow:0 1px 4px #0006"></span>';}).join('');
+  ov.innerHTML='<div id="dib_crop_r" data-c="mv" style="position:absolute;border:2px dashed #fff;box-shadow:0 0 0 9999px rgba(0,0,0,.5);cursor:move">'+esq+'</div>'
+    +'<div style="position:absolute;left:0;right:0;bottom:8px;display:flex;gap:8px;justify-content:center"><button class="btn btn-sec btn-s" onclick="_dibCropCerrar()">Cancelar</button><button class="btn btn-s" style="background:#2563eb;color:#fff" onclick="_dibCropAplicar()">✂️ Recortar</button></div>';
+  box.appendChild(ov);_dibCropPintar();
+  var arr=null;
+  ov.onpointerdown=function(ev){var c=ev.target&&ev.target.getAttribute&&ev.target.getAttribute('data-c');if(!c)return;ev.preventDefault();try{ov.setPointerCapture(ev.pointerId);}catch(_){}arr={c:c,x:ev.clientX,y:ev.clientY,r:Object.assign({},D2.crop)};};
+  ov.onpointermove=function(ev){if(!arr)return;var dx=ev.clientX-arr.x,dy=ev.clientY-arr.y,r=Object.assign({},arr.r),m=30;
+    if(arr.c==='mv'){r.x+=dx;r.y+=dy;r.x=Math.max(f.x,Math.min(f.x+f.w-r.w,r.x));r.y=Math.max(f.y,Math.min(f.y+f.h-r.h,r.y));}
+    else{
+      if(arr.c[1]==='w'){var nx=Math.max(f.x,Math.min(r.x+r.w-m,r.x+dx));r.w+=r.x-nx;r.x=nx;}else r.w=Math.max(m,Math.min(f.x+f.w-r.x,r.w+dx));
+      if(arr.c[0]==='n'){var ny=Math.max(f.y,Math.min(r.y+r.h-m,r.y+dy));r.h+=r.y-ny;r.y=ny;}else r.h=Math.max(m,Math.min(f.y+f.h-r.y,r.h+dy));
+    }
+    D2.crop=r;_dibCropPintar();};
+  ov.onpointerup=ov.onpointercancel=function(){arr=null;};
+}
+function _dibCropPintar(){var r=window._dib&&window._dib.crop,el=document.getElementById('dib_crop_r');if(!r||!el)return;el.style.left=r.x+'px';el.style.top=r.y+'px';el.style.width=r.w+'px';el.style.height=r.h+'px';}
+function _dibCropCerrar(){var o=document.getElementById('dib_crop');if(o)o.remove();if(window._dib)window._dib.crop=null;}
+function _dibCropAplicar(){
+  var D2=window._dib,r=D2&&D2.crop,f=D2&&D2.foto;if(!r||!f)return;
+  _dibGeoSnap();
+  var k=_dibLienzo(),s=k.width/f.w,c=document.createElement('canvas');
+  var sx=Math.round((r.x-f.x)*s),sy=Math.round((r.y-f.y)*s);c.width=Math.max(1,Math.round(r.w*s));c.height=Math.max(1,Math.round(r.h*s));
+  c.getContext('2d').drawImage(k,sx,sy,c.width,c.height,0,0,c.width,c.height);
+  _dibCropCerrar();_dibNuevaFoto(c);
+}
+function _dibEmojis(){
+  var p=document.getElementById('dib_emo');if(!p)return;
+  var ab=p.style.display==='none';p.style.display=ab?'flex':'none';
+  if(!ab)_dibSet({emoji:null});
+}
+function _dibElegirEmoji(e,btn){
+  _dibCropCerrar();_dibSet({emoji:e,goma:false});
+  document.querySelectorAll('.dib-emo').forEach(function(b){b.style.background=b===btn?'#fde68a':'';});
+  toast('Tocá la foto donde va '+e,'#2563eb',1800);
 }
 // Ajusta las dos capas a su tamaño en pantalla conservando lo que tenían
 function _dibAjustar(){
@@ -10927,13 +11003,16 @@ function _dibAjustar(){
   if(D2.fotoImg)_dibPintarFondo(D2.fotoImg.src,false,true);
 }
 function _dibSet(o,btn){
+  if(!('emoji' in o)&&(o.color||'goma' in o)){o.emoji=null;document.querySelectorAll('.dib-emo').forEach(function(b){b.style.background='';});}
   Object.assign(window._dib,o);
   if(btn&&o.color)document.querySelectorAll('.dib-col').forEach(function(b){b.style.borderColor=b===btn?'#fbbf24':'#fff';});
   var g=document.getElementById('dib_goma');if(g)g.style.background=window._dib.goma?'#fde68a':'';
 }
 // Deshacer guarda las dos capas (también deshace un cambio de fondo)
 function _dibSnap(){var D2=window._dib;D2.hist.push({ink:D2.ctx.getImageData(0,0,D2.cv.width,D2.cv.height),bg:D2.bx.getImageData(0,0,D2.bg.width,D2.bg.height)});if(D2.hist.length>25)D2.hist.shift();}
-function _dibDeshacer(){var D2=window._dib;var im=D2.hist.pop();if(im){D2.ctx.putImageData(im.ink,0,0);D2.bx.putImageData(im.bg,0,0);}}
+function _dibDeshacer(){var D2=window._dib;var im=D2.hist.pop();if(!im)return;
+  if(im.geo){_dibCropCerrar();var img=new Image();img.onload=function(){D2.fotoImg=img;_dibPintarFondo(null,false,true);D2.ctx.putImageData(im.ink,0,0);};img.src=im.geo;return;}
+  D2.ctx.putImageData(im.ink,0,0);D2.bx.putImageData(im.bg,0,0);}
 // Cuadrícula: cambia sólo el fondo · Limpiar: borra todo (fondo y dibujo)
 function _dibFondo(tipo,sinSnap){
   var D2=window._dib;if(!sinSnap)_dibSnap();
@@ -10966,7 +11045,7 @@ function _dibComponer(){
   var D2=window._dib,dpr=D2.cv.width/(D2.w||1);
   var r=D2.foto?{x:Math.round(D2.foto.x*dpr),y:Math.round(D2.foto.y*dpr),w:Math.round(D2.foto.w*dpr),h:Math.round(D2.foto.h*dpr)}:{x:0,y:0,w:D2.cv.width,h:D2.cv.height};
   // Con foto: se arma en la resolución de la foto (hasta 1600 px) y el dibujo se escala encima
-  var fi=D2.foto&&D2.fotoImg,esc_=fi?Math.min(1,1600/Math.max(fi.width,fi.height)):1;
+  var fi=D2.foto&&D2.fotoImg,esc_=fi?Math.min(1,(D2.maxPx||1600)/Math.max(fi.width,fi.height)):1;
   var k=document.createElement('canvas');k.width=fi?Math.round(fi.width*esc_):Math.max(1,r.w);k.height=fi?Math.round(fi.height*esc_):Math.max(1,r.h);
   var x=k.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,k.width,k.height);
   if(fi)x.drawImage(fi,0,0,k.width,k.height);else x.drawImage(D2.bg,r.x,r.y,r.w,r.h,0,0,r.w,r.h);
