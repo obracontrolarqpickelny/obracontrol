@@ -7415,6 +7415,7 @@ async function saveET(id){
 // en el orden en que avanza un material (a pedir → pedido → comprado → llegó).
 function _matCargarMenu(){
   _hoja('¿Qué querés cargar?',[
+    {ico:'✨',t:'Materiales IA',d:'Decilo por voz o sacale una foto al remito',fn:function(){abrirMatIA();}},
     {ico:'📝',t:'A pedir',d:'Lo que falta pedir',fn:function(){openM('newAPedirM');}},
     {ico:'📋',t:'Pedido',d:'Ya se pidió al proveedor',fn:function(){openM('newPedidoM');}},
     {ico:'🛒',t:'Comprado',d:'Pagado, todavía no llegó',fn:function(){openM('newCompradoM');}},
@@ -7449,7 +7450,7 @@ function rMat(mc){
     const status=comp===0?'':pct>=100?'ok':pct>=80?'limit':'under';
     cats[cat].push({...m,totalIng,pct,status});
   });
-  mc.innerHTML=`${modHeader('materiales','Materiales',`<div class="mod-acc"><button class="btn btn-s" style="background:#16a34a;color:#fff;font-weight:800;padding:8px 16px" onclick="_matCargarMenu()">${I.plus} Cargar</button><button class="btn btn-s bt" style="--c:#dc2626" onclick="abrirPdfMateriales()">${I.pdf} PDF</button><button class="btn btn-s bt" style="--c:#4f46e5" onclick="abrirFusionMat()">${IB.fusion} Fusionar</button></div>`)}
+  mc.innerHTML=`${modHeader('materiales','Materiales',`<div class="mod-acc"><button class="btn btn-s bt" style="--c:#16a34a" title="Decilo por voz o sacale una foto al remito: se arma la lista sola" onclick="abrirMatIA()">📦 Materiales IA</button><button class="btn btn-s" style="background:#16a34a;color:#fff;font-weight:800;padding:8px 16px" onclick="_matCargarMenu()">${I.plus} Cargar</button><button class="btn btn-s bt" style="--c:#dc2626" onclick="abrirPdfMateriales()">${I.pdf} PDF</button><button class="btn btn-s bt" style="--c:#4f46e5" onclick="abrirFusionMat()">${IB.fusion} Fusionar</button></div>`)}
   <!-- FILTROS MATERIALES -->
   ${(function(){
     var n=(S.matCatFilter?1:0)+(S.matSort?1:0),ab=!!S.matFiltrosOpen;
@@ -8527,6 +8528,179 @@ async function _ticketCargar(){
   audit('matIngresos','comprado','Ticket: '+n+' materiales');
   document.getElementById('ticketM')?.remove();sv();render();
   toast(n+' materiales cargados en Comprados'+(grupo?' («'+grupo+'»)':''),'#0f766e',3500);
+}
+// ── 📦 Materiales IA ──
+// Foto del remito o ticket, y/o lo que se diga por voz («llegaron 12 bolsas de
+// cemento de Meló, es lo que pagué ayer»). La IA arma la lista, propone si es a
+// pedir, pedido, comprado o ingresado y con qué movimiento se vincula; se revisa
+// y se carga tocando el estado que corresponde.
+var _MA=null;
+var _MA_EST={a_pedir:['📝','A pedir','#8b5cf6'],pedido:['📋','Pedido','#ea580c'],comprado:['🛒','Comprado','#0f766e'],ingresado:['🚚','Ingresado','#16a34a']};
+function abrirMatIA(){
+  var k='';try{k=localStorage.getItem(_IA_KEY_LS)||'';}catch(_){}
+  if(!k){_iaPedirClave(abrirMatIA);return;}
+  _MA={arch:[]};
+  document.getElementById('maM')?.remove();
+  var d=document.createElement('div');d.className='mo open';d.id='maM';
+  d.innerHTML='<div class="mo-c" style="max-width:560px"><div class="mo-h"><h3 style="color:#16a34a">📦 Materiales IA</h3><button class="tbtn" onclick="document.getElementById(\'maM\').remove()">'+I.x+'</button></div>'
+    +'<div class="txxs tc3 mb-8">Contalo como te salga o sacale una foto al remito. Se arma la lista sola y la revisás antes de guardar.</div>'
+    +'<textarea class="ft" id="ma_txt" rows="4" placeholder="Ej: llegaron hoy 12 bolsas de cemento y 3 metros de arena de Meló, es lo que pagué ayer. O: compré 20 barras del 8 en Acindar, todavía no llegaron."></textarea>'
+    +'<button class="btn btn-sec btn-w mt-6" style="justify-content:center;min-height:48px;font-size:15px;font-weight:700" onclick="dictarNota(\'ma_txt\',this)">🎤 Dictar</button>'
+    +'<div class="flex gap-6 mt-8" style="flex-wrap:wrap">'
+    +'<label class="btn btn-sec" style="flex:1;justify-content:center;cursor:pointer;min-height:46px">📷 Sacar foto<input type="file" accept="image/*" capture="environment" style="display:none" onchange="_maSumar(this)"></label>'
+    +'<label class="btn btn-sec" style="flex:1;justify-content:center;cursor:pointer;min-height:46px">🖼️ Imágenes<input type="file" accept="image/*" multiple style="display:none" onchange="_maSumar(this)"></label>'
+    +'<label class="btn btn-sec" style="flex:1;justify-content:center;cursor:pointer;min-height:46px">📄 Archivo<input type="file" accept="application/pdf,image/*" multiple style="display:none" onchange="_maSumar(this)"></label>'
+    +'</div>'
+    +'<div id="ma_arch" class="flex gap-6 mt-8" style="flex-wrap:wrap"></div>'
+    +'<button class="btn btn-w mt-8" id="ma_go" style="min-height:48px;font-size:16px;font-weight:800;justify-content:center;background:#16a34a;color:#fff" onclick="_maLeer()">Armar la lista</button>'
+    +'</div>';
+  document.body.appendChild(d);
+}
+async function _maSumar(input){
+  var fs=Array.from((input&&input.files)||[]);
+  for(var i=0;i<fs.length;i++){
+    var f=fs[i],du=await new Promise(function(ok){var r=new FileReader();r.onload=function(){ok(r.result);};r.onerror=function(){ok(null);};r.readAsDataURL(f);});
+    if(!du)continue;
+    var esImg=/^image\//.test(f.type);
+    if(esImg){try{du=await compressImage(du,1800,0.85);}catch(_){}}
+    else if(f.type!=='application/pdf'){toast('«'+f.name+'»: solo imágenes o PDF','var(--orange)',3000);continue;}
+    _MA.arch.push({du:du,img:esImg,nombre:f.name||'archivo'});
+  }
+  try{input.value='';}catch(_){}
+  _maPintarArch();
+}
+function _maPintarArch(){
+  var el=document.getElementById('ma_arch');if(!el||!_MA)return;
+  el.innerHTML=_MA.arch.map(function(a,i){
+    return '<div style="position:relative">'+(a.img?'<img src="'+a.du+'" style="width:64px;height:80px;object-fit:cover;border-radius:8px;border:1px solid var(--brd)">'
+      :'<div style="width:64px;height:80px;border-radius:8px;border:1px solid var(--brd);display:flex;align-items:center;justify-content:center;font-size:11px;text-align:center;padding:4px;background:#f8fafc">📄<br>'+esc(a.nombre.slice(0,14))+'</div>')
+      +'<button onclick="_MA.arch.splice('+i+',1);_maPintarArch()" style="position:absolute;top:-6px;right:-6px;border:none;background:var(--red);color:#fff;border-radius:50%;width:20px;height:20px;font-size:11px;padding:0">✕</button></div>';
+  }).join('');
+}
+// Movimientos recientes de la obra, para poder vincular («es lo que pagué ayer»)
+function _maMovs(){
+  return (D.economia||[]).filter(function(e){return e.projectId===S.proj&&!e.deletedAt&&e.tipo!=='ingreso';})
+    .sort(function(a,b){return String(b.fecha||b.date||'').localeCompare(String(a.fecha||a.date||''));}).slice(0,40);
+}
+function _maMovTxt(e){return (fmts(e.fecha||e.date)||'')+' · '+String(e.concepto||'Sin concepto').slice(0,40)+(e.proveedor?' · '+String(e.proveedor).slice(0,20):'')+' · $'+(parseFloat(e.monto)||0).toLocaleString('es-AR');}
+async function _maLeer(){
+  if(!_MA)return;
+  var txt=String((document.getElementById('ma_txt')||{}).value||'').trim();
+  if(!_MA.arch.length&&!txt){toast('Contá qué materiales son o cargá una foto','var(--orange)',3000);return;}
+  var k='';try{k=localStorage.getItem(_IA_KEY_LS)||'';}catch(_){}
+  if(!k){_iaPedirClave(abrirMatIA);return;}
+  var b=document.getElementById('ma_go');if(b){b.disabled=true;b.textContent='Leyendo…';}
+  var volver=function(){if(b){b.disabled=false;b.textContent='Armar la lista';}};
+  var comp=pf('materiales').filter(function(m){return !m.visitaId;}).slice(0,300),movs=_maMovs();
+  var provs=[...new Set(_acProveedores().concat((D.matIngresos||[]).filter(function(x){return x.projectId===S.proj&&x.proveedor;}).map(function(x){return String(x.proveedor).trim();})))].slice(0,150);
+  var prompt='Sos asistente de un estudio de arquitectura en Argentina. Te paso '+(_MA.arch.length?_MA.arch.length+' archivo(s) (remito, ticket, factura, presupuesto o lista de materiales de una obra)':'solo un texto')+' y lo que dijo el arquitecto, muchas veces dictado por voz y de manera informal. '
+    +'Armá la lista de materiales. Devolvé SOLO un JSON, sin texto alrededor: {"estado":"a_pedir|pedido|comprado|ingresado","fecha":"AAAA-MM-DD","proveedor":"","remito":"","grupo":"","movimiento":-1,"nota":"","items":[{"nombre":"","cantidad":0,"unidad":"","computo":-1}]}. '
+    +'estado: a_pedir = falta pedirlo; pedido = ya se pidió al proveedor; comprado = está pagado pero todavía no llegó a la obra; ingresado = ya llegó a la obra. Guiate por lo que dice el arquitecto («llegó», «ingresó», «lo compré», «hay que pedir»); si no lo dice, un remito es ingresado, una factura o ticket es comprado y una lista o presupuesto es a_pedir. '
+    +'fecha: la del estado (cuándo llegó, se compró o se pidió). Hoy es '+td()+'; resolvé «hoy», «ayer», «el lunes». Si no se sabe, hoy. '
+    +'Un ítem por material. nombre: claro y corto, como se le dice en obra («Cemento», «Hierro del 8», «Arena gruesa»). cantidad: número con punto decimal. unidad: una de '+JSON.stringify(UNI)+' si corresponde; si no dice, "u". '
+    +'computo: si el material es uno de los ya computados en la obra, el número de esta lista; si no, -1. Materiales computados: '+JSON.stringify(comp.map(function(m,i){return i+': '+m.name+' ('+(m.unit||'u')+')';}))+'. '
+    +'proveedor: si es uno de estos, escribilo igual: '+JSON.stringify(provs)+'. '
+    +'grupo: solo si el arquitecto lo nombra; si coincide con uno de estos, igual: '+JSON.stringify(_matGrupoNames())+'. '
+    +'movimiento: si el arquitecto dice que tiene que ver con un pago o movimiento, o el comprobante coincide claramente (proveedor y monto, o proveedor y fecha) con uno de estos, su número; si no, -1. Movimientos recientes: '+JSON.stringify(movs.map(function(e,i){return i+': '+_maMovTxt(e);}))+'. '
+    +'remito: número de remito o comprobante si se lee. nota: lo que haya aclarado el arquitecto y no entre en otro campo. '
+    +'Lo que dice el arquitecto manda sobre lo que se lea en la foto. Lo que no se sepa, vacío, 0 o -1.'
+    +(txt?' El arquitecto dijo: «'+txt+'»':'');
+  var content=_MA.arch.map(function(a){
+    var b64=String(a.du).split(',')[1];
+    return a.img?{type:'image',source:{type:'base64',media_type:'image/jpeg',data:b64}}:{type:'document',source:{type:'base64',media_type:'application/pdf',data:b64}};
+  });
+  content.push({type:'text',text:prompt});
+  var j=null;
+  try{
+    var r=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',
+      headers:{'Content-Type':'application/json','x-api-key':k,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},
+      body:JSON.stringify({model:'claude-sonnet-5-5',max_tokens:4000,messages:[{role:'user',content:content}]})});
+    if(r.status===401){try{localStorage.removeItem(_IA_KEY_LS);}catch(_){}toast('La clave de la IA no funciona: cargala de nuevo','var(--red)',5000);_iaPedirClave(abrirMatIA);return;}
+    if(!r.ok)throw new Error('la IA respondió '+r.status);
+    var data=await r.json(),t=(data.content||[]).filter(function(c){return c.type==='text';}).map(function(c){return c.text;}).join('\n');
+    var m=t.match(/\{[\s\S]*\}/);j=m?JSON.parse(m[0]):null;
+  }catch(e){toast('No se pudo leer: '+((e&&e.message)||e),'var(--red)',6000);volver();return;}
+  if(!j||!Array.isArray(j.items)||!j.items.length){toast('No encontré materiales. Decilo de nuevo con la cantidad, o probá con una foto más nítida.','var(--orange)',6000);volver();return;}
+  _MA.j=j;_MA.comp=comp;_MA.movs=movs;_MA.dicho=txt;
+  _maRevisar();
+}
+function _maRevisar(){
+  var j=_MA.j,el=document.getElementById('maM');if(!el)return;
+  var sug=_MA_EST[j.estado]?j.estado:'ingresado';
+  var comp=_MA.comp,movs=_MA.movs,mvI=parseInt(j.movimiento,10);if(!(mvI>=0&&movs[mvI]))mvI=-1;
+  var optM=function(sel){return '<option value="">— Sin cómputo —</option>'+comp.map(function(m){return '<option value="'+m.id+'"'+(m.id===sel?' selected':'')+'>'+esc(m.name)+'</option>';}).join('');};
+  var fi=function(id,lbl,val,extra){return '<div class="fg" style="margin-bottom:6px"><label class="fl">'+lbl+'</label><input class="fi" id="'+id+'" value="'+esc(val==null?'':String(val))+'" '+(extra||'')+'></div>';};
+  el.innerHTML='<div class="mo-c" style="max-width:560px"><div class="mo-h"><h3 style="color:#16a34a">📦 Revisá antes de guardar</h3><button class="tbtn" onclick="document.getElementById(\'maM\').remove()">'+I.x+'</button></div>'
+    +(_MA.arch.length?'<div class="flex gap-6 mb-8" style="flex-wrap:wrap">'+_MA.arch.map(function(a){return a.img?'<img src="'+a.du+'" style="width:54px;height:68px;object-fit:cover;border-radius:6px;border:1px solid var(--brd)">':'<span class="txxs" style="border:1px solid var(--brd);border-radius:6px;padding:4px 6px">📄 '+esc(a.nombre.slice(0,18))+'</span>';}).join('')+'</div>':'')
+    +'<div class="card mb-8" style="border-left:3px solid #16a34a;padding:10px">'
+    +'<div class="fr">'+fi('ma_prov','Proveedor',j.proveedor)+fi('ma_fecha','Fecha',/^\d{4}-\d{2}-\d{2}$/.test(j.fecha||'')?j.fecha:td(),'type="date"')+'</div>'
+    +'<div class="fr">'+fi('ma_rem','Remito / N°',j.remito)+'<div class="fg" style="margin-bottom:6px"><label class="fl">Grupo (opcional)</label><input class="fi" id="ma_grupo" list="ma_gl" value="'+esc(j.grupo||'')+'"><datalist id="ma_gl">'+_matGrupoNames().map(function(g){return '<option value="'+esc(g)+'">';}).join('')+'</datalist></div></div>'
+    +'<div class="fg" style="margin-bottom:6px"><label class="fl">💰 Movimiento vinculado</label><select class="fs" id="ma_mov"><option value="">— Sin vincular —</option>'+movs.map(function(e,i){return '<option value="'+e.id+'"'+(i===mvI?' selected':'')+'>'+esc(_maMovTxt(e))+'</option>';}).join('')+'</select></div>'
+    +'<div class="fg" style="margin-bottom:0"><label class="fl">Nota</label><textarea class="ft" id="ma_nota" rows="2">'+esc(j.nota||'')+'</textarea></div>'
+    +'</div>'
+    +'<div class="txxs tc3 mb-4">'+j.items.length+(j.items.length===1?' material':' materiales')+'. Corregí lo que haga falta y destildá lo que no va.</div>'
+    +'<div style="border:1px solid var(--brd);border-radius:10px;margin-bottom:10px">'
+    +j.items.map(function(it,i){
+      var ci=parseInt(it.computo,10),mid=(ci>=0&&comp[ci])?comp[ci].id:_ticketMatSug(it.nombre);
+      return '<div style="padding:8px 10px;border-bottom:1px solid var(--gray-ll)">'
+        +'<div class="flex items-center gap-6"><input type="checkbox" id="ma_ok'+i+'" checked style="width:18px;height:18px;flex:none"><input class="fi" id="ma_n'+i+'" value="'+esc(it.nombre||'')+'" style="margin:0;flex:1;min-width:0"></div>'
+        +'<div class="flex gap-6 mt-4" style="padding-left:24px"><input class="fi" id="ma_q'+i+'" type="number" step="any" inputmode="decimal" value="'+(parseFloat(it.cantidad)||'')+'" placeholder="Cant." style="margin:0;width:80px">'
+        +'<input class="fi" id="ma_u'+i+'" value="'+esc(_ticketUnidad(it.unidad))+'" style="margin:0;width:70px">'
+        +'<select class="fs" id="ma_m'+i+'" style="margin:0;flex:1;min-width:0;font-size:12px">'+optM(mid)+'</select></div>'
+        +'</div>';
+    }).join('')
+    +'</div>'
+    +'<div class="txxs tc3 mb-4">Tocá cómo se carga. Te marco el que entendí.</div>'
+    +'<button class="btn btn-w" style="min-height:52px;font-size:16px;font-weight:800;justify-content:center;background:'+_MA_EST[sug][2]+';color:#fff" onclick="_maCargar(\''+sug+'\')">'+_MA_EST[sug][0]+' Cargar como '+_MA_EST[sug][1]+'</button>'
+    +'<div class="flex gap-6 mt-6">'+Object.keys(_MA_EST).filter(function(e){return e!==sug;}).map(function(e){return '<button class="btn btn-s" style="flex:1;justify-content:center;min-height:42px;background:#fff;color:'+_MA_EST[e][2]+';border:1px solid '+_MA_EST[e][2]+';font-weight:700" onclick="_maCargar(\''+e+'\')">'+_MA_EST[e][0]+' '+_MA_EST[e][1]+'</button>';}).join('')+'</div>'
+    +'</div>';
+  setTimeout(function(){try{setupAC('ma_prov',_acProveedores());}catch(_){}},60);
+}
+var _maGuardando=false;
+async function _maCargar(estado){
+  if(!_MA||!_MA.j||_maGuardando||!_MA_EST[estado])return;
+  if(typeof requireWrite==='function'&&!requireWrite())return;
+  var v=function(id){var x=document.getElementById(id);return x?String(x.value||'').trim():'';};
+  var filas=[];
+  for(var i=0;i<_MA.j.items.length;i++){
+    if(!(document.getElementById('ma_ok'+i)||{}).checked)continue;
+    var nom=v('ma_n'+i),q=parseFloat(v('ma_q'+i));
+    if(!nom)continue;
+    if(!(q>0)){toast('«'+nom+'»: falta la cantidad','var(--red)',3500);return;}
+    filas.push({nom:nom,q:q,u:v('ma_u'+i)||'u',mid:v('ma_m'+i)});
+  }
+  if(!filas.length){toast('No quedó ningún material tildado','var(--orange)',2500);return;}
+  _maGuardando=true;
+  try{
+    var prov=v('ma_prov'),fecha=v('ma_fecha')||td(),rem=v('ma_rem'),grupo=v('ma_grupo')||null,nota=v('ma_nota'),movId=v('ma_mov');
+    var mov=movId?(D.economia||[]).find(function(e){return e.id===movId;}):null;
+    // Las fotos van al primer renglón; si hay movimiento vinculado sin comprobante, pasan solas a él
+    var fotos=[];
+    for(var a=0;a<_MA.arch.length;a++){
+      var ar=_MA.arch[a],ref=ar.du,id='mat_'+uid();
+      try{await queueImageUpload(id,ar.du,(ar.img?'remito_':'remitodoc_')+fecha+'_'+id+(ar.img?'.jpg':'.pdf'),S.proj,null);var w=GD.idbReady?await idbGet('images',id):null;if(w&&w.data){ref='[foto:'+id+']';GD._fotosEnCola=true;}}catch(_){}
+      fotos.push(mkPhoto(ref,'Remito'));
+    }
+    if(!D.matIngresos)D.matIngresos=[];
+    var primero=null;
+    filas.forEach(function(f){
+      var mat=f.mid?(D.materiales||[]).find(function(m){return m.id===f.mid;}):null;
+      var reg={id:uid(),projectId:S.proj,materialId:f.mid||(estado==='ingresado'?'':null),matNombre:f.nom,qty:f.q,unit:f.u,
+        proveedor:prov,grupo:grupo,fecha:fecha,estado:estado,observations:nota,auto:'ia',date:estado==='ingresado'?fecha:td(),updatedAt:nw()};
+      if(mat)reg.unitEsNueva=_matUnitAt(mat,fecha).nueva;
+      if(estado==='ingresado'){reg.fechaIngreso=fecha;reg.remito=rem;}
+      else if(estado==='comprado'){reg.fechaCompra=fecha;if(rem)reg.observations=[nota,'Comprobante N° '+rem].filter(Boolean).join(' · ');}
+      else if(rem)reg.observations=[nota,'N° '+rem].filter(Boolean).join(' · ');
+      if(mov)reg.ecoId=mov.id;
+      if(!primero){if(fotos.length)reg.photos=fotos;primero=reg;}
+      D.matIngresos.push(reg);
+    });
+    if(mov&&!mov.matIngresoId){mov.matIngresoId=primero.id;mov.updatedAt=nw();}
+    audit('matIngresos',estado,'Materiales IA: '+filas.length+(filas.length===1?' material':' materiales'));
+    document.getElementById('maM')?.remove();_MA=null;
+    sv();render();
+    toast(filas.length+(filas.length===1?' material cargado':' materiales cargados')+' como '+_MA_EST[estado][1]+(mov?' · vinculado al movimiento':'')+' ✓',_MA_EST[estado][2],3500);
+  }finally{_maGuardando=false;}
 }
 function closeConfirmPed(){ var el=document.getElementById('confirmPedM'); if(el) el.remove(); }
 
