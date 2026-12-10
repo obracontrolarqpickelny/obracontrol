@@ -2463,7 +2463,7 @@ async function _processPendingImagesImpl() {
 function _replRef(obj,id,url){
   var ch=false;
   if(!obj||typeof obj!=='object')return false;
-  if(Array.isArray(obj)){obj.forEach(function(x){if(_replRef(x,id,url))ch=true;});return ch;}
+  if(Array.isArray(obj)){obj.forEach(function(x,i){if(x==='[foto:'+id+']'){obj[i]=url;ch=true;}else if(_replRef(x,id,url))ch=true;});return ch;}
   Object.keys(obj).forEach(function(k){
     var v=obj[k];
     if(typeof v==='string'){if(v==='[foto:'+id+']'){obj[k]=url;ch=true;}}
@@ -20863,7 +20863,7 @@ async function _foSubirItem(it){
     _foAvance(0.15);
     var js=await _eqApi('sync_fw_subir',{pid:it.pid,meta:meta,mime:mime,b64:await _foB64(cuerpo)},360000);
     if(!js||!js.ok||!js.file)throw new Error((js&&js.error)||'no se pudo subir');
-    f=js.file;_foAvance(1);
+    f=js.file;_foAvance(1);_foMarcarScriptViejo(false);
   } else f=await _foSubir(FO_UP+'?uploadType=resumable&fields='+encodeURIComponent(FO_CAMPOS),'POST',meta,cuerpo,mime,function(fr){_foAvance(fr);});
   lista.unshift(f);
   await _foGuardarMini(f.id,it.archivo,mime);
@@ -20878,6 +20878,18 @@ function _foOverlay(html){
 function _foCerrar(){var ov=$('foOv');if(ov)ov.remove();_foUrls.forEach(function(u){try{URL.revokeObjectURL(u);}catch(_){}});_foUrls=[];}
 function _foCuenta(items){var v=items.filter(function(x){return /^video\//.test(_foMime(x.nombre,x.tipo));}).length,f=items.length-v,t=[];if(f)t.push(f+(f===1?' foto':' fotos'));if(v)t.push(v+(v===1?' video':' videos'));return t.join(' y ')||'0 archivos';}
 var _foPick=null,_foPospuesta='',_foHechos=0,_foSubiendo=false;
+// Si una pasada falla no se vuelve a intentar sola una y otra vez: se avisa por
+// qué y se espera a que el usuario toque. _foCallar: hasta cuándo no insistir.
+var _foCallar=0;
+// El servidor de Google (script) puede estar en una versión anterior que no sabe
+// recibir fotos: se recuerda unas horas para no chocar de nuevo con lo mismo.
+function _foScriptViejo(){try{var t=+localStorage.getItem('oc_fo_script_viejo')||0;return t&&Date.now()-t<12*3600000;}catch(_){return false;}}
+function _foMarcarScriptViejo(si){try{if(si)localStorage.setItem('oc_fo_script_viejo',String(Date.now()));else localStorage.removeItem('oc_fo_script_viejo');}catch(_){}}
+function _foEsScriptViejo(msg){return /acci[oó]n desconocida/i.test(String(msg||''));}
+function _foAvisoScriptViejo(n){
+  return '<div class="ts" style="padding:6px;line-height:1.5"><b>'+n+' esperando subir a Drive.</b><br>El servidor de Google de la app quedó en una versión anterior y todavía no recibe fotos. Están guardadas en este teléfono, no se pierden.<br><br>Para subirlas ahora, conectá tu cuenta de Google. Para que suban solas, hay que pegar el script nuevo una vez desde la computadora.</div>'
+    +'<button class="btn btn-p btn-w mt-8" style="background:#16a34a" onclick="_foSubirPendientes(true)">Conectar con Google y subir</button><button class="btn btn-g btn-w mt-8" onclick="_foCallar=Date.now()+1800000;_foCerrar()">Más tarde</button>';
+}
 function _foMini(x,url){
   return url?'<img src="'+url+'" loading="lazy" decoding="async" style="width:58px;height:58px;object-fit:cover;border-radius:8px;display:block">'
     :'<div style="width:58px;height:58px;border-radius:8px;background:#1e293b;color:#fff;display:flex;align-items:center;justify-content:center;font-size:18px">&#9654;</div>';
@@ -21042,18 +21054,22 @@ async function _foProcesarImpl(){
       console.error('Foto no subida',items[i].nombre,e);ultErr=e&&e.message||'';
       marcar(i,'var(--red)','error');
       if(!navigator.onLine){_foHechos++;break;}
+      // El servidor no conoce la acción: las demás van a fallar igual, no se insiste
+      if(_foEsScriptViejo(ultErr)){_foMarcarScriptViejo(true);_foHechos++;break;}
     }
     _foHechos++;
   }
   _foSubiendo=false;
   var fal=items.length-ok-rep,ids=Object.keys(obras);
+  if(fal)_foCallar=Date.now()+1800000;
+  if(fal&&_foEsScriptViejo(ultErr)&&document.getElementById('foRes')){_foCerrarDlg();_foOverlay(_foAvisoScriptViejo(_foCuenta(items.slice(ok+rep))));return;}
   var nom=ids.length===1?esc(_foNombreObraVisible(ids[0])):ids.length+' obras';
   var titulo=ok?ok+(ok===1?' archivo guardado':' archivos guardados')+' en '+nom:'Nada nuevo para guardar';
   var res=document.getElementById('foRes');
   if(res){
     res.innerHTML='<div class="tac"><div style="font-size:38px">'+(fal?'&#9888;&#65039;':'&#9989;')+'</div><div style="font-size:15px;font-weight:800;margin:8px 0">'+titulo+'</div>'
       +(rep?'<div class="ts tc3">'+rep+(rep===1?' ya estaba guardado y no se repitió.':' ya estaban guardados y no se repitieron.')+'</div>':'')
-      +(fal?'<div class="ts" style="color:var(--red);margin-top:6px">'+fal+(fal===1?' no se pudo subir':' no se pudieron subir')+' y '+(fal===1?'quedó':'quedaron')+' en este teléfono. Se reintenta al abrir la app.'+(ultErr?'<br><span class="txxs">'+esc(ultErr)+'</span>':'')+'</div>':'')+'</div>';
+      +(fal?'<div class="ts" style="color:var(--red);margin-top:6px">'+fal+(fal===1?' no se pudo subir':' no se pudieron subir')+' y '+(fal===1?'quedó':'quedaron')+' en este teléfono. Tocá «Fotos» para volver a intentar.'+(ultErr?'<br><span class="txxs">'+esc(ultErr)+'</span>':'')+'</div>':'')+'</div>';
     var ci=document.getElementById('foCierre');if(ci){ci.textContent='Listo';ci.className='btn btn-p btn-w';}
     _foCerrarDlg();
   }else toast(titulo+(fal?' · '+fal+' sin subir':''),fal?'var(--orange)':'var(--green)',5000);
@@ -21075,7 +21091,7 @@ async function _foMirarCola(){
   if(_foProc||_foEligiendo)return;
   var sin=cola.filter(function(x){return !x.pid;}),ov=$('foOv');
   if(sin.length){if(_foFirma(sin)===_foPospuesta)return;if(!ov||ov.getAttribute('data-firma')!==_foFirma(sin))_foMostrarElegir(sin);return;}
-  if(cola.length&&!ov)_foRevisar();
+  if(cola.length&&!ov&&Date.now()>_foCallar)_foRevisar();
 }
 var _foEsperas=[];
 function _foAlVolver(){
@@ -21089,12 +21105,15 @@ async function _foRevisar(prefer){
   var sin=cola.filter(function(x){return !x.pid;}),con=cola.filter(function(x){return x.pid;});
   if(sin.length){if(!prefer&&_foFirma(sin)===_foPospuesta)return;_foMostrarElegir(sin,prefer);return;}
   if(!con.length)return;
+  if(_foScript()&&_foScriptViejo()){_foOverlay(_foAvisoScriptViejo(_foCuenta(con)));return;}
   if(_foPuede())_foProcesar();
-  else _foOverlay('<div class="ts" style="padding:6px;line-height:1.5"><b>'+_foCuenta(con)+' esperando subir a Drive.</b></div><button class="btn btn-p btn-w mt-8" onclick="_foSubirPendientes()">Subir ahora</button><button class="btn btn-g btn-w mt-8" onclick="_foCerrar()">Más tarde</button>');
+  else _foOverlay('<div class="ts" style="padding:6px;line-height:1.5"><b>'+_foCuenta(con)+' esperando subir a Drive.</b></div><button class="btn btn-p btn-w mt-8" onclick="_foSubirPendientes()">Subir ahora</button><button class="btn btn-g btn-w mt-8" onclick="_foCallar=Date.now()+1800000;_foCerrar()">Más tarde</button>');
 }
-async function _foSubirPendientes(){
+async function _foSubirPendientes(conGoogle){
   _foOverlay('<div class="ts tac" style="padding:18px">Conectando con Drive…</div>');
-  if(_foPuede()||await _foAuth())_foProcesar();
+  _foCallar=0;
+  // conGoogle: el script no sirve para esto, hace falta la sesión de Google
+  if(conGoogle?(_foTokenOk()||await _foAuth()):(_foPuede()||await _foAuth()))_foProcesar();
   else _foOverlay('<div class="ts" style="padding:6px">No pude conectarme con Drive. Probá de nuevo más tarde.</div><button class="btn btn-p btn-w mt-8" onclick="_foCerrar()">Entendido</button>');
 }
 async function _foAgregarArchivos(inp){
