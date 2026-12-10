@@ -10790,6 +10790,7 @@ function _notaCard(n,conFecha){
       if(n.personas){var rest=String(n.personas).split(/\s*[,;\/]\s*|\s+y\s+/).map(function(x){return x.trim();}).filter(function(x){return x&&!cub[pn(x)];});if(rest.length)l+=pill('👥 '+esc(rest.join(', ')),'#eff6ff','#2563eb');}
       if(n.cuaderno&&n.cuaderno!==NOTA_CUADERNO_DEF&&S.notasCuaderno!==n.cuaderno)l+=pill('📒 '+esc(n.cuaderno),'#f1f5f9','#475569');
       if(esDot)l+=pill('DOT','#f1f5f9','#64748b');
+      l+=_ojoChat('notas',n);
       return l?'<div class="nota-fila" style="margin-top:5px">'+l+'</div>':'';
     })()
     +(n.titulo?'<div class="ts fw7 mt-4" style="'+(hecha?'text-decoration:line-through;color:var(--text3)':'')+'">'+esc(n.titulo)+'</div>':'')
@@ -11782,7 +11783,9 @@ function _chatHilos(tbl,it){
   var out=[],vistos={};
   _chatMsgsDe(tbl,it.id).forEach(function(m){if(vistos[m.colabId])return;vistos[m.colabId]=1;out.push({colabId:m.colabId,m:m});});
   var o=_colabOrigen(it);
-  if(o&&!vistos[o]&&(D.colaboradores||[]).some(function(c){return c.id===o;}))out.push({colabId:o,m:null});
+  if(!o){var _an=String(it.sourceName||'').trim()||String(it.cargadoPor||'').trim();
+    if(_an&&!/^dot$/i.test(_an)){var _ac=(D.colaboradores||[]).find(function(c){return c.projectId===(it.projectId||S.proj)&&c.estado!=='revocado'&&_normTxt(c.name||'')===_normTxt(_an);});if(_ac)o=_ac.id;}}
+  if(o&&!vistos[o]&&(D.colaboradores||[]).some(function(c){return c.id===o;})){vistos[o]=1;out.push({colabId:o,m:null});}
   return out;
 }
 function _chatBtns(tbl,it){
@@ -19596,7 +19599,7 @@ function _ojo(tbl,it){
   if(!it||!it.id)return '';
   if(tbl==='economia'&&it.interno)return '';
   var on=!!it.alPropietario;
-  return ' <button onclick="event.stopPropagation();_ojoToggle(\''+tbl+'\',\''+it.id+'\')" title="'+(on?'Lo ve el propietario. Tocá para dejar de compartirlo':'Compartir con el propietario')+'" style="border:1.5px solid '+(on?'#2563eb':'var(--brd)')+';background:'+(on?'#2563eb':'transparent')+';border-radius:9px;padding:0 7px;font-size:12px;line-height:19px;cursor:pointer;vertical-align:middle;white-space:nowrap;'+(on?'box-shadow:0 0 0 2px #bfdbfe':'opacity:.5;filter:grayscale(1)')+'">'+(on?'<span style="filter:brightness(0) invert(1)">👁</span>':'👁')+'</button>'+(tbl==='economia'?'':_ojoChat(tbl,it));
+  return ' <button onclick="event.stopPropagation();_ojoToggle(\''+tbl+'\',\''+it.id+'\')" title="'+(on?'Lo ve el propietario. Tocá para dejar de compartirlo':'Compartir con el propietario')+'" style="border:1.5px solid '+(on?'#2563eb':'var(--brd)')+';background:'+(on?'#2563eb':'transparent')+';border-radius:9px;padding:0 7px;font-size:12px;line-height:19px;cursor:pointer;vertical-align:middle;white-space:nowrap;'+(on?'box-shadow:0 0 0 2px #bfdbfe':'opacity:.5;filter:grayscale(1)')+'">'+(on?'<span style="filter:brightness(0) invert(1)">👁</span>':'👁')+'</button>'+(_esMatTbl(tbl)?_ojoChat(tbl,it):'');
 }
 function _ojoPasa(it){return !S.matSoloOjo||!!(it&&it.alPropietario);}
 // Franja arriba de Economía, Notas y Materiales: cuántos ve el propietario y filtro «solo esos»
@@ -19671,18 +19674,34 @@ function _msgDeLink(msgId,token){
   if(String(msgId).indexOf('ojo_')!==0||!token)return null;
   return _ojoMaterializar(msgId,token);
 }
-// Al lado del ojito: la charla que ya hay, o un 💬 para empezarla
+// La charla que ya hay y, siempre, un 💬 para empezar otra: con el propietario
+// o con cualquier colaborador de la obra que todavía no tenga una sobre esto
+function _chatCandidatos(tbl,it){
+  var ya={};_chatHilos(tbl,it).forEach(function(h){ya[h.colabId]=1;});
+  return (D.colaboradores||[]).filter(function(c){return c.projectId===(it.projectId||S.proj)&&c.estado!=='revocado'&&!ya[c.id];})
+    .sort(function(a,b){return (_esPropietario(b)?1:0)-(_esPropietario(a)?1:0)||String(a.name||'').localeCompare(String(b.name||''));});
+}
 function _ojoChat(tbl,it){
   var h='';
   try{
-    if(tbl!=='notas'&&tbl!=='economia')h+=_chatBtns(tbl,it);
-    if(!it.alPropietario)return h;
-    _propietariosObra(it.projectId||S.proj).forEach(function(co){
-      if(_chatMsgsDe(tbl,it.id).some(function(x){return x.colabId===co.id;})||_colabOrigen(it)===co.id)return;
-      h+=' <button onclick="event.stopPropagation();abrirChat(\''+tbl+'\',\''+it.id+'\',\''+co.id+'\')" title="Abrir una charla con '+esc(co.name||'el propietario')+' sobre esto" style="border:1px solid #99f6e4;background:#f0fdfa;color:#0f766e;border-radius:9px;padding:0 6px;font-size:11px;line-height:18px;cursor:pointer;vertical-align:middle">💬</button>';
-    });
+    if(_esMatTbl(tbl))h+=_chatBtns(tbl,it);
+    if(tbl==='economia'&&it.interno)return h;
+    var cs=_chatCandidatos(tbl,it);if(!cs.length)return h;
+    var uno=cs.length===1?cs[0]:null;
+    h+=' <button onclick="event.stopPropagation();'+(uno?'abrirChat(\''+tbl+'\',\''+it.id+'\',\''+uno.id+'\')':'_chatElegir(\''+tbl+'\',\''+it.id+'\')')+'" title="'+(uno?'Abrir una charla con '+esc(uno.name||'')+' sobre esto':'Abrir una charla sobre esto: elegí con quién')+'" style="border:1px dashed #5eead4;background:transparent;color:#0f766e;border-radius:9px;padding:0 6px;font-size:11px;line-height:18px;cursor:pointer;vertical-align:middle;white-space:nowrap">💬＋</button>';
   }catch(_){}
   return h;
+}
+function _chatElegir(tbl,id){
+  var it=(D[tbl]||[]).find(function(x){return x.id===id;});if(!it)return;
+  var cs=_chatCandidatos(tbl,it);if(!cs.length)return;
+  document.getElementById('chatElM')?.remove();
+  var d=document.createElement('div');d.className='mo open';d.id='chatElM';d.onclick=function(e){if(e.target===d)d.remove();};
+  d.innerHTML='<div class="mo-c" style="max-width:380px"><div class="mo-h"><h3 style="font-size:15px">¿Con quién abrís la charla?</h3><button class="tbtn" onclick="document.getElementById(\'chatElM\').remove()">'+I.x+'</button></div>'
+    +cs.map(function(c){var pr=_esPropietario(c);
+      return '<button onclick="document.getElementById(\'chatElM\').remove();abrirChat(\''+tbl+'\',\''+id+'\',\''+c.id+'\')" style="width:100%;display:flex;align-items:center;gap:10px;border:1px solid var(--brd);background:var(--surface,#fff);border-radius:12px;padding:10px 12px;margin-bottom:6px;cursor:pointer;text-align:left">'+_avatar(c.name,_colabColor(c.id),28)+'<span style="flex:1;min-width:0"><span class="ts fw7" style="display:block">'+esc(c.name||'')+'</span><span class="txxs tc3">'+esc(pr?'Propietario':(c.role||'Colaborador'))+'</span></span><span style="color:#0f766e;font-size:16px">💬</span></button>';}).join('')
+    +'<div class="txxs tc3" style="margin-top:4px">Le llega a su link cuando le escribís el primer mensaje.</div></div>';
+  document.body.appendChild(d);
 }
 // Pedido de cambio del propietario: nunca se aplica solo. Lo corregís vos (o no)
 // y le queda avisado en la misma charla.
