@@ -1735,7 +1735,7 @@ function _cardResumen(msg){
   var tit=msg.comentarioId?(msg.nota||String(msg.titulo||'').replace(/^(💬|💬)\s*Comentario:\s*/,'')):String(msg.titulo||'').replace(/^💰\s*Movimiento:\s*/,'');
   var lista=_chatAplica(msg)?_chatLista(msg):[];
   var nuevos=_chatAplica(msg)&&_turnoF(msg)==='toca'?_chatNuevos(msg):0;
-  var nFotos=(e.photos||[]).filter(function(p){return p&&p.url&&String(p.url).indexOf('data:')!==0;}).length+(msg._archivos||[]).filter(_bibEsImg).length;
+  var nFotos=(e.photos||[]).filter(function(p){return p&&p.url&&String(p.url).indexOf('data:')!==0;}).length+(msg._archivos||[]).filter(_bibEsImg).length+(msg._fotos||[]).length;
   lista.forEach(function(c){nFotos+=(c.fotos||[]).length;});
   var chip=function(t,col,bg,bd){return '<span style="display:inline-flex;align-items:center;font-size:11px;font-weight:700;color:'+col+';background:'+bg+';'+(bd?'border:1px solid #e2e8f0;':'')+'border-radius:10px;padding:1px 8px;white-space:nowrap">'+t+'</span>';};
   var ch=[];
@@ -1815,6 +1815,13 @@ function renderBandeja(){
     } else {
       h+='<div style="font-size:14px;font-weight:700;margin-bottom:6px">'+esc(msg.titulo||'Sin título')+'</div>';
       if(msg.nota&&!(msg._archivos||[]).length)h+='<div style="font-size:12px;color:var(--text2);margin-bottom:8px;font-style:italic">📌 '+esc(msg.nota)+'</div>';
+    }
+    // Fotos de la nota que le mandó el estudio
+    var _nFo=(msg._fotos||[]).filter(function(p){return p&&/^https?:/.test(String(p.url||''));});
+    if(_nFo.length){
+      h+='<div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;margin-bottom:8px">';
+      _nFo.forEach(function(p){h+='<img src="'+esc(p.url)+'" loading="lazy" onclick="_moFoto(this.src)" style="width:100%;aspect-ratio:1;object-fit:cover;border-radius:8px;cursor:pointer;background:var(--gray-ll)">';});
+      h+='</div>';
     }
     // Aviso de archivos: se ven las fotos y documentos, no sólo los nombres
     if((msg._archivos||[]).length){

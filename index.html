@@ -19498,6 +19498,11 @@ function _msgsColabEnriquecidos(colabId,pid){
         return Object.assign({},c,{fotos:(c.fotos||[]).map(function(u){return (typeof u==='string'&&u.indexOf('[foto:')===0)?(_chatMini[u]||null):(typeof u==='string'&&u.indexOf('data:')===0?null:u);}).filter(function(u){return u&&u.indexOf('[')!==0;})});
       })});
     }
+    // Nota enviada como nota (no como pendiente): viajan sus fotos, las de hoy,
+    // así también le llegan las que se agregan después de mandarla
+    if(m.notaId&&m.tipo!=='tarea'){
+      try{var _en=_entTareaDeNota(m);if(_en&&_en.photos.length)m=Object.assign({},m,{_fotos:_en.photos.slice(0,12)});}catch(_){}
+    }
     var ent=null;
     if(m.tipo==='tarea')ent=(D.tareas||[]).find(function(t){return t.id===m.entidadId;})||_entTareaDeNota(m);
     else if(m.tipo==='checklist')ent=(D.checklists||[]).find(function(c){return c.id===m.entidadId;})||null;
