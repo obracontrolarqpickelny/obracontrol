@@ -8390,7 +8390,8 @@ async function _taLeer(){
   var rubros=_acRubros(),items=_acItems(''),provs=_acProveedores().slice(0,150);
   var prompt='Sos asistente de un estudio de arquitectura en Argentina. Te paso '+(_TA.arch.length?_TA.arch.length+' archivo(s) (numerados desde 0, en orden) de tickets, facturas o comprobantes de una obra':'solo un texto')+' y aclaraciones del arquitecto. '
     +'Armá los movimientos de caja. Si varios archivos son páginas del mismo comprobante, es UN movimiento; si son comprobantes distintos, uno por cada uno. '
-    +'Devolvé SOLO un JSON, sin texto alrededor: {"movimientos":[{"tipo":"egreso|ingreso","fecha":"AAAA-MM-DD","proveedor":"","concepto":"","monto":0,"medioPago":"","rubro":"","item":"","detalle":"","numero":"","archivos":[0]}]}. '
+    +'Devolvé SOLO un JSON, sin texto alrededor: {"movimientos":[{"tipo":"egreso|ingreso","fecha":"AAAA-MM-DD","proveedor":"","concepto":"","monto":0,"medioPago":"","rubro":"","item":"","detalle":"","numero":"","archivos":[0],"materiales":[{"nombre":"","cantidad":0,"unidad":""}]}]}. '
+    +'materiales: solo si el comprobante es una compra de materiales de obra, un renglón por material (nombre corto como se le dice en obra, cantidad con punto decimal, unidad una de '+JSON.stringify(UNI)+' o "u"); si es mano de obra, honorarios, servicios u otra cosa, []. '
     +'concepto: corto y claro (qué se compró o pagó). monto: total final pagado, número sin separador de miles y con punto decimal. '
     +'medioPago: uno de '+JSON.stringify(MEDIOS)+' o vacío. '
     +'rubro e item: si coinciden con estos que ya se usan, escribilos IGUAL: rubros '+JSON.stringify(rubros)+', ítems '+JSON.stringify(items)+'; si no, el que corresponda o vacío. '
@@ -8436,7 +8437,17 @@ function _taRevisar(){
         +'<div class="fg" style="margin-bottom:6px"><label class="fl">Medio de pago</label><select class="fs" id="ta_medio'+i+'">'+MEDIOS.map(function(m){return '<option'+(m===x.medioPago?' selected':'')+'>'+esc(m)+'</option>';}).join('')+'</select></div></div>'
         +fi('ta_prov'+i,'Proveedor',x.proveedor)
         +'<div class="fr">'+fi('ta_rubro'+i,'Rubro',x.rubro)+fi('ta_item'+i,'Ítem',x.item)+'</div>'
-        +'<div class="fg" style="margin-bottom:0"><label class="fl">Detalle / nota</label><textarea class="ft" id="ta_det'+i+'" rows="2">'+esc([x.detalle,x.numero&&String(x.detalle||'').indexOf(x.numero)<0?'Comprobante N° '+x.numero:''].filter(Boolean).join(' · '))+'</textarea></div>'
+        +'<div class="fg" style="margin-bottom:6px"><label class="fl">Detalle / nota</label><textarea class="ft" id="ta_det'+i+'" rows="2">'+esc([x.detalle,x.numero&&String(x.detalle||'').indexOf(x.numero)<0?'Comprobante N° '+x.numero:''].filter(Boolean).join(' · '))+'</textarea></div>'
+        +(function(){
+          var ms=(Array.isArray(x.materiales)?x.materiales:[]).filter(function(m){return m&&m.nombre;}),on=ms.length>0&&x.tipo!=='ingreso';
+          if(!ms.length)ms=[{nombre:x.concepto||'',cantidad:'',unidad:'u'}];
+          x._ms=ms;
+          return '<label class="flex items-center gap-6 ts fw7" style="margin:2px 0 6px;cursor:pointer"><input type="checkbox" id="ta_mat'+i+'" style="width:18px;height:18px;flex:none"'+(on?' checked':'')+' onchange="document.getElementById(\'ta_matBox'+i+'\').style.display=this.checked?\'block\':\'none\'"> 📦 También son materiales (los cargo en Materiales)</label>'
+            +'<div id="ta_matBox'+i+'" style="display:'+(on?'block':'none')+';border:1px dashed #16a34a;border-radius:10px;padding:8px 10px">'
+            +'<div class="fg" style="margin-bottom:6px"><label class="fl">Se cargan como</label><select class="fs" id="ta_mest'+i+'"><option value="comprado">🛒 Comprado (todavía no llegó)</option><option value="ingresado">🚚 Ingresado (ya está en obra)</option></select></div>'
+            +ms.map(function(m,q){return '<div class="flex items-center gap-6" style="margin-bottom:4px"><input type="checkbox" id="ta_mok'+i+'_'+q+'" checked style="width:18px;height:18px;flex:none"><input class="fi" id="ta_mn'+i+'_'+q+'" value="'+esc(m.nombre||'')+'" style="margin:0;flex:1;min-width:0"><input class="fi" id="ta_mq'+i+'_'+q+'" type="number" step="any" inputmode="decimal" value="'+(parseFloat(m.cantidad)||'')+'" placeholder="Cant." style="margin:0;width:70px"><input class="fi" id="ta_mu'+i+'_'+q+'" value="'+esc(_ticketUnidad(m.unidad))+'" style="margin:0;width:56px"></div>';}).join('')
+            +'<div class="txxs tc3">Quedan vinculados a este movimiento, con el mismo comprobante.</div></div>';
+        })()
         +'</div>';
     }).join('')
     +'<button class="btn btn-w" style="min-height:48px;font-size:16px;font-weight:800;justify-content:center;background:#0f766e;color:#fff" onclick="_taCargar()">✓ Cargar '+(mv.length>1?'los movimientos':'el movimiento')+'</button></div>';
@@ -8452,26 +8463,53 @@ async function _taCargar(){
   if(!_TA||!_TA.mv)return;
   if(typeof requireWrite==='function'&&!requireWrite())return;
   var v=function(id){var x=document.getElementById(id);return x?String(x.value||'').trim():'';};
-  var n=0;
+  var n=0,nMat=0;
   for(var i=0;i<_TA.mv.length;i++){
     var ok=document.getElementById('ta_ok'+i);if(ok&&!ok.checked)continue;
     var conc=v('ta_conc'+i),monto=parseFloat(v('ta_monto'+i));
     if(!conc||!(monto>0)){toast('Movimiento '+(i+1)+': falta el concepto o el monto','var(--red)',3500);return;}
+    if((document.getElementById('ta_mat'+i)||{}).checked){
+      var hay=0,ms0=_TA.mv[i]._ms||[];
+      for(var q0=0;q0<ms0.length;q0++){
+        if(!(document.getElementById('ta_mok'+i+'_'+q0)||{}).checked||!v('ta_mn'+i+'_'+q0))continue;
+        if(!(parseFloat(v('ta_mq'+i+'_'+q0))>0)){toast('«'+v('ta_mn'+i+'_'+q0)+'»: falta la cantidad','var(--red)',3500);return;}
+        hay++;
+      }
+      if(!hay){toast('Movimiento '+(i+1)+': no quedó ningún material tildado (o destildá «También son materiales»)','var(--orange)',4000);return;}
+    }
   }
   if(!D.economia)D.economia=[];
   for(var k=0;k<_TA.mv.length;k++){
     var ok2=document.getElementById('ta_ok'+k);if(ok2&&!ok2.checked)continue;
     var x=_TA.mv[k],ar=(x.archivos||[]).map(function(m){return _TA.arch[m];}).filter(Boolean),refs=[];
     for(var a=0;a<ar.length;a++)refs.push(await _taGuardarArchivo(ar[a]));
-    D.economia.push({id:uid(),projectId:S.proj,tipo:v('ta_tipo'+k)||'egreso',fecha:v('ta_fecha'+k)||td(),concepto:v('ta_conc'+k),
+    var _eco={id:uid(),projectId:S.proj,tipo:v('ta_tipo'+k)||'egreso',fecha:v('ta_fecha'+k)||td(),concepto:v('ta_conc'+k),
       monto:parseFloat(v('ta_monto'+k)),medioPago:v('ta_medio'+k),proveedor:v('ta_prov'+k),rubro:v('ta_rubro'+k),item:_itemCanon(v('ta_item'+k)),
       detalle:v('ta_det'+k)||null,imagen:refs[0]||'',fotosExtra:refs.slice(1).map(function(u){return {url:u,caption:''};}),
-      auto:'ticket',cargadoPor:(D.user&&D.user.name)||'',interno:false,date:nw(),updatedAt:nw()});
+      auto:'ticket',cargadoPor:(D.user&&D.user.name)||'',interno:false,date:nw(),updatedAt:nw()};
+    D.economia.push(_eco);
+    if((document.getElementById('ta_mat'+k)||{}).checked){
+      if(!D.matIngresos)D.matIngresos=[];
+      var est=v('ta_mest'+k)==='ingresado'?'ingresado':'comprado',prim=null,nm=0;
+      (x._ms||[]).forEach(function(m,q){
+        if(!(document.getElementById('ta_mok'+k+'_'+q)||{}).checked)return;
+        var nom=v('ta_mn'+k+'_'+q),qty=parseFloat(v('ta_mq'+k+'_'+q));if(!nom||!(qty>0))return;
+        var mid=_ticketMatSug(nom)||'',mat=mid?(D.materiales||[]).find(function(z){return z.id===mid;}):null;
+        var reg={id:uid(),projectId:S.proj,materialId:mid||(est==='ingresado'?'':null),matNombre:nom,qty:qty,unit:v('ta_mu'+k+'_'+q)||'u',
+          proveedor:_eco.proveedor,grupo:null,fecha:_eco.fecha,estado:est,observations:'Cargado junto con el movimiento «'+_eco.concepto+'»',auto:'ia',ecoId:_eco.id,
+          date:est==='ingresado'?_eco.fecha:td(),updatedAt:nw()};
+        if(mat)reg.unitEsNueva=_matUnitAt(mat,_eco.fecha).nueva;
+        if(est==='ingresado')reg.fechaIngreso=_eco.fecha;else reg.fechaCompra=_eco.fecha;
+        if(!prim){if(refs.length)reg.photos=refs.map(function(u){return mkPhoto(u,'Comprobante');});prim=reg;}
+        D.matIngresos.push(reg);nm++;
+      });
+      if(prim){_eco.matIngresoId=prim.id;nMat+=nm;audit('matIngresos',est,'Ticket automático: '+nm+(nm===1?' material':' materiales'));}
+    }
     audit('economia','create','Ticket automático: '+v('ta_conc'+k));n++;
   }
   document.getElementById('taM')?.remove();_TA=null;
   sv();render();
-  toast(n>1?n+' movimientos cargados ✓':'Movimiento cargado ✓','#0f766e',3000);
+  toast((n>1?n+' movimientos cargados':'Movimiento cargado')+(nMat?' · '+nMat+(nMat===1?' material en Materiales':' materiales en Materiales'):'')+' ✓','#0f766e',3500);
 }
 function _ticketUnidad(u){
   u=String(u||'').toLowerCase().replace(/\.$/,'').trim();
@@ -8595,7 +8633,8 @@ async function _maLeer(){
   var comp=pf('materiales').filter(function(m){return !m.visitaId;}).slice(0,300),movs=_maMovs();
   var provs=[...new Set(_acProveedores().concat((D.matIngresos||[]).filter(function(x){return x.projectId===S.proj&&x.proveedor;}).map(function(x){return String(x.proveedor).trim();})))].slice(0,150);
   var prompt='Sos asistente de un estudio de arquitectura en Argentina. Te paso '+(_MA.arch.length?_MA.arch.length+' archivo(s) (remito, ticket, factura, presupuesto o lista de materiales de una obra)':'solo un texto')+' y lo que dijo el arquitecto, muchas veces dictado por voz y de manera informal. '
-    +'Armá la lista de materiales. Devolvé SOLO un JSON, sin texto alrededor: {"estado":"a_pedir|pedido|comprado|ingresado","fecha":"AAAA-MM-DD","proveedor":"","remito":"","grupo":"","movimiento":-1,"nota":"","items":[{"nombre":"","cantidad":0,"unidad":"","computo":-1}]}. '
+    +'Armá la lista de materiales. Devolvé SOLO un JSON, sin texto alrededor: {"estado":"a_pedir|pedido|comprado|ingresado","fecha":"AAAA-MM-DD","proveedor":"","remito":"","grupo":"","movimiento":-1,"total":0,"medioPago":"","nota":"","items":[{"nombre":"","cantidad":0,"unidad":"","computo":-1}]}. '
+    +'total: el importe total pagado si se lee en el comprobante o lo dice el arquitecto (número con punto decimal, sin separador de miles); si no, 0. medioPago: uno de '+JSON.stringify(MEDIOS)+' o vacío. '
     +'estado: a_pedir = falta pedirlo; pedido = ya se pidió al proveedor; comprado = está pagado pero todavía no llegó a la obra; ingresado = ya llegó a la obra. Guiate por lo que dice el arquitecto («llegó», «ingresó», «lo compré», «hay que pedir»); si no lo dice, un remito es ingresado, una factura o ticket es comprado y una lista o presupuesto es a_pedir. '
     +'fecha: la del estado (cuándo llegó, se compró o se pidió). Hoy es '+td()+'; resolvé «hoy», «ayer», «el lunes». Si no se sabe, hoy. '
     +'Un ítem por material. nombre: claro y corto, como se le dice en obra («Cemento», «Hierro del 8», «Arena gruesa»). cantidad: número con punto decimal. unidad: una de '+JSON.stringify(UNI)+' si corresponde; si no dice, "u". '
@@ -8629,6 +8668,7 @@ function _maRevisar(){
   var j=_MA.j,el=document.getElementById('maM');if(!el)return;
   var sug=_MA_EST[j.estado]?j.estado:'ingresado';
   var comp=_MA.comp,movs=_MA.movs,mvI=parseInt(j.movimiento,10);if(!(mvI>=0&&movs[mvI]))mvI=-1;
+  var ecoOn=mvI<0&&parseFloat(j.total)>0&&(sug==='comprado'||sug==='ingresado');
   var optM=function(sel){return '<option value="">— Sin cómputo —</option>'+comp.map(function(m){return '<option value="'+m.id+'"'+(m.id===sel?' selected':'')+'>'+esc(m.name)+'</option>';}).join('');};
   var fi=function(id,lbl,val,extra){return '<div class="fg" style="margin-bottom:6px"><label class="fl">'+lbl+'</label><input class="fi" id="'+id+'" value="'+esc(val==null?'':String(val))+'" '+(extra||'')+'></div>';};
   el.innerHTML='<div class="mo-c" style="max-width:560px"><div class="mo-h"><h3 style="color:#16a34a">📦 Revisá antes de guardar</h3><button class="tbtn" onclick="document.getElementById(\'maM\').remove()">'+I.x+'</button></div>'
@@ -8636,7 +8676,13 @@ function _maRevisar(){
     +'<div class="card mb-8" style="border-left:3px solid #16a34a;padding:10px">'
     +'<div class="fr">'+fi('ma_prov','Proveedor',j.proveedor)+fi('ma_fecha','Fecha',/^\d{4}-\d{2}-\d{2}$/.test(j.fecha||'')?j.fecha:td(),'type="date"')+'</div>'
     +'<div class="fr">'+fi('ma_rem','Remito / N°',j.remito)+'<div class="fg" style="margin-bottom:6px"><label class="fl">Grupo (opcional)</label><input class="fi" id="ma_grupo" list="ma_gl" value="'+esc(j.grupo||'')+'"><datalist id="ma_gl">'+_matGrupoNames().map(function(g){return '<option value="'+esc(g)+'">';}).join('')+'</datalist></div></div>'
-    +'<div class="fg" style="margin-bottom:6px"><label class="fl">💰 Movimiento vinculado</label><select class="fs" id="ma_mov"><option value="">— Sin vincular —</option>'+movs.map(function(e,i){return '<option value="'+e.id+'"'+(i===mvI?' selected':'')+'>'+esc(_maMovTxt(e))+'</option>';}).join('')+'</select></div>'
+    +'<div class="fg" style="margin-bottom:6px"><label class="fl">💰 Movimiento vinculado (si ya está cargado)</label><select class="fs" id="ma_mov" onchange="_maEcoTog(0)"><option value="">— Sin vincular —</option>'+movs.map(function(e,i){return '<option value="'+e.id+'"'+(i===mvI?' selected':'')+'>'+esc(_maMovTxt(e))+'</option>';}).join('')+'</select></div>'
+    +'<label class="flex items-center gap-6 ts fw7" style="margin:2px 0 8px;cursor:pointer"><input type="checkbox" id="ma_eco" style="width:18px;height:18px;flex:none" onchange="_maEcoTog(1)"'+(ecoOn?' checked':'')+'> 💰 También es un movimiento económico (lo cargo en Economía)</label>'
+    +'<div id="ma_ecoBox" style="display:'+(ecoOn?'block':'none')+';border:1px dashed #0f766e;border-radius:10px;padding:8px 10px;margin-bottom:8px">'
+    +fi('ma_econc','Concepto',('Materiales: '+j.items.map(function(x){return x.nombre;}).filter(Boolean).join(', ')).slice(0,90))
+    +'<div class="fr">'+fi('ma_emonto','Monto pagado *',parseFloat(j.total)||'','type="number" step="0.01" inputmode="decimal"')
+    +'<div class="fg" style="margin-bottom:6px"><label class="fl">Medio de pago</label><select class="fs" id="ma_emedio">'+MEDIOS.map(function(m){return '<option'+(m===j.medioPago?' selected':'')+'>'+esc(m)+'</option>';}).join('')+'</select></div></div>'
+    +'<div class="txxs tc3">Queda como egreso, con el mismo comprobante y vinculado a estos materiales.</div></div>'
     +'<div class="fg" style="margin-bottom:0"><label class="fl">Nota</label><textarea class="ft" id="ma_nota" rows="2">'+esc(j.nota||'')+'</textarea></div>'
     +'</div>'
     +'<div class="txxs tc3 mb-4">'+j.items.length+(j.items.length===1?' material':' materiales')+'. Corregí lo que haga falta y destildá lo que no va.</div>'
@@ -8657,6 +8703,12 @@ function _maRevisar(){
     +'</div>';
   setTimeout(function(){try{setupAC('ma_prov',_acProveedores());}catch(_){}},60);
 }
+// Movimiento ya cargado o movimiento nuevo: una cosa o la otra
+function _maEcoTog(desdeTilde){
+  var c=document.getElementById('ma_eco'),m=document.getElementById('ma_mov'),b=document.getElementById('ma_ecoBox');if(!c||!b)return;
+  if(desdeTilde){if(c.checked&&m)m.value='';}else if(m&&m.value)c.checked=false;
+  b.style.display=c.checked?'block':'none';
+}
 var _maGuardando=false;
 async function _maCargar(estado){
   if(!_MA||!_MA.j||_maGuardando||!_MA_EST[estado])return;
@@ -8671,6 +8723,8 @@ async function _maCargar(estado){
     filas.push({nom:nom,q:q,u:v('ma_u'+i)||'u',mid:v('ma_m'+i)});
   }
   if(!filas.length){toast('No quedó ningún material tildado','var(--orange)',2500);return;}
+  var ecoNuevo=!!(document.getElementById('ma_eco')||{}).checked&&!v('ma_mov'),ecoMonto=parseFloat(v('ma_emonto'));
+  if(ecoNuevo&&!(ecoMonto>0)){toast('Falta el monto del movimiento económico (o destildá esa opción)','var(--red)',4000);return;}
   _maGuardando=true;
   try{
     var prov=v('ma_prov'),fecha=v('ma_fecha')||td(),rem=v('ma_rem'),grupo=v('ma_grupo')||null,nota=v('ma_nota'),movId=v('ma_mov');
@@ -8683,6 +8737,14 @@ async function _maCargar(estado){
       fotos.push(mkPhoto(ref,'Remito'));
     }
     if(!D.matIngresos)D.matIngresos=[];
+    if(!mov&&ecoNuevo){
+      if(!D.economia)D.economia=[];
+      mov={id:uid(),projectId:S.proj,tipo:'egreso',fecha:fecha,concepto:v('ma_econc')||('Materiales: '+filas.map(function(f){return f.nom;}).join(', ')).slice(0,90),
+        monto:ecoMonto,medioPago:v('ma_emedio'),proveedor:prov,rubro:'',item:'',detalle:[nota,rem?'Comprobante N° '+rem:''].filter(Boolean).join(' · ')||null,
+        imagen:fotos[0]?fotos[0].url:'',fotosExtra:fotos.slice(1).map(function(f){return {url:f.url,caption:''};}),
+        auto:'ticket',cargadoPor:(D.user&&D.user.name)||'',interno:false,date:nw(),updatedAt:nw()};
+      D.economia.push(mov);audit('economia','create','Materiales IA: '+mov.concepto);
+    }
     var primero=null;
     filas.forEach(function(f){
       var mat=f.mid?(D.materiales||[]).find(function(m){return m.id===f.mid;}):null;
@@ -8700,7 +8762,7 @@ async function _maCargar(estado){
     audit('matIngresos',estado,'Materiales IA: '+filas.length+(filas.length===1?' material':' materiales'));
     document.getElementById('maM')?.remove();_MA=null;
     sv();render();
-    toast(filas.length+(filas.length===1?' material cargado':' materiales cargados')+' como '+_MA_EST[estado][1]+(mov?' · vinculado al movimiento':'')+' ✓',_MA_EST[estado][2],3500);
+    toast(filas.length+(filas.length===1?' material cargado':' materiales cargados')+' como '+_MA_EST[estado][1]+(mov?(ecoNuevo?' · movimiento creado en Economía':' · vinculado al movimiento'):'')+' ✓',_MA_EST[estado][2],3500);
   }finally{_maGuardando=false;}
 }
 function closeConfirmPed(){ var el=document.getElementById('confirmPedM'); if(el) el.remove(); }
@@ -10597,22 +10659,21 @@ function rNotas(mc){
     '<div class="flex gap-4"><button class="btn btn-s bt" style="--c:#16a34a" title="Compartir varias notas como imagen" onclick="S.notasSelMode=true;S.notasSel={};saveUIState();render();_avisoElegirNotas()">'+_nodos(14)+'</button><button class="btn btn-s bt" style="--c:#dc2626" onclick="_menuPdfNotas()">'+I.pdf+' PDF</button>'
     +'<button class="btn btn-s bt" style="--c:'+c+'" onclick="abrirNota()">'+I.plus+' Nota</button></div>');
   // Asiento rápido
-  h+='<div class="card mb-12" style="border-left:3px solid '+c+'">'
-    +'<div class="flex gap-6 mb-8" style="flex-wrap:wrap">'
-    +'<select class="fs" style="margin:0;flex:1;min-width:140px" onchange="S.notaTipoNueva=this.value;var _t=$(\'nota_q\');if(_t)S.notaBorrador=_t.value;saveUIState();render()">'+Object.keys(NOTA_TIPOS).map(function(k){return '<option value="'+k+'"'+(k===tipoNueva?' selected':'')+'>'+NOTA_TIPOS[k]+'</option>';}).join('')+'</select>'
-    +'<select class="fs" style="margin:0;flex:1;min-width:140px" onchange="if(this.value===\'__nuevo\'){nuevoCuadernoNota();}else{S.notaCuadernoNuevo=this.value;saveUIState();}" title="Cuaderno donde se asienta">'+cuads.map(function(k){return '<option value="'+esc(k)+'"'+(k===cuadNueva?' selected':'')+'>📒 '+esc(k)+'</option>';}).join('')+'<option value="__nuevo">➕ Nuevo cuaderno…</option></select>'
+  h+='<div class="card mb-10" style="border-left:3px solid '+c+';padding:8px 10px">'
+    +'<div class="flex gap-6 mb-6" style="flex-wrap:nowrap">'
+    +'<select class="fs" style="margin:0;flex:1;min-width:0;height:32px;padding:2px 8px;font-size:12.5px" onchange="S.notaTipoNueva=this.value;var _t=$(\'nota_q\');if(_t)S.notaBorrador=_t.value;saveUIState();render()">'+Object.keys(NOTA_TIPOS).map(function(k){return '<option value="'+k+'"'+(k===tipoNueva?' selected':'')+'>'+NOTA_TIPOS[k]+'</option>';}).join('')+'</select>'
+    +'<select class="fs" style="margin:0;flex:1;min-width:0;height:32px;padding:2px 8px;font-size:12.5px" onchange="if(this.value===\'__nuevo\'){nuevoCuadernoNota();}else{S.notaCuadernoNuevo=this.value;saveUIState();}" title="Cuaderno donde se asienta">'+cuads.map(function(k){return '<option value="'+esc(k)+'"'+(k===cuadNueva?' selected':'')+'>📒 '+esc(k)+'</option>';}).join('')+'<option value="__nuevo">➕ Nuevo cuaderno…</option></select>'
     +'</div>'
     +(tipoNueva==='pendiente'?_notaCamposTarea('nota',{prioridad:S.notaPriNueva,vence:S.notaVenNueva,responsable:S.notaRespNueva},true)+(S.notaChkAbierto?'<div class="mb-8"><label class="fl">☑️ Check list · un ítem por renglón <button type="button" class="link-tag" style="font-size:11px" onclick="var _c=$(\'nota_chk\');if(_c)S.notaChkBorrador=_c.value;S.notaChkAbierto=false;saveUIState();render()">Ocultar</button></label><textarea class="ft" id="nota_chk" rows="3" style="margin:0" placeholder="Verificar estribos&#10;Revisar recubrimiento&#10;Limpiar encofrado" onblur="S.notaChkBorrador=this.value;saveUIState()">'+esc(S.notaChkBorrador||'')+'</textarea></div>':'<button type="button" class="btn btn-sec btn-s mb-8" onclick="var _t=$(\'nota_q\');if(_t)S.notaBorrador=_t.value;S.notaChkAbierto=true;saveUIState();render();setTimeout(function(){var _c=$(\'nota_chk\');if(_c)_c.focus();},60)">☑️ Agregar check list</button>'):'')
-    +'<textarea class="ft" id="nota_q" rows="3" style="margin:0" placeholder="'+(tipoNueva==='economico'?'Dato para tener a mano. Ej: Hormigón H21 a $145.000/m³ (Meló, nov-26) · Proveedor de aberturas: Juan, 11-5555-5555 · Vi un porcelanato símil madera en …':'¿Qué pasó hoy en la obra? Ej: Se hormigonó la losa del sector A. Hablé con Juan (plomero): arranca el lunes.')+'" onblur="S.notaBorrador=this.value;saveUIState()">'+esc(S.notaBorrador||'')+'</textarea>'
+    +'<textarea class="ft" id="nota_q" rows="'+(S.notaBorrador?Math.min(6,Math.max(2,String(S.notaBorrador).split('\n').length+Math.floor(String(S.notaBorrador).length/45))):1)+'" style="margin:0;min-height:0;resize:none" placeholder="'+(tipoNueva==='economico'?'Dato para tener a mano: precio, proveedor, teléfono…':'¿Qué pasó hoy en la obra?')+'" onfocus="if(this.rows<3)this.rows=3" oninput="this.style.height=\'auto\';this.style.height=Math.min(this.scrollHeight+2,200)+\'px\'" onblur="S.notaBorrador=this.value;saveUIState()">'+esc(S.notaBorrador||'')+'</textarea>'
     +(adj.length?'<div id="nota_adj" class="flex gap-6 mt-6" style="flex-wrap:wrap">'+adj.map(function(u,i){var _cp=(u&&u.caption)||'';u=(u&&u.url)||u;return '<div style="position:relative"'+(_cp?' title="'+esc(_cp)+'"':'')+'>'+(_cp?_circuloCmts(1):'')+'<img src="'+esc(_resolveImg(u))+'" onclick="_editarFotoBorrador(\'adj\','+i+')" title="Tocá para marcar o comentar" style="width:64px;height:64px;object-fit:cover;border-radius:8px;border:1px solid var(--brd);cursor:pointer"><button title="Marcar o comentar" onclick="_editarFotoBorrador(\'adj\','+i+')" style="position:absolute;bottom:-6px;left:-6px;border:none;background:#ca8a04;color:#fff;border-radius:50%;width:22px;height:22px;font-size:11px;cursor:pointer">✏️</button><button onclick="S.notaAdj.splice('+i+',1);saveUIState();render()" style="position:absolute;top:-6px;right:-6px;border:none;background:var(--red);color:#fff;border-radius:50%;width:20px;height:20px;font-size:11px;cursor:pointer">✕</button></div>';}).join('')+'</div>':'')
-    +'<div class="flex gap-4 mt-8 items-center" style="flex-wrap:nowrap">'
-    +'<button class="btn btn-sec btn-s" id="nota_mic" title="Dictar" style="flex:1;height:38px;font-size:17px;padding:6px 4px;justify-content:center" onclick="dictarNota(\'nota_q\',this)">🎤</button>'
-    +'<label class="btn btn-sec btn-s" title="Foto de la galería" style="flex:1;height:38px;font-size:17px;padding:6px 4px;justify-content:center;cursor:pointer">🖼️<input type="file" accept="image/*" multiple style="display:none" onchange="fotosNotaRapida(this)"></label>'
-    +'<button class="btn btn-sec btn-s" title="Cámara: sacá varias fotos seguidas y guardalas todas juntas" style="flex:1;height:38px;font-size:17px;padding:6px 4px;justify-content:center" onclick="abrirRafaga(\'adj\')">📷</button>'
-    +'<button class="btn btn-sec btn-s" title="Dibujar" style="flex:1;height:38px;font-size:17px;padding:6px 4px;justify-content:center" onclick="abrirDibujoNota(null)">✏️</button>'
-    +'<button class="btn btn-s" title="Asentar la nota" style="flex:1;height:38px;font-size:17px;padding:6px 4px;justify-content:center;background:'+c+';color:#fff" onclick="guardarNotaRapida()">'+I.save.replace('width="14" height="14"','width="22" height="22"')+'</button>'
+    +'<div class="flex gap-4 mt-6 items-center" style="flex-wrap:nowrap">'
+    +'<button class="btn btn-sec btn-s" id="nota_mic" title="Dictar" style="flex:1;height:34px;font-size:16px;padding:4px 4px;justify-content:center" onclick="var _t=$(\'nota_q\');if(_t&&_t.rows<3)_t.rows=3;dictarNota(\'nota_q\',this)">🎤</button>'
+    +'<label class="btn btn-sec btn-s" title="Foto de la galería" style="flex:1;height:34px;font-size:16px;padding:4px 4px;justify-content:center;cursor:pointer">🖼️<input type="file" accept="image/*" multiple style="display:none" onchange="fotosNotaRapida(this)"></label>'
+    +'<button class="btn btn-sec btn-s" title="Cámara: sacá varias fotos seguidas y guardalas todas juntas" style="flex:1;height:34px;font-size:16px;padding:4px 4px;justify-content:center" onclick="abrirRafaga(\'adj\')">📷</button>'
+    +'<button class="btn btn-sec btn-s" title="Dibujar" style="flex:1;height:34px;font-size:16px;padding:4px 4px;justify-content:center" onclick="abrirDibujoNota(null)">✏️</button>'
+    +'<button class="btn btn-s" title="Asentar la nota con la fecha y hora de ahora. Para otra fecha o más datos usá + Nota." style="flex:1;height:34px;font-size:16px;padding:4px 4px;justify-content:center;background:'+c+';color:#fff" onclick="guardarNotaRapida()">'+I.save.replace('width="14" height="14"','width="22" height="22"')+'</button>'
     +'</div>'
-    +'<div style="text-align:right;margin-top:2px"><button class="link-tag" title="Ayuda" style="font-size:12px;padding:0 6px" onclick="toast(\'Se asienta con la fecha y hora de ahora. Para otra fecha o más datos usá + Nota.\',\'#334155\',5000)">ⓘ</button></div>'
     +'</div>';
   // Buscador + "⚙ Filtros". Todo lo que filtra (Registro/Tareas, cuaderno,
   // tipo, estado…) vive adentro del panel, en listas una debajo de otra; afuera
