@@ -19743,6 +19743,51 @@ function _ojoMaterializar(mid,colabId){
   D.mensajesColab.push(m);
   return m;
 }
+// Suma al tema un mensaje que llegó del link. Devuelve false si ya estaba.
+function _chatEntrar(m,r,autor){
+  if(!m.chat)m.chat=[];
+  if(m.chat.some(function(x){return x.id===r.id;})||(m.chatBorrados||[]).indexOf(r.id)>=0)return false;
+  var _ent={id:r.id||uid(),de:'col',autor:autor||'Colaborador',texto:r.texto||'',fotos:(r.fotos||[]).filter(function(u){return typeof u==='string'&&u;}),ts:r.ts||nw()};
+  if(r.prop)_ent.prop=1;
+  if(r.resp&&r.resp.id)_ent.resp={id:String(r.resp.id),de:r.resp.de==='arq'?'arq':'col',autor:String(r.resp.autor||'').slice(0,60),texto:String(r.resp.texto||'').slice(0,160),foto:r.resp.foto?1:0};
+  m.chat.push(_ent);
+  m.chat.sort(function(a,b){return String(a.ts).localeCompare(String(b.ts));});
+  // Si el tema estaba en la papelera y la otra persona escribió, vuelve a la vista
+  if(m.enPapelera)delete m.enPapelera;
+  m.chatNoLeidoArq=(m.chatNoLeidoArq||0)+1;m.updatedAt=nw();
+  return true;
+}
+// Mensajes que llegaron para un tema que este equipo todavía no tiene. Se guardan
+// en el equipo y se reintenta en cada sincronización; si a los 20 minutos el tema
+// sigue sin aparecer, se arma un tema nuevo con el mensaje para que no quede oculto.
+var _HUERF_LS='oc_chat_huerfanos';
+function _chatHuerfanos(){try{var a=JSON.parse(localStorage.getItem(_HUERF_LS)||'[]');return Array.isArray(a)?a:[];}catch(_){return [];}}
+function _chatHuerfanoGuardar(r,payload){
+  if(!r||!r.id||!payload||!payload.token)return;
+  var l=_chatHuerfanos();if(l.some(function(x){return x.r&&x.r.id===r.id;}))return;
+  l.push({r:r,token:payload.token,obraId:payload.obraId||'',autor:payload.ayudante||'',visto:nw()});
+  try{localStorage.setItem(_HUERF_LS,JSON.stringify(l.slice(-200)));}catch(_){}
+}
+function _chatHuerfanosUbicar(){
+  var l=_chatHuerfanos();if(!l.length)return 0;
+  var quedan=[],n=0,colabs={};
+  l.forEach(function(h){
+    var m=_msgDeLink(h.r.msgId,h.token);
+    if(!m){
+      var co=(D.colaboradores||[]).find(function(c){return c.id===h.token;});
+      if(!co)return; // la persona ya no existe: no hay a quién mostrárselo
+      if(Date.now()-new Date(h.visto).getTime()<20*60000){quedan.push(h);return;}
+      var sid='suelto_'+String(h.r.msgId).slice(0,40)+'_'+h.token;
+      m=_msgPorId(sid);
+      if(!m){m={id:sid,proyectoId:h.obraId||co.projectId,colabId:h.token,tipo:'aviso',titulo:'Mensaje de '+(co.name||'colaborador')+' (el tema original ya no está)',chat:[],estadoColab:'nuevo',fechaEnvio:nw(),updatedAt:nw()};
+        if(!D.mensajesColab)D.mensajesColab=[];D.mensajesColab.push(m);}
+    }
+    if(_chatEntrar(m,h.r,h.autor)){n++;colabs[m.colabId]=m.proyectoId;}
+  });
+  try{if(quedan.length)localStorage.setItem(_HUERF_LS,JSON.stringify(quedan));else localStorage.removeItem(_HUERF_LS);}catch(_){}
+  if(n)Object.keys(colabs).forEach(function(cid){try{_publicarBandejaColab(cid,colabs[cid]);}catch(_){}});
+  return n;
+}
 // El tema al que responde el link: el que ya existe o el de algo con 👁
 function _msgDeLink(msgId,token){
   var m=_msgPorId(msgId);
@@ -20092,15 +20137,11 @@ function _ingestarDelServidor(payload){
   if(payload.mode==='chat'){
     var _alguno=false,_colabs={};
     (payload.chat||[]).forEach(function(r){
-      var m=_msgDeLink(r.msgId,payload.token);if(!m)return;
-      if(!m.chat)m.chat=[];
-      if(m.chat.some(function(x){return x.id===r.id;})||(m.chatBorrados||[]).indexOf(r.id)>=0)return;
-      var _ent={id:r.id||uid(),de:'col',autor:payload.ayudante||'Colaborador',texto:r.texto||'',fotos:(r.fotos||[]).filter(function(u){return typeof u==='string'&&u;}),ts:r.ts||nw()};
-      if(r.prop)_ent.prop=1;
-      if(r.resp&&r.resp.id)_ent.resp={id:String(r.resp.id),de:r.resp.de==='arq'?'arq':'col',autor:String(r.resp.autor||'').slice(0,60),texto:String(r.resp.texto||'').slice(0,160),foto:r.resp.foto?1:0};
-      m.chat.push(_ent);
-      m.chat.sort(function(a,b){return String(a.ts).localeCompare(String(b.ts));});
-      m.chatNoLeidoArq=(m.chatNoLeidoArq||0)+1;m.updatedAt=nw();_alguno=true;_colabs[m.colabId]=m.proyectoId;
+      var m=_msgDeLink(r.msgId,payload.token);
+      // Ningún mensaje se descarta: si el tema todavía no está en este equipo
+      // (se creó en otro y no sincronizó, o se borró) queda en espera y se ubica solo
+      if(!m){_chatHuerfanoGuardar(r,payload);return;}
+      if(_chatEntrar(m,r,payload.ayudante)){_alguno=true;_colabs[m.colabId]=m.proyectoId;}
     });
     (payload.reacciones||[]).forEach(function(r){
       var m=_msgPorId(r.msgId);if(!m)return;
@@ -20127,7 +20168,8 @@ function _ingestarDelServidor(payload){
     if(!D.mensajesColab)D.mensajesColab=[];
     (payload.respuestas||[]).forEach(function(r){
       var m=_msgDeLink(r.msgId,payload.token);
-      if(m){m.estadoColab='completado';m.respuesta=r.respuesta||'';m.fechaRespuesta=nw();m.updatedAt=nw();if(r.itemStates)m.itemStates=r.itemStates;}
+      // Lo que el estudio ya cerró no se reabre porque llegue tarde un «hecho»
+      if(m){if(m.estadoColab!=='aceptado')m.estadoColab='completado';if(r.respuesta||!m.respuesta)m.respuesta=r.respuesta||'';m.fechaRespuesta=nw();m.updatedAt=nw();if(r.itemStates)m.itemStates=r.itemStates;if(m.enPapelera)delete m.enPapelera;}
     });
     return true;
   }
@@ -20697,6 +20739,7 @@ function _claveHilo(m){
 }
 function _limpiarDuplicadosColab(){
   var grupos={},quitar={},n=0;
+  try{n+=_chatHuerfanosUbicar();}catch(_){}
   (D.mensajesColab||[]).forEach(function(m){
     if(m.enPapelera)return;
     var conCharla=(m.chat||[]).length>0||!!m.notaId||!!m.movimientoId||!!m.matId||!!m.comentarioId||m.tipo==='tarea';
