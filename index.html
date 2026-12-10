@@ -221,6 +221,7 @@ a{color:var(--blue);text-decoration:none}
 .nota-acc>button[title="Volver a pendiente"]{background:var(--green)!important}
 .nota-acc>*{width:52px;min-width:0;height:34px;padding:0!important;margin:0!important;display:flex;align-items:center;justify-content:center;border-radius:9px;font-size:16px;font-weight:800}
 .nota-acc>button.nota-mas{background:var(--gray-ll)!important;color:#334155;letter-spacing:1px}
+.eco-chips{display:flex;flex-wrap:wrap;gap:4px;align-items:center;margin-top:4px}.eco-chips:empty{display:none}
 .nota-chips{display:flex;gap:6px;overflow-x:auto;margin:0 0 10px;-webkit-overflow-scrolling:touch;padding-bottom:2px;scrollbar-width:none}
 .nota-chips::-webkit-scrollbar{display:none}
 .nota-chips>button{flex:none;border-radius:999px;padding:6px 12px;font-size:13px;font-weight:700;cursor:pointer;white-space:nowrap;border:1px solid transparent;line-height:1.2}
@@ -11989,7 +11990,7 @@ function _chatPintar(){
     +'<span style="font-size:22px;line-height:1.2">'+ico+'</span>'
     +'<div style="flex:1;min-width:0"><div style="font-size:16px;font-weight:800;line-height:1.3;'+(cerrado?'text-decoration:line-through;color:var(--text3)':'')+'">'+esc(tit)+'</div>'
     +'<div class="txxs" style="color:var(--text3);margin-top:4px;display:flex;align-items:center;gap:5px;flex-wrap:wrap">'
-    +(rec?_avatar(co.name,cc,16)+' Lo inició '+esc(nom):_avatar(yo,_TEMA_YO,16)+' Lo iniciaste vos · con '+esc(nom))+(fecha?' · '+esc(fecha):'')
+    +(c.tbl==='notas'&&existe?_colPill(_notaCol(ent.tipo),1):'')+(rec?_avatar(co.name,cc,16)+' Lo inició '+esc(nom):_avatar(yo,_TEMA_YO,16)+' Lo iniciaste vos · con '+esc(nom))+(fecha?' · '+esc(fecha):'')
     +(pill?' <span style="background:'+pill[1]+';color:'+pill[2]+';border-radius:9px;padding:1px 8px;font-weight:800;white-space:nowrap">'+pill[0]+'</span>':'')
     +(m&&!(_chatEntidad(m)||{}).it?' <span style="color:var(--orange)">· ya no está en la obra</span>':'')+'</div></div>'
     +(m?'<button onclick="_chatNoLeido()" title="Marcar como no leído: se cierra y queda con el puntito, como en WhatsApp" style="border:1px solid #86efac;background:#f0fdf4;color:#166534;border-radius:14px;padding:4px 9px;font-size:12px;font-weight:800;cursor:pointer;white-space:nowrap;flex-shrink:0"><span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:#16a34a;margin-right:4px;vertical-align:middle"></span>No leído</button>':'')
@@ -13282,7 +13283,8 @@ function _cierreInformeHtml(pid,opt,fotos){
         h+='<h3>'+esc(NOTA_TIPOS[tp])+' ('+g.length+')</h3>';
         g.forEach(function(n){
           var t1=n.titulo||String(n.texto||'').split('\n')[0].slice(0,90),resto=n.titulo?n.texto:(String(n.texto||'').length>t1.length?n.texto:'');
-          h+='<div class="it"><div class="ith"><b>'+(_notaHecha(n)?'✓ ':'')+esc(t1)+'</b><span class="fe">'+fmt(n.fecha)+(n.hora?' '+esc(n.hora):'')+'</span></div>'
+          var _nc=_notaCol(n.tipo);
+          h+='<div class="it" style="border-left-color:'+_nc.b+'"><div class="ith"><span style="border:1px solid '+_nc.b+';color:'+_nc.t+';border-radius:8px;padding:0 6px;font-size:9px;font-weight:700;margin-right:5px">'+_nc.n+'</span><b>'+(_notaHecha(n)?'✓ ':'')+esc(t1)+'</b><span class="fe">'+fmt(n.fecha)+(n.hora?' '+esc(n.hora):'')+'</span></div>'
             +(n.tipo==='pendiente'?'<div class="mut">'+[n.prioridad?'Prioridad: '+esc(n.prioridad):'',n.vence?'Vence: '+fmt(n.vence):'',n.responsable?'Responsable: '+esc(n.responsable):'',_notaHecha(n)?'Hecha':'Pendiente'].filter(Boolean).join(' · ')+'</div>':'')
             +txt(resto)+galeria((n.photos||[]).filter(function(ph){return !(ph&&ph.deletedAt);}))+'</div>';
         });
@@ -14117,7 +14119,8 @@ function rEconomia(mc,p){
     return `<div class="card" id="eco_item_${item.id}" style="padding:12px;${_reintPad(item)}${_chatTinte("economia",item.id)}border-left:3px solid ${col};${item.id===S.ecoResalt?'outline:2px solid var(--cyan);':''}">${_reintegroStrip(item)}
       <div class="flex justify-between items-start mb-4">
         <div class="flex-1">
-          <div class="ts fw6">${item.concepto||'Sin concepto'}${item.auto==='ticket'?' <span title="Cargado con Ticket automático" style="font-size:9px;background:#ccfbf1;color:#0f766e;border-radius:3px;padding:1px 5px;font-weight:700;white-space:nowrap">🧾 Ticket automático</span>':''}${_rendirBadge(item)}${_notaBadge('economia',item.id,'detalle')}${_desdeNotaTag(item)}${_chatBtns('economia',item)}${_ojo('economia',item)}${item.interno?' <span style="font-size:9px;background:#f1f5f9;border-radius:3px;padding:1px 4px;color:#64748b;white-space:nowrap">&#x1F512; Priv.</span>':''}${(item.sourceType==='formulario'||_esDot)?' <span style="font-size:9px;background:#f0fdf4;border:1px solid #bbf7d0;border-radius:9px;padding:1px 6px;color:#16a34a;white-space:nowrap;display:inline-block;vertical-align:middle">'+(_esDot?'&#x1F4BB; DOT':'&#x1F464; '+(item.cargadoPor||item.sourceName||''))+'</span>':''}</div>
+          <div class="ts fw6">${item.concepto||'Sin concepto'}${_notaBadge('economia',item.id,'detalle')}${_ojo('economia',item)}</div>
+          <div class="eco-chips">${(item.sourceType==='formulario'||_esDot)?' <span style="font-size:9px;background:#f0fdf4;border:1px solid #bbf7d0;border-radius:9px;padding:1px 6px;color:#16a34a;white-space:nowrap;display:inline-block;vertical-align:middle">'+(_esDot?'&#x1F4BB; DOT':'&#x1F464; '+(item.cargadoPor||item.sourceName||''))+'</span>':''}${item.auto==='ticket'?' <span title="Cargado con Ticket automático" style="font-size:9px;background:#ccfbf1;color:#0f766e;border-radius:3px;padding:1px 5px;font-weight:700;white-space:nowrap">🧾 Ticket automático</span>':''}${_rendirBadge(item)}${_desdeNotaTag(item)}${_chatBtns('economia',item)}${_ojoChat('economia',item)}${item.interno?' <span style="font-size:9px;background:#f1f5f9;border-radius:3px;padding:1px 4px;color:#64748b;white-space:nowrap">&#x1F512; Priv.</span>':''}</div>
           <div class="txxs tc3 mt-2">${fmts(item.fecha||item.date)} | ${item.medioPago||''} ${item.proveedor?`| <strong>${item.proveedor}</strong>`:''} ${(item.rubro||_ecoItemTexto(item))?`<span style="background:#f1f5f9;border-radius:3px;padding:1px 5px;margin-left:2px;color:#475569">${item.rubro||'Sin rubro'}${_ecoItemTexto(item)?' / '+_ecoItemTexto(item):''}</span>`:''}</div>
         </div>
         <div class="fw8" style="color:${col};font-size:15px;flex-shrink:0;margin-left:8px">${sign}$${(parseFloat(item.monto)||0).toLocaleString('es-AR')}</div>
@@ -14353,7 +14356,8 @@ function renderEcoItems(){
     return `<div class="card" id="eco_item_${item.id}" style="padding:12px;${_reintPad(item)}${_chatTinte("economia",item.id)}border-left:3px solid ${col};${item.id===S.ecoResalt?'outline:2px solid var(--cyan);':''  }">${_reintegroStrip(item)}
       <div class="flex justify-between items-start mb-4">
         <div class="flex-1">
-          <div class="ts fw6">${item.concepto||'Sin concepto'}${item.auto==='ticket'?' <span title="Cargado con Ticket automático" style="font-size:9px;background:#ccfbf1;color:#0f766e;border-radius:3px;padding:1px 5px;font-weight:700;white-space:nowrap">🧾 Ticket automático</span>':''}${_rendirBadge(item)}${_notaBadge('economia',item.id,'detalle')}${_desdeNotaTag(item)}${_chatBtns('economia',item)}${_ojo('economia',item)}${item.interno?' <span style="font-size:9px;background:#f1f5f9;border-radius:3px;padding:1px 4px;color:#64748b;white-space:nowrap">&#x1F512; Priv.</span>':''}${(item.sourceType==='formulario'||_esDot)?' <span style="font-size:9px;background:#f0fdf4;border:1px solid #bbf7d0;border-radius:9px;padding:1px 6px;color:#16a34a;white-space:nowrap;display:inline-block;vertical-align:middle">'+(_esDot?'&#x1F4BB; DOT':'&#x1F464; '+(item.cargadoPor||item.sourceName||''))+'</span>':''}</div>
+          <div class="ts fw6">${item.concepto||'Sin concepto'}${_notaBadge('economia',item.id,'detalle')}${_ojo('economia',item)}</div>
+          <div class="eco-chips">${(item.sourceType==='formulario'||_esDot)?' <span style="font-size:9px;background:#f0fdf4;border:1px solid #bbf7d0;border-radius:9px;padding:1px 6px;color:#16a34a;white-space:nowrap;display:inline-block;vertical-align:middle">'+(_esDot?'&#x1F4BB; DOT':'&#x1F464; '+(item.cargadoPor||item.sourceName||''))+'</span>':''}${item.auto==='ticket'?' <span title="Cargado con Ticket automático" style="font-size:9px;background:#ccfbf1;color:#0f766e;border-radius:3px;padding:1px 5px;font-weight:700;white-space:nowrap">🧾 Ticket automático</span>':''}${_rendirBadge(item)}${_desdeNotaTag(item)}${_chatBtns('economia',item)}${_ojoChat('economia',item)}${item.interno?' <span style="font-size:9px;background:#f1f5f9;border-radius:3px;padding:1px 4px;color:#64748b;white-space:nowrap">&#x1F512; Priv.</span>':''}</div>
           <div class="txxs tc3 mt-2">${fmts(item.fecha||item.date)} | ${item.medioPago||''} ${item.proveedor?`| <strong>${item.proveedor}</strong>`:''} ${(item.rubro||_ecoItemTexto(item))?`<span style="background:#f1f5f9;border-radius:3px;padding:1px 5px;margin-left:2px;color:#475569">${item.rubro||'Sin rubro'}${_ecoItemTexto(item)?' / '+_ecoItemTexto(item):''}</span>`:''}</div>
         </div>
         <div class="fw8" style="color:${col};font-size:15px;flex-shrink:0;margin-left:8px">${sign}$${(parseFloat(item.monto)||0).toLocaleString('es-AR')}</div>
@@ -18599,8 +18603,12 @@ function _colabTurnos(colabId){
   try{_colabTemas(colabId).forEach(function(e){r[e.turno]++;});}catch(_){}
   return r;
 }
+// El color del tipo de nota acompaña al tema en la Bandeja, la ficha, el chat y el PDF
+function _msgCol(m){if(!m||!m.notaId)return null;var n=(D.notas||[]).find(function(x){return x.id===m.notaId;});return n?_notaCol(n.tipo):null;}
+function _colPill(c,chico){return c?'<span style="background:'+c.b+';color:#fff;border-radius:9px;padding:'+(chico?'0 6px':'1px 8px')+';font-size:'+(chico?10:11)+'px;font-weight:800;white-space:nowrap">'+c.n+'</span>':'';}
 function _temaCard(e,colabId,co){
   var k=e.k,id=k==='arq'?colabId:e.id,hecho=e.turno==='hecho';
+  var tcol=k==='msg'?_msgCol(e.m):null;
   var cc=_colabColor(colabId),nom=String(co.name||'Colaborador').split(' ')[0];
   var selMode=!!window._modoSelTema&&k!=='arq',sel=!!window._selColab[e.id];
   var a="'"+k+"','"+id+"'";
@@ -18639,11 +18647,11 @@ function _temaCard(e,colabId,co){
   var sw=(k==='arq'||selMode)?'':' ontouchstart="_swS(event,this)" ontouchmove="_swM(event,this)" ontouchend="_swE(event,this,'+a+')"';
   return '<div style="position:relative;overflow:hidden;border-radius:12px;margin-bottom:8px">'
     +(sw?'<div data-swbg style="opacity:0;position:absolute;inset:0;display:flex;align-items:center;justify-content:space-between;padding:0 16px;font-weight:800;color:#fff;font-size:14px;background:linear-gradient(90deg,#16a34a 50%,#dc2626 50%)"><span>'+(hecho?'↩ Reabrir':'✓ Hecho')+'</span><span>Papelera 🗑</span></div>':'')
-    +'<div data-sw style="position:relative;background:'+(sel?'#fef2f2':'var(--surface,#fff)')+';border:1.5px solid '+borde+';border-radius:12px;padding:10px;touch-action:pan-y;cursor:pointer"'+sw+' onclick="if(!_swBloq())_temaAbrir('+a+')">'
+    +'<div data-sw style="position:relative;background:'+(sel?'#fef2f2':(tcol&&tcol.f&&!hecho?tcol.f:'var(--surface,#fff)'))+';border:1.5px solid '+borde+';'+(tcol?'border-left:5px solid '+tcol.b+';':'')+'border-radius:12px;padding:10px;touch-action:pan-y;cursor:pointer"'+sw+' onclick="if(!_swBloq())_temaAbrir('+a+')">'
     +'<div style="display:flex;gap:10px;align-items:flex-start">'+circ
     +'<div style="flex:1;min-width:0">'
     +'<div style="display:flex;gap:6px;align-items:flex-start"><span style="font-size:15px;line-height:1.3" title="'+esc(e.tipo||'')+'">'+(_TEMA_ICO[e.tipo]||'📌')+'</span><span class="ts fw7" style="flex:1;min-width:0;line-height:1.3;'+(hecho?'text-decoration:line-through;color:var(--text3)':'')+'">'+esc(_temaTitulo(e))+'</span></div>'
-    +'<div class="txxs" style="color:var(--text3);margin-top:4px;display:flex;align-items:center;gap:5px;flex-wrap:wrap">'+quien+' · '+esc(fmts(e.t)||'')+'</div>'
+    +'<div class="txxs" style="color:var(--text3);margin-top:4px;display:flex;align-items:center;gap:5px;flex-wrap:wrap">'+_colPill(tcol,1)+quien+' · '+esc(fmts(e.t)||'')+'</div>'
     +(k!=='arq'?'<div style="display:flex;align-items:center;gap:3px;margin-top:6px;flex-wrap:wrap">'+dots+'<span class="txxs tc3" style="margin-left:5px">'+res.join(' · ')+'</span></div>':'')
     +(hecho?'':ultH+aviso)+mini
     +'</div>'
@@ -18908,7 +18916,8 @@ function exportPdfColabForms(ids,opts){
     msgsPdf.forEach(function(m){
       var tipoL=m.comentarioId?'💬 Comentario':m.movimientoId?'💰 Movimiento':({checklist:'✅ Checklist',tarea:'📋 Tarea',nota:'📝 Nota',materiales:'📦 Materiales'}[m.tipo]||'📤 Aviso');
       var estL={nuevo:'Sin abrir',visto:'Visto',completado:'Lo marcó como hecho',aceptado:'Aceptado',rechazado:'Rechazado'}[m.estadoColab]||'';
-      h+='<div class="it"><div><b>'+tipoL+': '+esc(_tlTituloMsg(m)[1])+'</b> <span class="l">· '+esc(fmts(m.fechaEnvio)||'')+(estL?' · '+esc(estL):'')+'</span></div>'
+      var _pc=_msgCol(m),_pp=_pc?'<span style="border:1px solid '+_pc.b+';color:'+_pc.t+';border-radius:8px;padding:0 6px;font-size:10px;font-weight:700">'+_pc.n+'</span> ':'';
+      h+='<div class="it"'+(_pc?' style="border-left:4px solid '+_pc.b+';padding-left:8px"':'')+'><div>'+_pp+'<b>'+tipoL+': '+esc(_tlTituloMsg(m)[1])+'</b> <span class="l">· '+esc(fmts(m.fechaEnvio)||'')+(estL?' · '+esc(estL):'')+'</span></div>'
         +(m.nota&&!m.comentarioId?'<div class="l">'+esc(m.nota)+'</div>':m.comentarioId&&m.nota?'<div>'+esc(m.nota)+'</div>':'')
         +((m.materiales||[]).length?'<div class="l">'+m.materiales.map(function(x){return esc(x.nombre)+' '+esc(String(x.qty==null?'':x.qty))+' '+esc(x.unit||'');}).join(' · ')+'</div>':'')
         +(m.respuesta?'<div>💬 Respuesta: '+esc(m.respuesta)+'</div>':'')
@@ -19584,7 +19593,7 @@ function _ojo(tbl,it){
   if(!it||!it.id)return '';
   if(tbl==='economia'&&it.interno)return '';
   var on=!!it.alPropietario;
-  return ' <button onclick="event.stopPropagation();_ojoToggle(\''+tbl+'\',\''+it.id+'\')" title="'+(on?'Lo ve el propietario. Tocá para dejar de compartirlo':'Compartir con el propietario')+'" style="border:1px solid '+(on?'#60a5fa':'var(--brd)')+';background:'+(on?'#dbeafe':'transparent')+';border-radius:9px;padding:0 6px;font-size:11px;line-height:18px;cursor:pointer;vertical-align:middle;white-space:nowrap;'+(on?'':'opacity:.5;filter:grayscale(1)')+'">👁'+(on?'<span style="font-size:9px;font-weight:800;color:#1d4ed8;margin-left:3px">Propietario</span>':'')+'</button>'+_ojoChat(tbl,it);
+  return ' <button onclick="event.stopPropagation();_ojoToggle(\''+tbl+'\',\''+it.id+'\')" title="'+(on?'Lo ve el propietario. Tocá para dejar de compartirlo':'Compartir con el propietario')+'" style="border:1.5px solid '+(on?'#2563eb':'var(--brd)')+';background:'+(on?'#2563eb':'transparent')+';border-radius:9px;padding:0 7px;font-size:12px;line-height:19px;cursor:pointer;vertical-align:middle;white-space:nowrap;'+(on?'box-shadow:0 0 0 2px #bfdbfe':'opacity:.5;filter:grayscale(1)')+'">'+(on?'<span style="filter:brightness(0) invert(1)">👁</span>':'👁')+'</button>'+(tbl==='economia'?'':_ojoChat(tbl,it));
 }
 function _ojoPasa(it){return !S.matSoloOjo||!!(it&&it.alPropietario);}
 // Franja arriba de Economía, Notas y Materiales: cuántos ve el propietario y filtro «solo esos»
@@ -19663,7 +19672,7 @@ function _msgDeLink(msgId,token){
 function _ojoChat(tbl,it){
   var h='';
   try{
-    if(tbl!=='notas')h+=_chatBtns(tbl,it);
+    if(tbl!=='notas'&&tbl!=='economia')h+=_chatBtns(tbl,it);
     if(!it.alPropietario)return h;
     _propietariosObra(it.projectId||S.proj).forEach(function(co){
       if(_chatMsgsDe(tbl,it.id).some(function(x){return x.colabId===co.id;})||_colabOrigen(it)===co.id)return;
