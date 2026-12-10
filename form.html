@@ -854,14 +854,14 @@ function _moHtml(r,nombre){
       +'<div style="display:flex;justify-content:space-between;font-size:22px;font-weight:800"><span style="color:#dc2626">'+_moPlata(d2.pagado)+'</span>'+(d2.total?'<span>'+_moPlata(Math.max(0,d2.total-d2.pagado))+'</span>':'')+'</div>'
       +(d2.total?'<div style="height:10px;background:#e2e8f0;border-radius:5px;margin:10px 0 4px;overflow:hidden"><div style="height:100%;width:'+pct+'%;background:#dc2626"></div></div><div style="font-size:12px;color:#64748b">Total acordado '+_moPlata(d2.total)+' · '+Math.round(pct)+'% pagado · '+nm2+' movimiento'+(nm2===1?'':'s')+'</div>':'')
       +(d2.aportado?'<div style="font-size:13px;color:#15803d;margin-top:6px">Aportes recibidos: <b>'+_moPlata(d2.aportado)+'</b></div>':'')+'</div>';
-    if(nm2)h+='<div style="font-size:12px;color:#64748b;margin:0 0 6px">Tocá un movimiento para ver el detalle</div>';
+    if(nm2)h+='<div style="font-size:12px;color:#64748b;margin:0 0 6px">Tocá un movimiento para ver el detalle, comentarlo o pedir un cambio</div>';
     h+=_moEnvHtml((_moPrev?[]:_moEnviados(r)).filter(function(e){return e.k==='d';}));
     h+=nm2?d2.movs.map(function(m,i){var ing=m.t==='i',col=ing?'#16a34a':'#dc2626';
       var det=[['Proveedor',m.pv],['Medio de pago',m.mp],['Rubro',m.r],['Ítem',m.it],['Nota',m.dt]].filter(function(x){return x[1];});
       var cuerpo=det.map(function(x){return '<div style="display:flex;gap:8px;font-size:13px;padding:3px 0"><span style="color:#64748b;min-width:96px">'+x[0]+'</span><span style="flex:1;white-space:pre-wrap">'+esc(x[1])+'</span></div>';}).join('')
         +((m.fo||[]).length?'<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:5px;margin-top:6px">'+m.fo.map(function(f){return '<img src="'+esc(f.u)+'" loading="lazy" onclick="event.stopPropagation();_moFoto(this.src)" style="width:100%;aspect-ratio:1;object-fit:cover;border-radius:8px;cursor:pointer">';}).join('')+'</div>':'')
         ||'<div style="font-size:13px;color:#94a3b8">Sin más datos.</div>';
-      return '<div onclick="_moAbrir(this)" style="background:#fff;border:1px solid #e2e8f0;border-radius:12px;padding:10px 12px;margin-bottom:6px;cursor:pointer"><div style="display:flex;gap:10px;align-items:center"><span style="font-size:18px">'+(ing?'✅':'🧾')+'</span><div style="flex:1;min-width:0"><div style="font-size:14px;font-weight:600">'+esc(m.c||(ing?'Aporte':'Pago'))+'</div><div style="font-size:12px;color:#64748b">'+_moDia(m.f)+(m.pv?' · '+esc(m.pv):'')+'</div></div><div style="font-weight:800;color:'+col+';white-space:nowrap">'+(ing?'+ ':'− ')+_moPlata(m.m)+'</div><span class="mo-fl" style="color:#94a3b8;font-size:13px">›</span></div><div class="mo-det" style="display:none;border-top:1px solid #f1f5f9;margin-top:8px;padding-top:6px">'+cuerpo+'</div></div>';}).join(''):_moVacio('Todavía no hay movimientos compartidos.');
+      return '<div onclick="_moAbrir(this)" style="background:#fff;border:1px solid #e2e8f0;border-radius:12px;padding:10px 12px;margin-bottom:6px;cursor:pointer"><div style="display:flex;gap:10px;align-items:center"><span style="font-size:18px">'+(ing?'✅':'🧾')+'</span><div style="flex:1;min-width:0"><div style="font-size:14px;font-weight:600">'+esc(m.c||(ing?'Aporte':'Pago'))+'</div><div style="font-size:12px;color:#64748b">'+_moDia(m.f)+(m.pv?' · '+esc(m.pv):'')+'</div></div><div style="font-weight:800;color:'+col+';white-space:nowrap">'+(ing?'+ ':'− ')+_moPlata(m.m)+'</div>'+_moChip(m.mid)+'<span class="mo-fl" style="color:#94a3b8;font-size:13px">›</span></div><div class="mo-det" style="display:none;border-top:1px solid #f1f5f9;margin-top:8px;padding-top:6px">'+cuerpo+_moPie(m.mid)+'</div></div>';}).join(''):_moVacio('Todavía no hay movimientos compartidos.');
   } else if(_moSec==='tareas'){
     h+='<div style="font-size:19px;font-weight:800;margin-bottom:10px">📋 Avance por etapas</div>';
     h+=(r.etapas||[]).length?r.etapas.map(function(e){var c=e.pct>=100?'#16a34a':e.pct>0?'#2563eb':'#cbd5e1';
@@ -870,8 +870,9 @@ function _moHtml(r,nombre){
     h+='<div style="font-size:19px;font-weight:800;margin-bottom:10px">📝 Notas</div>';
     h+=_moEnvHtml((_moPrev?[]:_moEnviados(r)).filter(function(e){return e.k==='n';}));
     h+=(r.notas||[]).length?r.notas.map(function(n){
-      return '<div style="background:#fff;border:1px solid #e2e8f0;border-radius:12px;padding:12px;margin-bottom:8px"><div style="font-size:12px;color:#64748b;margin-bottom:3px">'+_moDia(n.f)+(n.h?' · ✅ Hecho':'')+'</div>'+(n.ti?'<div style="font-size:15px;font-weight:800">'+esc(n.ti)+'</div>':'')+(n.tx?'<div style="font-size:14px;white-space:pre-wrap;line-height:1.5;margin-top:3px">'+esc(n.tx)+'</div>':'')
-        +((n.fo||[]).length?'<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:5px;margin-top:8px">'+n.fo.map(function(f){return '<img src="'+esc(f.u)+'" loading="lazy" onclick="_moFoto(this.src)" style="width:100%;aspect-ratio:1;object-fit:cover;border-radius:8px;cursor:pointer">';}).join('')+'</div>':'')+'</div>';}).join(''):_moVacio('Todavía no hay notas compartidas.');
+      var nc=NOTA_COL_F[n.tp]||null;
+      return '<div style="background:'+(nc&&nc[1]?nc[1]:'#fff')+';border:1px solid #e2e8f0;'+(nc?'border-left:4px solid '+nc[0]+';':'')+'border-radius:12px;padding:12px;margin-bottom:8px"><div style="font-size:12px;color:#64748b;margin-bottom:3px;display:flex;gap:6px;align-items:center">'+(nc?'<span style="background:'+nc[0]+';color:#fff;border-radius:9px;padding:1px 8px;font-size:11px;font-weight:800">'+nc[3]+'</span>':'')+'<span>'+_moDia(n.f)+(n.h?' · ✅ Hecho':'')+'</span></div>'+(n.ti?'<div style="font-size:15px;font-weight:800">'+esc(n.ti)+'</div>':'')+(n.tx?'<div style="font-size:14px;white-space:pre-wrap;line-height:1.5;margin-top:3px">'+esc(n.tx)+'</div>':'')
+        +((n.fo||[]).length?'<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:5px;margin-top:8px">'+n.fo.map(function(f){return '<img src="'+esc(f.u)+'" loading="lazy" onclick="_moFoto(this.src)" style="width:100%;aspect-ratio:1;object-fit:cover;border-radius:8px;cursor:pointer">';}).join('')+'</div>':'')+_moPie(n.mid)+'</div>';}).join(''):_moVacio('Todavía no hay notas compartidas.');
   } else if(_moSec==='mats'){
     h+='<div style="font-size:19px;font-weight:800;margin-bottom:10px">📦 Materiales</div>';
     h+=_moEnvHtml((_moPrev?[]:_moEnviados(r)).filter(function(e){return e.k==='m';}));
@@ -880,7 +881,7 @@ function _moHtml(r,nombre){
       var cuerpo=det.map(function(x){return '<div style="display:flex;gap:8px;font-size:13px;padding:3px 0"><span style="color:#64748b;min-width:80px">'+x[0]+'</span><span style="flex:1;white-space:pre-wrap">'+esc(x[1])+'</span></div>';}).join('')
         +((m.fo||[]).length?'<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:5px;margin-top:6px">'+m.fo.map(function(f){return '<img src="'+esc(f.u)+'" loading="lazy" onclick="event.stopPropagation();_moFoto(this.src)" style="width:100%;aspect-ratio:1;object-fit:cover;border-radius:8px;cursor:pointer">';}).join('')+'</div>':'')
         ||'<div style="font-size:13px;color:#94a3b8">Sin más datos.</div>';
-      return '<div onclick="_moAbrir(this)" style="background:#fff;border:1px solid #e2e8f0;border-radius:12px;padding:10px 12px;margin-bottom:6px;cursor:pointer"><div style="display:flex;gap:10px;align-items:center"><div style="flex:1;min-width:0"><div style="font-size:14px;font-weight:600">'+esc(m.n)+(m.q?' <span style="color:#64748b;font-weight:500">· '+esc(m.q)+' '+esc(m.u)+'</span>':'')+'</div><div style="font-size:12px;color:#64748b">'+_moDia(m.f)+(m.pv?' · '+esc(m.pv):'')+'</div></div><span style="background:'+(ok?'#dcfce7':'#fef3c7')+';color:'+(ok?'#15803d':'#92400e')+';border-radius:9px;padding:2px 8px;font-size:12px;font-weight:700;white-space:nowrap">'+esc(m.e)+'</span><span class="mo-fl" style="color:#94a3b8;font-size:13px">›</span></div><div class="mo-det" style="display:none;border-top:1px solid #f1f5f9;margin-top:8px;padding-top:6px">'+cuerpo+'</div></div>';}).join(''):_moVacio('Todavía no hay materiales compartidos.');
+      return '<div onclick="_moAbrir(this)" style="background:#fff;border:1px solid #e2e8f0;border-radius:12px;padding:10px 12px;margin-bottom:6px;cursor:pointer"><div style="display:flex;gap:10px;align-items:center"><div style="flex:1;min-width:0"><div style="font-size:14px;font-weight:600">'+esc(m.n)+(m.q?' <span style="color:#64748b;font-weight:500">· '+esc(m.q)+' '+esc(m.u)+'</span>':'')+'</div><div style="font-size:12px;color:#64748b">'+_moDia(m.f)+(m.pv?' · '+esc(m.pv):'')+'</div></div><span style="background:'+(ok?'#dcfce7':'#fef3c7')+';color:'+(ok?'#15803d':'#92400e')+';border-radius:9px;padding:2px 8px;font-size:12px;font-weight:700;white-space:nowrap">'+esc(m.e)+'</span>'+_moChip(m.mid)+'<span class="mo-fl" style="color:#94a3b8;font-size:13px">›</span></div><div class="mo-det" style="display:none;border-top:1px solid #f1f5f9;margin-top:8px;padding-top:6px">'+cuerpo+_moPie(m.mid)+'</div></div>';}).join(''):_moVacio('Todavía no hay materiales compartidos.');
   } else if(_moSec==='fotos'){
     // Biblioteca única: todas las fotos por fecha, la más nueva arriba
     var fts=r.fotos||[];
@@ -895,6 +896,37 @@ function _moHtml(r,nombre){
   } else {_moSec='inicio';return _moHtml(r,nombre);}
   return h;
 }
+// Debajo de cada pago, nota o material: la charla con el estudio, pedir un
+// cambio (lo aprueba el estudio) o darlo por entendido (lo cierra el estudio).
+function _moMsg(mid){return mid?INBOX_MSGS.find(function(x){return x&&x.id===mid;}):null;}
+function _moChip(mid){
+  if(_moPrev)return '';var m=_moMsg(mid);if(!m)return '';
+  var l=_chatLista(m),nv=_chatNuevos(m);
+  if(m.estadoColab==='aceptado')return '<span style="font-size:12px;color:#15803d;font-weight:800;white-space:nowrap">✅</span>';
+  if(!l.length)return '';
+  return '<span style="background:'+(nv?'#0d9488':'#f0fdfa')+';color:'+(nv?'#fff':'#0f766e')+';border:1px solid '+(nv?'#0d9488':'#99f6e4')+';border-radius:9px;padding:1px 7px;font-size:11px;font-weight:800;white-space:nowrap">💬 '+l.length+'</span>';
+}
+function _moPie(mid){
+  if(_moPrev||!mid)return '';
+  var m=_moMsg(mid);if(!m)return '';
+  var l=_chatLista(m),nv=_chatNuevos(m),cerr=m.estadoColab==='aceptado',yo=!cerr&&_resuelto(m);
+  var b=function(t,fn,st){return '<button onclick="event.stopPropagation();'+fn+'" style="flex:1;min-width:0;border:1px solid #e2e8f0;background:#fff;border-radius:10px;padding:8px 2px;font-size:12px;font-weight:700;cursor:pointer;white-space:nowrap;'+(st||'')+'">'+t+'</button>';};
+  var h='<div onclick="event.stopPropagation()" style="display:flex;gap:5px;margin-top:9px;align-items:center">';
+  h+=b('💬 '+(l.length?l.length+(nv?' · '+nv+' nuevo'+(nv>1?'s':''):' mensaje'+(l.length>1?'s':'')):'Comentar'),'_moCharla(\''+mid+'\')',nv?'background:#0d9488;color:#fff;border-color:#0d9488':'color:#0f766e;border-color:#99f6e4');
+  if(cerr)h+='<span style="flex:2;text-align:center;font-size:12px;font-weight:800;color:#15803d">✅ Cerrado por el estudio</span>';
+  else if(yo)h+='<span style="flex:2;text-align:center;font-size:12px;font-weight:700;color:#15803d">✓ Entendido · falta que lo cierre el estudio</span>';
+  else h+=b('✏️ Pedir cambio','_moCharla(\''+mid+'\',1)','color:#92400e;border-color:#fcd34d')+b('✓ Entendido','_moEntendido(\''+mid+'\')','color:#15803d;border-color:#86efac');
+  return h+'</div>';
+}
+function _moCharla(mid,prop){
+  var m=_moMsg(mid);if(!m)return;
+  if(!CHAT.exp)CHAT.exp={};CHAT.exp[mid]=true;if(CHAT.min)CHAT.min[mid]=false;
+  _ojoAb[mid]=1;if(prop)CHAT_PROP[mid]=true;else delete CHAT_PROP[mid];
+  _chatMarcarVisto(m);_guardarChat();
+  showTab('bdj');
+  setTimeout(function(){var c=document.getElementById('card_'+mid);if(c)c.scrollIntoView({block:'start'});var t=$('chtx_'+mid);if(t)t.focus();},60);
+}
+function _moEntendido(mid){marcarBandejaItem(mid);_moPintar();}
 function _moAbrir(el){var d=el.querySelector('.mo-det'),f=el.querySelector('.mo-fl');if(!d)return;var ab=d.style.display==='none';d.style.display=ab?'':'none';if(f)f.textContent=ab?'⌄':'›';}
 function _moFotoN(i){var f=(window._moFts||[])[i];if(!f)return;var d=document.createElement('div');d.style.cssText='position:fixed;inset:0;background:#000e;z-index:9999;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:12px';d.onclick=function(){d.remove();};
   d.innerHTML='<img src="'+esc(f.u)+'" style="max-width:100%;max-height:80vh;border-radius:6px"><div style="color:#fff;text-align:center;margin-top:10px;font-size:14px;line-height:1.4">'+(f.c?esc(f.c)+'<br>':'')+'<span style="color:#cbd5e1;font-size:12px">'+(f.f?_moDia(f.f):'')+(f.o==='p'?' · la mandaste vos':' · del estudio')+'</span></div>';document.body.appendChild(d);}
@@ -923,7 +955,7 @@ function _moActualizarTab(){
   if(mt)mt.style.display=prop?'none':'';
   if(eb)eb.style.display=prop?'':'none';
   var sbar=$('sendBar');if(sbar)sbar.style.display=prop?'none':'';
-  var bv=$('ocBienv');if(bv&&prop&&bv.children[1])bv.children[1].innerHTML='En <strong>🏠 Mi obra</strong> ves el avance, los pagos y las fotos. En <strong>✏️ Escribir</strong> le contás algo al estudio, y en <strong>Charlas</strong> siguen la conversación.';
+  var bv=$('ocBienv');if(bv&&prop&&bv.children[1])bv.children[1].innerHTML='En <strong>🏠 Mi obra</strong> ves el avance, los pagos y las fotos, y podés comentar cada cosa. En <strong>✏️ Escribir</strong> le contás algo al estudio, y en <strong>Charlas</strong> siguen la conversación.';
   if(nav)nav.style.gridTemplateColumns='repeat('+(r?(prop?3:4):3)+',minmax(0,1fr))';
   var c=$('count-obra');if(c){var n=r?_moNuevos(r):0;c.style.display=n?'':'none';c.textContent=n;}
   if(currentTab==='obra')_moPintar();
@@ -1353,7 +1385,7 @@ var CHAT={pend:{},seen:{},like:{}};
 try{CHAT=Object.assign(CHAT,JSON.parse(localStorage.getItem(_CHAT_KEY)||'{}')||{});}catch(_){}
 var CHAT_ADJ={};
 function _guardarChat(){try{localStorage.setItem(_CHAT_KEY,JSON.stringify(CHAT));}catch(_){}}
-function _chatAplica(m){return m&&(m.tipo==='tarea'||!!m.comentarioId||!!m.movimientoId||(m.chat||[]).length>0);}
+function _chatAplica(m){return m&&(m.tipo==='tarea'||!!m.comentarioId||!!m.movimientoId||!!m.matId||!!m.ojo||(m.chat||[]).length>0);}
 function _chatCerradoF(m){return !!(m&&(m.chatCerrado||_resuelto(m)));}
 // Lo del servidor + lo propio que todavía no aparece ahí
 function _chatLista(m){
@@ -1391,6 +1423,7 @@ function _chatHtml(m){
         +'<div id="cb_'+c.id+'" '+(!mio&&!c._pend?'onclick="chatTap(event,\''+m.id+'\',\''+c.id+'\')" ondblclick="event.preventDefault()" ':'')+(!c._pend&&!cerrado?_lpAttrs(m.id,c.id):'')+'style="max-width:85%;background:'+(mio?'#ede9fe':'#fff')+';border:1px solid '+(mio?'#ddd6fe':'#e2e8f0')+';border-radius:12px;padding:6px 9px;user-select:none;-webkit-user-select:none;touch-action:manipulation">'
         +'<div style="font-size:10px;font-weight:700;color:'+(mio?'#7c3aed':'#0f766e')+'">'+(mio?'Vos':esc(c.autor||'Estudio'))+'</div>'
         +(c.resp?_citaHtml(c.resp):'')
+        +(c.prop?'<div style="display:inline-block;font-size:10px;font-weight:800;border-radius:8px;padding:1px 7px;margin:1px 0 3px;background:'+(c.propEst==='a'?'#dcfce7':c.propEst==='r'?'#f1f5f9':'#fef3c7')+';color:'+(c.propEst==='a'?'#166534':c.propEst==='r'?'#475569':'#92400e')+'">✏️ Pedido de cambio · '+(c.propEst==='a'?'✓ el estudio lo aplicó':c.propEst==='r'?'✕ no se aplicó':'⏳ lo revisa el estudio')+'</div>':'')
         +(c.texto?'<div style="font-size:13px;white-space:pre-wrap;line-height:1.4">'+esc(c.texto)+'</div>':'')
         +((c.fotos||[]).length?'<div style="display:flex;flex-wrap:wrap;gap:4px;margin-top:4px">'+c.fotos.map(function(u){return '<img src="'+esc(u)+'" onclick="event.stopPropagation();window.open(this.src,\'_blank\')" style="width:84px;height:84px;object-fit:cover;border-radius:8px">';}).join('')+'</div>':'')
         +'<div style="font-size:9px;color:#94a3b8;text-align:right;margin-top:2px">'+cuando+(c._pend?(c._enviado?' · enviado':' · ⏳ sin enviar'):'')+(mio&&!cerrado?' <button onclick="event.stopPropagation();chatBorrar(\''+m.id+'\',\''+c.id+'\')" title="Borrar mensaje" style="border:none;background:none;font-size:11px;cursor:pointer;padding:0 0 0 4px">🗑</button>':'')+'</div></div>'
@@ -1407,12 +1440,15 @@ function _chatHtml(m){
     var adj=CHAT_ADJ[m.id]||[];
     if(adj.length)h+='<div style="display:flex;flex-wrap:wrap;gap:6px;margin:6px 0">'+adj.map(function(u,i){return '<div style="position:relative"><img src="'+esc(u)+'" style="width:52px;height:52px;object-fit:cover;border-radius:8px"><button onclick="CHAT_ADJ[\''+m.id+'\'].splice('+i+',1);renderBandeja()" style="position:absolute;top:-6px;right:-6px;border:none;background:#dc2626;color:#fff;border-radius:50%;width:18px;height:18px;font-size:10px">✕</button></div>';}).join('')+'</div>';
     if(CHAT_RESP[m.id])h+='<div style="display:flex;align-items:center;gap:6px;margin-top:6px"><div style="flex:1;min-width:0">'+_citaHtml(CHAT_RESP[m.id])+'</div><button onclick="_guardarBorradorChat(\''+m.id+'\');delete CHAT_RESP[\''+m.id+'\'];renderBandeja();_restaurarBorradorChat(\''+m.id+'\')" style="border:none;background:#f1f5f9;border-radius:50%;width:28px;height:28px;cursor:pointer;flex-shrink:0">✕</button></div>';
-    h+='<textarea id="chtx_'+m.id+'" class="ft" rows="2" placeholder="Escribí tu mensaje…" style="margin:6px 0;font-size:13px;min-height:44px"></textarea>';
+    var _prop=!!CHAT_PROP[m.id],_esProp=!!_moDatos()&&!_moPrev;
+    if(_prop)h+='<div style="background:#fef3c7;border:1px solid #fcd34d;border-radius:8px;padding:7px 9px;margin-top:6px;font-size:12px;color:#92400e;line-height:1.4"><b>✏️ Pedido de cambio.</b> Contá qué habría que corregir o agregar. No se cambia solo: el estudio lo revisa y lo aplica si corresponde. <a onclick="_chatPropTog(\''+m.id+'\')" style="text-decoration:underline;cursor:pointer;font-weight:700">Cancelar</a></div>';
+    h+='<textarea id="chtx_'+m.id+'" class="ft" rows="2" placeholder="'+(_prop?'¿Qué habría que cambiar?':'Escribí tu mensaje…')+'" style="margin:6px 0;font-size:13px;min-height:44px"></textarea>';
     h+='<div style="display:flex;gap:5px">'
       +'<label style="flex:1;padding:9px 0;text-align:center;background:#fff;border:1px solid #cbd5e1;border-radius:8px;font-size:15px;cursor:pointer">📷<input type="file" accept="image/*" multiple style="display:none" onchange="chatFotos(\''+m.id+'\',this)"></label>'
       +'<button onclick="chatDibujo(\''+m.id+'\')" style="flex:1;padding:9px 0;background:#fff;border:1px solid #cbd5e1;border-radius:8px;font-size:15px;cursor:pointer">✏️</button>'
-      +'<button onclick="chatEnviar(\''+m.id+'\')" style="flex:2;padding:9px 0;background:#0d9488;color:#fff;border:none;border-radius:8px;font-size:13px;font-weight:700;cursor:pointer">Enviar ➤</button>'
+      +'<button onclick="chatEnviar(\''+m.id+'\')" style="flex:2;padding:9px 0;background:'+(_prop?'#b45309':'#0d9488')+';color:#fff;border:none;border-radius:8px;font-size:13px;font-weight:700;cursor:pointer">'+(_prop?'Pedir el cambio ➤':'Enviar ➤')+'</button>'
       +'</div>';
+    if(_esProp&&!_prop)h+='<div style="text-align:center;margin-top:7px"><a onclick="_chatPropTog(\''+m.id+'\')" style="font-size:12px;color:#92400e;font-weight:700;cursor:pointer">✏️ ¿Hay algo para corregir o agregar? Pedí un cambio</a></div>';
   }
   h+='</div></div>';
   return h;
@@ -1440,7 +1476,11 @@ function chatMinTodos(minimizar){
 }
 // ── Reacciones y responder, como en WhatsApp ──
 // Mantener apretado un mensaje: 👍 ❤️ 😂 😮 🙏 👏 o «Responder» (lleva la cita).
-var _REAC=['👍','❤️','😂','😮','🙏','👏'],CHAT_RESP={};
+var _REAC=['👍','❤️','😂','😮','🙏','👏'],CHAT_RESP={},CHAT_PROP={},_ojoAb={};
+function _chatPropTog(id){_guardarBorradorChat(id);if(CHAT_PROP[id])delete CHAT_PROP[id];else CHAT_PROP[id]=true;renderBandeja();_restaurarBorradorChat(id);var t=$('chtx_'+id);if(t&&CHAT_PROP[id])t.focus();}
+// Un color por tipo de nota, el mismo que usa el estudio en su app
+var NOTA_COL_F={cliente:['#C2527A','#FCF1F5','#9D2C5A','Cliente'],economico:['#3B82C4','#EFF5FC','#1E5A99','Datos'],pendiente:['#C98A0C','#FDF8EA','#8A5A06','Tareas'],reunion:['#178F84','#ECF8F6','#0F6B63','Reunión'],idea:['#7C5CD6','#F4F1FD','#5B3FB8','Ideas'],registro:['#94A3B8','','#475569','Registro']};
+function _tpCol(m){return (m&&m._tp&&NOTA_COL_F[m._tp])||null;}
 function _reacYo(c){var v=CHAT.reac&&CHAT.reac[c.id];if(v!==undefined)return v===true?'👍':(v||'');return c.reacCol||(c.likeCol?'👍':'');}
 function _reacEst(c){return c.reacArq||(c.likeArq?'👍':'');}
 function _citaHtml(r){
@@ -1515,6 +1555,7 @@ function chatEnviar(msgId){
   if(!tx&&!adj.length){_avisoCorto('Escribí algo o agregá una foto');return;}
   var c={id:'c'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),texto:tx,fotos:adj,ts:new Date().toISOString()};
   if(CHAT_RESP[msgId]){c.resp=CHAT_RESP[msgId];delete CHAT_RESP[msgId];}
+  if(CHAT_PROP[msgId]){if(!tx){_avisoCorto('Escribí qué habría que cambiar');return;}c.prop=1;delete CHAT_PROP[msgId];}
   (CHAT.pend[msgId]=CHAT.pend[msgId]||[]).push(c);_guardarChat();
   CHAT_ADJ[msgId]=[];_chatBorr[msgId]='';if(t)t.value='';
   renderBandeja();
@@ -1531,7 +1572,7 @@ function _chatMandar(){
   if(!API_URL){_avisoCorto('Sin servidor: el mensaje queda guardado');return Promise.resolve(false);}
   if(_chatEnviando)return Promise.resolve(false);
   var chat=[],likes=[];
-  Object.keys(CHAT.pend).forEach(function(mid){(CHAT.pend[mid]||[]).forEach(function(c){if(!c._enviado)chat.push({msgId:mid,id:c.id,texto:c.texto,fotos:c.fotos,ts:c.ts,resp:c.resp||null});});});
+  Object.keys(CHAT.pend).forEach(function(mid){(CHAT.pend[mid]||[]).forEach(function(c){if(!c._enviado)chat.push({msgId:mid,id:c.id,texto:c.texto,fotos:c.fotos,ts:c.ts,resp:c.resp||null,prop:c.prop?1:0});});});
   Object.keys(CHAT.likePend||{}).forEach(function(mid){likes.push({msgId:mid,on:!!CHAT.likePend[mid],ts:new Date().toISOString()});});
   var borrar=(CHAT.borrarPend||[]).slice();
   var reacciones=Object.keys(CHAT.reacPend||{}).map(function(cid){return {msgId:CHAT.reacPend[cid].msgId,id:cid,on:!!CHAT.reacPend[cid].on,emoji:CHAT.reacPend[cid].emoji||'👍',ts:new Date().toISOString()};});
@@ -1716,6 +1757,7 @@ function _bdjYaVi(ids){
 // Turno de cada tema, mirado desde el que abre el link (misma regla que la ficha del estudio)
 function _turnoF(m){
   var l=_chatAplica(m)?_chatLista(m):[],ult=l[l.length-1];
+  if(m.ojo&&!l.length&&!m.chatCerrado&&!_resuelto(m))return 'nueva';
   if(ult&&ult.de==='arq'&&_chatNuevos(m)>0)return 'toca'; // el estudio escribió y no lo vio
   if(m.chatCerrado)return 'hecho';
   if(_resuelto(m)){
@@ -1728,11 +1770,12 @@ function _turnoF(m){
 function _hechosToggle(){try{localStorage.setItem('oc_hechos_ab',localStorage.getItem('oc_hechos_ab')==='1'?'0':'1');}catch(_){}renderBandeja();}
 function _cardResumen(msg){
   var isDone=INBOX_RESP[msg.id]&&INBOX_RESP[msg.id].done;
-  var tLabel=(msg.notaId&&msg.tipo!=='tarea')?'📝 Nota':msg.comentarioId?'💬 Comentario':msg.movimientoId?'💰 Movimiento':(tipoLabels[msg.tipo]||msg.tipo);
+  var tLabel=msg.matId?'📦 Material':(msg.notaId&&msg.tipo!=='tarea')?'📝 Nota':msg.comentarioId?'💬 Comentario':msg.movimientoId?'💰 Movimiento':(tipoLabels[msg.tipo]||msg.tipo);
+  var _tc=_tpCol(msg);
   var d=msg.fechaEnvio?new Date(msg.fechaEnvio):null;
   var fecha=d&&!isNaN(d)?d.toLocaleDateString('es-AR',{day:'2-digit',month:'short'}):'';
   var e=msg._entidad||{};
-  var tit=msg.comentarioId?(msg.nota||String(msg.titulo||'').replace(/^(💬|💬)\s*Comentario:\s*/,'')):String(msg.titulo||'').replace(/^💰\s*Movimiento:\s*/,'');
+  var tit=msg.comentarioId?(msg.nota||String(msg.titulo||'').replace(/^(💬|💬)\s*Comentario:\s*/,'')):String(msg.titulo||'').replace(/^(💰\s*Movimiento|📦\s*Material|📝\s*Nota):\s*/,'');
   var lista=_chatAplica(msg)?_chatLista(msg):[];
   var nuevos=_chatAplica(msg)&&_turnoF(msg)==='toca'?_chatNuevos(msg):0;
   var nFotos=(e.photos||[]).filter(function(p){return p&&p.url&&String(p.url).indexOf('data:')!==0;}).length+(msg._archivos||[]).filter(_bibEsImg).length+(msg._fotos||[]).length;
@@ -1745,10 +1788,10 @@ function _cardResumen(msg){
   if(lista.length)ch.push(chip('🗨️ '+lista.length,'#1d4ed8','#dbeafe'));
   if(nuevos)ch.push(chip('🆕 '+nuevos,'#fff','#0d9488'));
   var estado=isDone?['✓ Completada','#16a34a']:msg.estadoColab==='aceptado'?['✓ Aceptada','#16a34a']:['Pendiente','#ea580c'];
-  return '<div class="card" onclick="cardExp(\''+msg.id+'\')" style="cursor:pointer;padding:10px 12px;border-left:4px solid #0d9488;background:#f0fdfa;'+(nuevos?'box-shadow:0 0 0 2px #6ee7b7;':'')+'">'
+  return '<div class="card" id="card_'+msg.id+'" onclick="cardExp(\''+msg.id+'\')" style="cursor:pointer;padding:10px 12px;border-left:4px solid '+(_tc?_tc[0]:'#0d9488')+';background:'+(_tc&&_tc[1]?_tc[1]:'#f0fdfa')+';'+(nuevos?'box-shadow:0 0 0 2px #6ee7b7;':'')+'">'
     +'<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:6px"><span style="font-size:14px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+tLabel+': '+esc(tit||'Sin título')+'</span>'
     +'<span style="font-size:11px;font-weight:700;color:'+estado[1]+';white-space:nowrap">'+estado[0]+' ▼</span></div>'
-    +'<div style="display:flex;gap:6px;align-items:center;margin-top:3px"><span style="font-size:9px;font-weight:800;letter-spacing:.4px;border-radius:9px;padding:1px 7px;background:#ccfbf1;color:#0f766e">⬅ RECIBIDO</span><span style="font-size:11px;color:#64748b">📅 '+fecha+'</span></div>'
+    +'<div style="display:flex;gap:6px;align-items:center;margin-top:3px"><span style="font-size:9px;font-weight:800;letter-spacing:.4px;border-radius:9px;padding:1px 7px;background:'+(msg.ojo?'#dbeafe;color:#1d4ed8':'#ccfbf1;color:#0f766e')+'">'+(msg.ojo?'👁 DE MI OBRA':'⬅ RECIBIDO')+'</span>'+(_tc?'<span style="font-size:9px;font-weight:800;border-radius:9px;padding:1px 7px;background:'+_tc[0]+';color:#fff">'+_tc[3]+'</span>':'')+'<span style="font-size:11px;color:#64748b">📅 '+fecha+'</span></div>'
     +(ch.length?'<div style="display:flex;gap:4px;flex-wrap:wrap;margin-top:6px">'+ch.join('')+'</div>':'')
     +'</div>';
 }
@@ -1766,8 +1809,9 @@ function cardExpTodos(abrir){
 }
 function renderBandeja(){
   var el=$('bdj-content');if(!el)return;
-  var _msgsB=_sinDuplicados(INBOX_MSGS.filter(function(m){return m&&m.tipo!=='biblioteca'&&m.tipo!=='miobra';}));
+  var _msgsB=_sinDuplicados(INBOX_MSGS.filter(function(m){return m&&m.tipo!=='biblioteca'&&m.tipo!=='miobra'&&!(_turnoF(m)==='nueva'&&!_ojoAb[m.id]);}));
   if(!_msgsB.length){
+    if(_moDatos()&&!_moPrev){el.innerHTML='<div class="empty-tab"><div class="e-icon">💬</div><div class="e-txt">Todavía no hay charlas.</div><div style="font-size:13px;color:var(--text3);margin-top:8px;line-height:1.5">En <strong>🏠 Mi obra</strong> tocá <strong>💬 Comentar</strong> en un pago, una nota o un material<br>y la charla con el estudio queda acá.</div></div>';_actualizarBadgeBandeja();return;}
     if(_bibLista().length){el.innerHTML=_bibHtml()+'<div class="empty-tab"><div class="e-txt">No tenés tareas ni avisos pendientes.</div></div>';_actualizarBadgeBandeja();return;}
     el.innerHTML='<div class="empty-tab"><div class="e-icon">📭</div><div class="e-txt">Tu bandeja está vacía.</div><div style="font-size:12px;color:var(--text3);margin-top:8px;line-height:1.5">El arquitecto no te ha enviado tareas ni checklists todavía,<br>o estás usando un link anterior.<br><strong>Pedile que te reenvíe el link actualizado.</strong></div></div>';
     return;
@@ -1794,16 +1838,19 @@ function renderBandeja(){
     var isDone=INBOX_RESP[msg.id]&&INBOX_RESP[msg.id].done;
     var uColor=urgColors[msg.urgencia]||'#f59e0b';
     var uLabel=urgLabels[msg.urgencia]||msg.urgencia;
-    var tLabel=(msg.notaId&&msg.tipo!=='tarea')?'📝 Nota':msg.comentarioId?'💬 Comentario':(tipoLabels[msg.tipo]||msg.tipo);
+    var tLabel=msg.matId?'📦 Material':(msg.notaId&&msg.tipo!=='tarea')?'📝 Nota':msg.comentarioId?'💬 Comentario':(tipoLabels[msg.tipo]||msg.tipo);
+    var _tc=_tpCol(msg);if(_tc)uColor=_tc[0];
+    var _cerrE=msg.estadoColab==='aceptado';
     var _fd=msg.fechaEnvio?new Date(msg.fechaEnvio):null;
     var fecha=_fd&&!isNaN(_fd)?_fd.toLocaleDateString('es-AR',{day:'2-digit',month:'2-digit',year:'numeric'})+' '+_fd.toLocaleTimeString('es-AR',{hour:'2-digit',minute:'2-digit'}):'';
     var _nuevosChat=_chatAplica(msg)?_chatNuevos(msg):0;
     if(msg.movimientoId)tLabel='💰 Movimiento';
-    h+='<div class="card" style="border-left:3px solid '+uColor+';'+(isDone?'opacity:.7;':'')+(_nuevosChat?'background:#ecfdf5;box-shadow:0 0 0 2px #6ee7b7;':'')+'">';
+    h+='<div class="card" id="card_'+msg.id+'" style="border-left:'+(_tc?4:3)+'px solid '+uColor+';'+(_tc&&_tc[1]&&!_nuevosChat?'background:'+_tc[1]+';':'')+(isDone?'opacity:.7;':'')+(_nuevosChat?'background:#ecfdf5;box-shadow:0 0 0 2px #6ee7b7;':'')+'">';
     h+='<div onclick="cardExp(\''+msg.id+'\')" style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;cursor:pointer">';
     h+='<span style="font-size:11px;font-weight:700;color:var(--text2)">'+tLabel+' <span style="color:var(--text3)">▲</span></span>';
     h+='<div style="display:flex;gap:6px;align-items:center">';
-    h+='<span style="background:'+uColor+'22;color:'+uColor+';border-radius:8px;padding:2px 8px;font-size:10px;font-weight:700">'+uLabel+'</span>';
+    if(_tc)h+='<span style="background:'+_tc[0]+';color:#fff;border-radius:8px;padding:2px 8px;font-size:10px;font-weight:800">'+_tc[3]+'</span>';
+    else if(!msg.ojo)h+='<span style="background:'+uColor+'22;color:'+uColor+';border-radius:8px;padding:2px 8px;font-size:10px;font-weight:700">'+uLabel+'</span>';
     h+='<span style="font-size:11px;color:var(--text2);font-weight:600;white-space:nowrap">📅 '+fecha+'</span>';
     h+='</div></div>';
     if(msg.comentarioId){
@@ -1906,8 +1953,10 @@ function renderBandeja(){
     }
     h+=_chatHtml(msg);
     if(_chatAplica(msg)){
-      if(!isDone)h+='<button onclick="marcarBandejaItem(\''+msg.id+'\')" style="width:100%;padding:11px;background:var(--teal);color:#fff;border:none;border-radius:8px;font-size:13px;font-weight:700;cursor:pointer">✓ Marcar como completada</button>';
-      else h+='<div style="padding:8px;background:#f0fdf4;border-radius:8px;font-size:12px;color:var(--green);font-weight:700;text-align:center">✓ La marcaste como completada · falta que el estudio la acepte</div>';
+      if(_cerrE)h+='<div style="padding:8px;background:#f0fdf4;border-radius:8px;font-size:12px;color:var(--green);font-weight:700;text-align:center">✅ Cerrado por el estudio</div>';
+      else if(!isDone)h+='<button onclick="marcarBandejaItem(\''+msg.id+'\')" style="width:100%;padding:11px;background:var(--teal);color:#fff;border:none;border-radius:8px;font-size:13px;font-weight:700;cursor:pointer">'+(msg.ojo?'✓ Entendido · por mí está cerrado':'✓ Marcar como completada')+'</button>';
+      else h+='<div style="padding:8px;background:#f0fdf4;border-radius:8px;font-size:12px;color:var(--green);font-weight:700;text-align:center">'+(msg.ojo?'✓ Lo diste por cerrado · falta que el estudio lo cierre':'✓ La marcaste como completada · falta que el estudio la acepte')+'</div>';
+      if(msg.ojo)h+='<button onclick="showTab(\'obra\')" style="width:100%;margin-top:6px;padding:8px;background:none;border:none;color:#2563eb;font-size:13px;font-weight:700;cursor:pointer">← Volver a Mi obra</button>';
     } else if(!isDone){
       h+='<textarea id="resp_'+msg.id+'" class="ft" rows="2" placeholder="Comentario (opcional)..." style="margin-bottom:8px;font-size:12px;min-height:48px"></textarea>';
       h+='<div style="display:flex;gap:6px">';
@@ -1938,8 +1987,10 @@ function renderBandeja(){
       grE=todos.filter(function(m){return _turnoF(m)==='espera';}),
       grH=todos.filter(function(m){return _turnoF(m)==='hecho';});
   var gtit=function(t,n,col,bg,extra){return '<div '+(extra||'')+' style="display:flex;align-items:center;gap:6px;margin:14px 2px 6px;'+(extra?'cursor:pointer;':'')+'"><span style="font-size:13px;font-weight:800;color:'+col+';background:'+bg+';border-radius:9px;padding:3px 10px">'+t+' ('+n+')</span></div>';};
+  var grN=todos.filter(function(m){return _turnoF(m)==='nueva';});
+  if(grN.length){h+=gtit('💬 Charla nueva',grN.length,'#0f766e','#ccfbf1');grN.forEach(function(m){h+=_cardMsg(m);});}
   if(grT.length){h+=gtit('👋🏻 Te toca',grT.length,'#b91c1c','#fee2e2');grT.forEach(function(m){h+=_cardMsg(m);});}
-  else if(todos.length)h+='<div style="text-align:center;padding:14px 8px;color:#15803d;font-weight:700;font-size:14px">Estás al día con el estudio 🎉</div>';
+  else if(todos.length&&!grN.length)h+='<div style="text-align:center;padding:14px 8px;color:#15803d;font-weight:700;font-size:14px">Estás al día con el estudio 🎉</div>';
   if(grE.length){h+=gtit('⏳ Le toca al estudio',grE.length,'#a16207','#fef3c7');grE.forEach(function(m){h+=_cardMsg(m);});}
   var fotosAv=vis.concat(visH).filter(esAvisoArch);
   if(fotosAv.length)h+=_bdjFotosHtml(fotosAv,F,_bibImgs,function(t,n){return gtit(t,n,'#0f766e','#ccfbf1');});

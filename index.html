@@ -11745,7 +11745,7 @@ function exportNotasPDF(soloElegidas){
 // y viaja por el mismo servidor que la bandeja. El 👍 es una respuesta sutil.
 var _chatMini={};
 function _chatMsgsDe(tbl,id){
-  return (D.mensajesColab||[]).filter(function(m){return tbl==='tareas'?(m.tipo==='tarea'&&m.entidadId===id):tbl==='economia'?m.movimientoId===id:tbl==='notas'?m.notaId===id:(tbl==='comentarios'&&!m.notaId&&m.comentarioId===id);});
+  return (D.mensajesColab||[]).filter(function(m){return tbl==='tareas'?(m.tipo==='tarea'&&m.entidadId===id):tbl==='economia'?m.movimientoId===id:tbl==='notas'?m.notaId===id:(tbl==='matIngresos'||tbl==='materiales')?(m.matId===id&&(m.matTbl||'matIngresos')===tbl):(tbl==='comentarios'&&!m.notaId&&m.comentarioId===id);});
 }
 // Mensajes sin leer de una tarea / comentario / movimiento (para pintarlo de verde)
 function _chatSinLeer(tbl,id){return _chatMsgsDe(tbl,id).reduce(function(a,m){return a+(m.chatNoLeidoArq||0);},0);}
@@ -11757,11 +11757,13 @@ function _chatEntidad(m){
   if(m.notaId)return {tbl:'notas',it:(D.notas||[]).find(function(n){return n.id===m.notaId;})};
   if(m.comentarioId)return {tbl:'comentarios',it:(D.comentarios||[]).find(function(c){return c.id===m.comentarioId;})};
   if(m.movimientoId)return {tbl:'economia',it:(D.economia||[]).find(function(e){return e.id===m.movimientoId;})};
+  if(m.matId){var _mt=m.matTbl||'matIngresos';return {tbl:_mt,it:(D[_mt]||[]).find(function(e){return e.id===m.matId;})};}
   return null;
 }
 function _chatCerrado(m){
   if(!m)return false;
   if(['completado','aceptado','rechazado'].indexOf(m.estadoColab)>=0)return true;
+  if(m.ojo)return false;
   var e=_chatEntidad(m);
   return !!(e&&e.it&&_itemCompleto(e.tbl,e.it));
 }
@@ -11803,6 +11805,7 @@ function abrirChatMsg(msgId){
   var m=(D.mensajesColab||[]).find(function(x){return x.id===msgId;});if(!m)return;
   // La conversación vive en el aviso: se abre aunque la tarea o el comentario se
   // haya quitado de la obra (antes decía "ya no está" y no dejaba entrar).
+  if(m.matId){abrirChat(m.matTbl||'matIngresos',m.matId,m.colabId);return;}
   var tbl=m.notaId?'notas':m.tipo==='tarea'?'tareas':m.movimientoId?'economia':'comentarios';
   var eid=m.notaId?m.notaId:m.tipo==='tarea'?m.entidadId:(m.movimientoId||m.comentarioId);
   abrirChat(tbl,eid,m.colabId);
@@ -11885,14 +11888,16 @@ function _chatBurbujas(m,paraPdf){
     var fotos=(c.fotos||[]).map(function(u){var r=(String(u).indexOf('data:')===0?u:'')||_resolveImg(u)||_chatMini[u]||'';return r&&r.indexOf('[')!==0?r:'';}).filter(Boolean);
     var fh=new Date(c.ts);var cuando=isNaN(fh)?'':fh.toLocaleDateString('es-AR',{day:'2-digit',month:'2-digit'})+' '+fh.toLocaleTimeString('es-AR',{hour:'2-digit',minute:'2-digit'});
     var _lkOtro=_chatReacs(c),_abierto=!!m&&!(_chatCerrado(m)&&m.estadoColab!=='completado');
-    if(paraPdf)return '<div style="margin:3px 0;font-size:8pt"><span style="color:#64748b">'+esc(cuando)+'</span> <b style="color:'+(mio?'#0f766e':'#7c3aed')+'">'+esc(c.autor||(mio?'Estudio':'Colaborador'))+':</b> '+esc(c.texto||'')+(_lkOtro?' <span style="font-size:7pt">'+esc(_lkOtro)+'</span>':'')
+    if(paraPdf)return '<div style="margin:3px 0;font-size:8pt"><span style="color:#64748b">'+esc(cuando)+'</span> <b style="color:'+(mio?'#0f766e':'#7c3aed')+'">'+esc(c.autor||(mio?'Estudio':'Colaborador'))+':</b> '+(c.prop?'<b>[Pide un cambio'+(c.propEst==='a'?' · aplicado':c.propEst==='r'?' · no se aplicó':'')+']</b> ':'')+esc(c.texto||'')+(_lkOtro?' <span style="font-size:7pt">'+esc(_lkOtro)+'</span>':'')
       +(fotos.length?'<div style="margin-top:2px">'+fotos.map(function(u){return '<img src="'+esc(u)+'" style="width:70px;height:70px;object-fit:cover;border-radius:3px;border:1px solid #ddd;margin-right:3px">';}).join('')+'</div>':'')+'</div>';
     var _cc=mio?_TEMA_YO:_colabColor(m&&m.colabId),_quienB=c.autor||(mio?((D.user&&D.user.name)||'Vos'):(((D.colaboradores||[]).find(function(x){return x.id===(m&&m.colabId);})||{}).name||'Colaborador'));
     return '<div style="display:flex;align-items:flex-end;gap:6px;justify-content:'+(mio?'flex-end':'flex-start')+';margin:8px 0">'+(mio?'':_avatar(_quienB,_cc,24))
       +'<div style="display:flex;flex-direction:column;align-items:'+(mio?'flex-end':'flex-start')+';max-width:82%">'
       +'<div id="cb_'+c.id+'" '+(!mio?'onclick="_chatTap(\''+c.id+'\')" ondblclick="event.preventDefault()" ':'')+(_abierto?_chatLPattrs(c.id):'')+'style="background:'+_cc[0]+';color:'+_cc[1]+';border-radius:14px;'+(mio?'border-bottom-right-radius:4px':'border-bottom-left-radius:4px')+';padding:7px 11px;user-select:none;-webkit-user-select:none;touch-action:manipulation">'
       +(c.resp?_chatCitaHtml(c.resp,m):'')
+      +(c.prop?_chatPropHtml(c):'')
       +(c.texto?'<div class="ts" style="white-space:pre-wrap;line-height:1.45;color:var(--text)">'+esc(c.texto)+'</div>':'')
+      +(c.prop&&!mio?_chatPropBtns(c):'')
       +(fotos.length?'<div class="flex gap-4 mt-4" style="flex-wrap:wrap">'+fotos.map(function(u){var _ix=(window._temaFv=window._temaFv||[]).push({src:u,cap:''})-1;return '<img src="'+esc(u)+'" onclick="event.stopPropagation();_temaVerFoto('+_ix+')" style="width:110px;height:110px;object-fit:cover;border-radius:10px;cursor:zoom-in">';}).join('')+'</div>':'')
       +'<div style="font-size:10px;color:var(--text3);text-align:right;margin-top:2px">'+esc(cuando)+(mio&&!_chatCerrado(m)?' <button onclick="event.stopPropagation();borrarMsgChat(\''+c.id+'\')" title="Borrar mensaje" style="border:none;background:none;cursor:pointer;font-size:10px;padding:0 0 0 4px">🗑</button>':'')+'</div></div>'
       +(_lkOtro?'<div title="Reacciones" '+(_abierto?'onclick="_chatMenu(\''+c.id+'\')" ':'')+'style="font-size:13px;margin-top:-6px;'+(mio?'margin-right:8px':'margin-left:8px')+';background:var(--white);border:1px solid var(--brd);border-radius:10px;padding:0 6px;line-height:20px;cursor:pointer">'+esc(_lkOtro).replace(/2$/,' <b style="font-size:10px">2</b>')+'</div>':'')
@@ -11909,6 +11914,7 @@ function _chatTextoOrigen(tbl,ent){
   if(tbl==='notas'){var t=String(ent.texto||'');return t&&t!==ent.titulo?t:'';}
   if(tbl==='comentarios')return '';
   if(tbl==='economia')return [(ent.tipo==='ingreso'?'Ingreso':'Egreso')+' $'+(parseFloat(ent.monto)||0).toLocaleString('es-AR'),ent.proveedor,ent.detalle].filter(Boolean).join(' · ');
+  if(_esMatTbl(tbl))return [(ent.qty?ent.qty+' '+(ent.unit||''):''),(typeof _MO_EST!=='undefined'&&_MO_EST[ent.estado])||'',ent.proveedor,ent.remito?'Remito '+ent.remito:''].filter(Boolean).join(' · ');
   return '';
 }
 // ● No leído, como en WhatsApp: abrís un tema para chusmearlo y lo dejás como
@@ -11967,9 +11973,9 @@ function _chatPintar(){
   var cc=_colabColor(c.colabId),yo=(D.user&&D.user.name)||'Vos';
   // «Lo marcó como hecho» todavía espera tu respuesta: no cuenta como cerrado
   var cerrado=m?(_chatCerrado(m)&&m.estadoColab!=='completado'):_itemCompleto(c.tbl,ent);
-  if(!existe&&m)ent={title:String(m.titulo||''),concepto:String(m.titulo||'').replace(/^💰\s*Movimiento:\s*/,''),text:m.nota||String(m.titulo||'').replace(/^💬\s*Comentario:\s*/,'')};
-  var tit=c.tbl==='tareas'?(ent.title||'Tarea'):c.tbl==='notas'?String(ent.titulo||ent.texto||'Nota').slice(0,90):c.tbl==='economia'?(ent.concepto||'Movimiento')+' · '+(ent.tipo==='ingreso'?'+':'-')+'$'+(parseFloat(ent.monto)||0).toLocaleString('es-AR'):String(ent.text||'Comentario').slice(0,90);
-  var ico=c.tbl==='tareas'?'📋':c.tbl==='notas'?(ent.tipo==='pendiente'?'📋':'📝'):c.tbl==='economia'?'💰':'🗒️';
+  if(!existe&&m)ent={title:String(m.titulo||''),matNombre:String(m.titulo||'').replace(/^📦\s*Material:\s*/,''),concepto:String(m.titulo||'').replace(/^💰\s*Movimiento:\s*/,''),text:m.nota||String(m.titulo||'').replace(/^💬\s*Comentario:\s*/,'')};
+  var tit=c.tbl==='tareas'?(ent.title||'Tarea'):c.tbl==='notas'?String(ent.titulo||ent.texto||'Nota').slice(0,90):c.tbl==='economia'?(ent.concepto||'Movimiento')+' · '+(ent.tipo==='ingreso'?'+':'-')+'$'+(parseFloat(ent.monto)||0).toLocaleString('es-AR'):_esMatTbl(c.tbl)?String(ent.matNombre||ent.name||'Material').slice(0,90):String(ent.text||'Comentario').slice(0,90);
+  var ico=_esMatTbl(c.tbl)?'📦':c.tbl==='tareas'?'📋':c.tbl==='notas'?(ent.tipo==='pendiente'?'📋':'📝'):c.tbl==='economia'?'💰':'🗒️';
   // Quién lo inició y de quién es el turno
   var rec=existe&&_colabOrigen(ent)===c.colabId;
   var fecha=fmts((m&&m.fechaEnvio)||ent.date||ent.fecha||'')||'';
@@ -11997,7 +12003,7 @@ function _chatPintar(){
     var oc=rec?cc:_TEMA_YO;
     h+='<div style="display:flex;justify-content:'+(rec?'flex-start':'flex-end')+';margin:8px 0;gap:6px;align-items:flex-end">'+(rec?_avatar(co.name,cc,24):'')
       +'<div style="max-width:86%;background:var(--surface,#fff);border:1.5px solid '+oc[2]+';border-radius:14px;padding:8px 11px">'
-      +'<div class="txxs fw7" style="color:'+oc[1]+'">📌 El pedido</div>'
+      +'<div class="txxs fw7" style="color:'+oc[1]+'">'+(m&&m.ojo?'👁 Lo que ve':'📌 El pedido')+'</div>'
       +(orig?'<div class="ts" style="white-space:pre-wrap;line-height:1.45;margin-top:2px">'+esc(orig)+'</div>':'')
       +(fotosOrig.length?'<div class="flex gap-4 mt-4" style="flex-wrap:wrap">'+fotosOrig.map(function(u){var ix=window._temaFv.push({src:u,cap:''})-1;return '<img src="'+esc(u)+'" onclick="_temaVerFoto('+ix+')" style="width:110px;height:110px;object-fit:cover;border-radius:10px;cursor:zoom-in">';}).join('')+'</div>':'')
       +'</div></div>';
@@ -12052,11 +12058,14 @@ async function _chatFotos(input){
 function _chatAsegurarMsg(){
   var c=window._chatCtx;var m=_chatMsgActual();if(m)return m;
   var ent=(D[c.tbl]||[]).find(function(x){return x.id===c.entId;})||{};
+  // Algo compartido con 👁 al propietario: la charla es la misma que abre él desde «Mi obra»
+  if(ent.alPropietario&&_OJO_T[c.tbl]){var _mo=_ojoMaterializar(_ojoMid(c.tbl,ent.id,c.colabId),c.colabId);if(_mo){c.msgId=_mo.id;return _mo;}}
   var base={id:uid(),proyectoId:ent.projectId||S.proj,colabId:c.colabId,urgencia:'media',nota:'',fechaEnvio:nw(),updatedAt:nw(),estadoColab:'nuevo',respuesta:null,fechaRespuesta:null,chat:[]};
   if(c.tbl==='tareas')Object.assign(base,{tipo:'tarea',entidadId:ent.id,titulo:ent.title||'Tarea'});
   else if(c.tbl==='notas'&&ent.tipo==='pendiente')Object.assign(base,{tipo:'tarea',entidadId:ent.id,notaId:ent.id,titulo:_notaTituloCorto(ent)});
   else if(c.tbl==='notas')Object.assign(base,{tipo:'nota',entidadId:null,notaId:ent.id,comentarioId:ent.id,titulo:'📝 Nota: '+String(ent.titulo||ent.texto||'').slice(0,50),nota:ent.texto||ent.titulo||''});
   else if(c.tbl==='economia')Object.assign(base,{tipo:'nota',entidadId:null,movimientoId:ent.id,titulo:'💰 Movimiento: '+String(ent.concepto||'').slice(0,50),nota:(ent.tipo==='ingreso'?'+':'-')+'$'+(parseFloat(ent.monto)||0).toLocaleString('es-AR')+(ent.fecha?' · '+fmts(ent.fecha):'')+(ent.proveedor?' · '+ent.proveedor:'')+(ent.detalle?'\n'+ent.detalle:'')});
+  else if(_esMatTbl(c.tbl))Object.assign(base,{tipo:'nota',entidadId:null},_ojoBase(c.tbl,ent));
   else Object.assign(base,{tipo:'nota',entidadId:null,comentarioId:ent.id,titulo:'💬 Comentario: '+String(ent.text||'').slice(0,50),nota:ent.text||''});
   m=_guardarPedidoColab(base);
   c.msgId=m.id;
@@ -12103,6 +12112,7 @@ function borrarMsgChat(id){
 }
 // Completar: lo da por terminado cualquiera; si lo marcó el colaborador, se acepta
 function _chatCompletarEntidad(m){
+  if(m&&m.ojo)return; // cerrar la charla de algo compartido no toca la nota ni el pago
   var e=_chatEntidad(m);if(!e||!e.it)return;
   if(e.tbl==='tareas')e.it.status='completada';else if(e.tbl==='comentarios')e.it.cumplido=true;else if(e.tbl==='notas')e.it.hecha=true;else return;
   e.it.updatedAt=nw();
@@ -12117,7 +12127,7 @@ function chatCompletar(){
 function chatSiguePendiente(msgId){
   var m=msgId?(D.mensajesColab||[]).find(function(x){return x.id===msgId;}):_chatMsgActual();if(!m)return;
   m.estadoColab='nuevo';m.reabiertoAt=nw();m.respuesta=null;m.fechaRespuesta=null;m.updatedAt=nw();
-  var e=_chatEntidad(m)||{};if(e&&e.it){if(e.tbl==='tareas'&&e.it.status==='completada')e.it.status='pendiente';if(e.tbl==='comentarios')e.it.cumplido=false;if(e.tbl==='notas')e.it.hecha=false;e.it.updatedAt=nw();}
+  var e=_chatEntidad(m)||{};if(e&&e.it&&!m.ojo){if(e.tbl==='tareas'&&e.it.status==='completada')e.it.status='pendiente';if(e.tbl==='comentarios')e.it.cumplido=false;if(e.tbl==='notas')e.it.hecha=false;e.it.updatedAt=nw();}
   sv();_publicarBandejaColab(m.colabId,m.proyectoId||S.proj);
   if(document.getElementById('chatM'))_chatPintar();else render();
   toast('Sigue pendiente: la conversación vuelve a estar abierta','var(--teal)',2500);
@@ -18268,6 +18278,7 @@ function _tlEditar(k,id){
     if(ent.tbl==='tareas')editTarea(ent.it.id);
     else if(ent.tbl==='notas')abrirNota(ent.it.id);
     else if(ent.tbl==='economia')editEco(ent.it.id);
+    else if(_esMatTbl(ent.tbl)){S.mod='materiales';saveUIState();render();toast('Buscalo en Materiales para editarlo: '+(ent.it.matNombre||ent.it.name||''),'var(--pri)',4000);}
     return;
   }
   if(m.tipo==='checklist'&&m.entidadId){editarEntidadDesdeColab('checklist',m.entidadId);return;}
@@ -18421,8 +18432,8 @@ function _tlTipoEv(e){
   return m.comentarioId&&!m.notaId?'Comentario':'Nota';
 }
 function _tlTituloMsg(m){
-  var tipo=m.notaId?'📝 Nota':m.comentarioId?'💬 Comentario':m.movimientoId?'💰 Movimiento':({checklist:'✅ Checklist',tarea:'📋 Tarea',nota:'📝 Nota',materiales:'📦 Materiales'}[m.tipo]||'📤 Aviso');
-  return [tipo,String(m.titulo||'').replace(/^(💬|💰|🗨️|📝|📦)\s*(Comentario:|Movimiento:|Nota:|Materiales\s*—)?\s*/,'')];
+  var tipo=m.matId?'📦 Material':m.notaId?'📝 Nota':m.comentarioId?'💬 Comentario':m.movimientoId?'💰 Movimiento':({checklist:'✅ Checklist',tarea:'📋 Tarea',nota:'📝 Nota',materiales:'📦 Materiales'}[m.tipo]||'📤 Aviso');
+  return [tipo,String(m.titulo||'').replace(/^(💬|💰|🗨️|📝|📦)\s*(Comentario:|Movimiento:|Nota:|Material:|Materiales\s*—)?\s*/,'')];
 }
 // Ficha completa de lo enviado (el equivalente al detalle de un informe recibido)
 function _tlVerMsg(id){
@@ -19573,7 +19584,7 @@ function _ojo(tbl,it){
   if(!it||!it.id)return '';
   if(tbl==='economia'&&it.interno)return '';
   var on=!!it.alPropietario;
-  return ' <button onclick="event.stopPropagation();_ojoToggle(\''+tbl+'\',\''+it.id+'\')" title="'+(on?'Lo ve el propietario. Tocá para dejar de compartirlo':'Compartir con el propietario')+'" style="border:1px solid '+(on?'#60a5fa':'var(--brd)')+';background:'+(on?'#dbeafe':'transparent')+';border-radius:9px;padding:0 6px;font-size:11px;line-height:18px;cursor:pointer;vertical-align:middle;white-space:nowrap;'+(on?'':'opacity:.5;filter:grayscale(1)')+'">👁'+(on?'<span style="font-size:9px;font-weight:800;color:#1d4ed8;margin-left:3px">Propietario</span>':'')+'</button>';
+  return ' <button onclick="event.stopPropagation();_ojoToggle(\''+tbl+'\',\''+it.id+'\')" title="'+(on?'Lo ve el propietario. Tocá para dejar de compartirlo':'Compartir con el propietario')+'" style="border:1px solid '+(on?'#60a5fa':'var(--brd)')+';background:'+(on?'#dbeafe':'transparent')+';border-radius:9px;padding:0 6px;font-size:11px;line-height:18px;cursor:pointer;vertical-align:middle;white-space:nowrap;'+(on?'':'opacity:.5;filter:grayscale(1)')+'">👁'+(on?'<span style="font-size:9px;font-weight:800;color:#1d4ed8;margin-left:3px">Propietario</span>':'')+'</button>'+_ojoChat(tbl,it);
 }
 function _ojoPasa(it){return !S.matSoloOjo||!!(it&&it.alPropietario);}
 // Franja arriba de Economía, Notas y Materiales: cuántos ve el propietario y filtro «solo esos»
@@ -19590,6 +19601,97 @@ function _ojoToggle(tbl,id){
   var hay=_propietariosObra(it.projectId||S.proj).length;
   if(it.alPropietario)toast(hay?'👁 Lo ve el propietario, en su fecha':'👁 Marcado. Cargá al propietario en Colaboradores para que lo vea',hay?'#2563eb':'var(--orange)',3200);
   else toast('Ya no lo ve el propietario','var(--text2)',2200);
+}
+// ── 👁 Charla sobre lo compartido con el propietario ─────────────
+// Todo lo que lleva el ojito tiene su charla: el propietario comenta, pide un
+// cambio (que se aplica solo si el estudio quiere) o lo da por entendido. Es un
+// tema más de los de siempre (mensajesColab), con id fijo para que no se duplique
+// entre teléfonos, y recién se guarda cuando alguno de los dos escribe.
+// Con el ojito es información (no entra en su «Te toca»); lo que se le manda
+// con «Compartir» es un encargo y sí le queda como pendiente.
+var _OJO_T={economia:'e',notas:'n',matIngresos:'i',materiales:'m'};
+function _esMatTbl(t){return t==='matIngresos'||t==='materiales';}
+function _ojoMid(tbl,id,colabId){return 'ojo_'+(_OJO_T[tbl]||'x')+'_'+id+'_'+colabId;}
+function _ojoHilo(tbl,it,colabId){
+  return _chatMsgsDe(tbl,it.id).filter(function(x){return x.colabId===colabId&&!x.enPapelera;})
+    .sort(function(a,b){return String(b.updatedAt||b.fechaEnvio||'').localeCompare(String(a.updatedAt||a.fechaEnvio||''));})[0]||null;
+}
+function _ojoMidDe(tbl,it,colabId){var m=_ojoHilo(tbl,it,colabId);return m?m.id:_ojoMid(tbl,it.id,colabId);}
+function _ojoBase(tbl,ent){
+  if(tbl==='notas')return {notaId:ent.id,comentarioId:ent.id,titulo:'📝 Nota: '+String(ent.titulo||ent.texto||'').split('\n')[0].slice(0,50),nota:String(ent.texto||ent.titulo||'').slice(0,400)};
+  if(tbl==='economia')return {movimientoId:ent.id,titulo:'💰 Movimiento: '+String(ent.concepto||'').slice(0,50),nota:(ent.tipo==='ingreso'?'+':'-')+'$'+(parseFloat(ent.monto)||0).toLocaleString('es-AR')+(ent.fecha?' · '+fmts(ent.fecha):'')+(ent.proveedor?' · '+ent.proveedor:'')};
+  var nom=ent.matNombre||ent.name||'Material';
+  return {matId:ent.id,matTbl:tbl,titulo:'📦 Material: '+String(nom).slice(0,50),nota:[(ent.qty?ent.qty+' '+(ent.unit||''):''),_MO_EST[ent.estado]||(tbl==='materiales'?'En obra':''),ent.proveedor].filter(Boolean).join(' · ')};
+}
+// Todo lo que este propietario ve con 👁 (respeta los interruptores de «Qué ve»)
+function _ojoItems(co){
+  var pid=co.projectId,cfg=_miObraCfg(co),out=[];
+  var de=function(tbl,ok){(D[tbl]||[]).forEach(function(it){if(it.projectId===pid&&it.alPropietario&&!it.deletedAt&&(!ok||ok(it)))out.push({tbl:tbl,it:it});});};
+  if(cfg.dinero)de('economia',function(e){return !e.interno;});
+  if(cfg.notas)de('notas');
+  if(cfg.materiales){de('matIngresos');de('materiales');}
+  return out;
+}
+// Lo compartido que todavía no tiene charla viaja como un tema vacío, para que
+// el propietario pueda escribir el primer mensaje desde su link
+function _ojoVirtuales(co){
+  var ids={};(D.mensajesColab||[]).forEach(function(m){ids[m.id]=1;});
+  return _ojoItems(co).filter(function(x){return !_ojoHilo(x.tbl,x.it,co.id)&&!ids[_ojoMid(x.tbl,x.it.id,co.id)];}).map(function(x){
+    return Object.assign({id:_ojoMid(x.tbl,x.it.id,co.id),ojo:true,tipo:'nota',entidadId:null,estadoColab:'nuevo',chat:[],fechaEnvio:String(x.it.fecha||x.it.date||'')},_ojoBase(x.tbl,x.it),x.tbl==='notas'?{_tp:x.it.tipo||''}:{});
+  });
+}
+// El tema pasa a existir de verdad cuando llega el primer mensaje (de él o tuyo)
+function _ojoMaterializar(mid,colabId){
+  var m=(D.mensajesColab||[]).find(function(x){return x.id===mid;});
+  if(m){if(m.enPapelera){delete m.enPapelera;m.updatedAt=nw();}return m;}
+  var co=(D.colaboradores||[]).find(function(c){return c.id===colabId;});
+  if(!_esPropietario(co)||!co.projectId)return null;
+  var x=_ojoItems(co).find(function(y){return _ojoMid(y.tbl,y.it.id,co.id)===mid;});if(!x)return null;
+  m=Object.assign({id:mid,ojo:true,proyectoId:co.projectId,colabId:co.id,tipo:'nota',entidadId:null,urgencia:'media',fechaEnvio:nw(),updatedAt:nw(),estadoColab:'nuevo',respuesta:null,fechaRespuesta:null,chat:[]},_ojoBase(x.tbl,x.it));
+  if(!D.mensajesColab)D.mensajesColab=[];
+  D.mensajesColab.push(m);
+  return m;
+}
+// El tema al que responde el link: el que ya existe o el de algo con 👁
+function _msgDeLink(msgId,token){
+  var m=(D.mensajesColab||[]).find(function(x){return x.id===msgId;});
+  if(m){if(m.ojo&&m.enPapelera){delete m.enPapelera;m.updatedAt=nw();}return m;}
+  if(String(msgId).indexOf('ojo_')!==0||!token)return null;
+  return _ojoMaterializar(msgId,token);
+}
+// Al lado del ojito: la charla que ya hay, o un 💬 para empezarla
+function _ojoChat(tbl,it){
+  var h='';
+  try{
+    if(tbl!=='notas')h+=_chatBtns(tbl,it);
+    if(!it.alPropietario)return h;
+    _propietariosObra(it.projectId||S.proj).forEach(function(co){
+      if(_chatMsgsDe(tbl,it.id).some(function(x){return x.colabId===co.id;})||_colabOrigen(it)===co.id)return;
+      h+=' <button onclick="event.stopPropagation();abrirChat(\''+tbl+'\',\''+it.id+'\',\''+co.id+'\')" title="Abrir una charla con '+esc(co.name||'el propietario')+' sobre esto" style="border:1px solid #99f6e4;background:#f0fdfa;color:#0f766e;border-radius:9px;padding:0 6px;font-size:11px;line-height:18px;cursor:pointer;vertical-align:middle">💬</button>';
+    });
+  }catch(_){}
+  return h;
+}
+// Pedido de cambio del propietario: nunca se aplica solo. Lo corregís vos (o no)
+// y le queda avisado en la misma charla.
+function _chatPropHtml(c){
+  var e=c.propEst;
+  return '<div style="display:inline-block;font-size:11px;font-weight:800;border-radius:8px;padding:2px 8px;margin-bottom:3px;background:'+(e==='a'?'#dcfce7':e==='r'?'#f1f5f9':'#fef3c7')+';color:'+(e==='a'?'#166534':e==='r'?'#475569':'#92400e')+'">✏️ Pide un cambio'+(e==='a'?' · ✓ aplicado':e==='r'?' · ✕ no se aplicó':' · falta tu aprobación')+'</div>';
+}
+function _chatPropBtns(c){
+  if(c.propEst)return '';
+  var b=function(t,fn,st){return '<button onclick="event.stopPropagation();'+fn+'" style="flex:1;border:1px solid var(--brd);background:var(--surface,#fff);border-radius:9px;padding:7px 4px;font-size:12px;font-weight:800;cursor:pointer;white-space:nowrap;'+st+'">'+t+'</button>';};
+  return '<div onpointerdown="event.stopPropagation()" onclick="event.stopPropagation()" style="display:flex;gap:5px;margin-top:7px">'
+    +b('✏️ Abrir y corregir','_chatEditar()','')+b('✓ Ya lo cambié','_chatProp(\''+c.id+'\',\'a\')','color:#166534;border-color:#86efac')+b('✕ No va','_chatProp(\''+c.id+'\',\'r\')','color:#b91c1c')+'</div>';
+}
+function _chatProp(cid,est){
+  var m=_chatMsgActual();if(!m)return;
+  var c=(m.chat||[]).find(function(x){return x.id===cid;});if(!c)return;
+  c.propEst=est;c.propAt=nw();
+  m.chat.push({id:uid(),de:'arq',autor:(D.user&&D.user.name)||'Estudio',texto:est==='a'?'✓ Listo, ya apliqué el cambio que pediste.':'Este cambio no lo apliqué. Cualquier cosa lo seguimos por acá.',fotos:[],ts:nw(),
+    resp:{id:c.id,de:'col',autor:String(c.autor||'').slice(0,60),texto:String(c.texto||'').slice(0,160),foto:(c.fotos||[]).length?1:0}});
+  m.updatedAt=nw();sv();_publicarBandejaColab(m.colabId,m.proyectoId||S.proj);_chatPintar();
+  toast(est==='a'?'✓ Le avisé que el cambio está aplicado':'Le avisé que no se aplicó','var(--green)',2500);
 }
 function _miObraCfg(co){var c=(co&&co.miObra)||{};return {dinero:c.dinero!==false,tareas:c.tareas!==false,notas:c.notas!==false,materiales:c.materiales!==false,total:parseFloat(c.total)||0};}
 var _MO_EST={a_pedir:'Falta pedir',pedido:'Pedido',comprado:'Comprado',ingresado:'Llegó a obra',recibido:'Llegó a obra',existente:'En obra'};
@@ -19612,19 +19714,19 @@ function _miObraArmar(co){
     var gas=0,apo=0;movs.forEach(function(e){if(e.tipo==='ingreso')apo+=parseFloat(e.monto)||0;else gas+=parseFloat(e.monto)||0;});
     r.dinero={total:cfg.total,pagado:gas,aportado:apo,n:movs.length,movs:movs.map(function(e){
       var fo=[e.imagen].concat((e.fotosExtra||[]).map(function(x){return x&&x.url;})).map(foto).filter(Boolean).slice(0,6);
-      return {f:dia(e),t:e.tipo==='ingreso'?'i':'e',c:e.concepto||'',m:parseFloat(e.monto)||0,mp:e.medioPago||'',r:e.rubro||'',it:e.item||'',pv:e.proveedor||'',dt:String(e.detalle||'').slice(0,600),fo:fo};}).sort(porFecha)};
+      return {f:dia(e),t:e.tipo==='ingreso'?'i':'e',c:e.concepto||'',m:parseFloat(e.monto)||0,mp:e.medioPago||'',r:e.rubro||'',it:e.item||'',pv:e.proveedor||'',dt:String(e.detalle||'').slice(0,600),fo:fo,mid:_ojoMidDe('economia',e,co.id)};}).sort(porFecha)};
   }
   if(cfg.notas){
     r.notas=(D.notas||[]).filter(function(n){return n.projectId===pid&&n.alPropietario&&!n.deletedAt;}).map(function(n){
-      return {f:dia(n),ti:n.titulo||'',tx:String(n.texto||'').slice(0,1200),h:!!(typeof _notaHecha==='function'?_notaHecha(n):n.hecha),tp:n.tipo||'',fo:(n.photos||[]).filter(function(x){return x&&!x.deletedAt;}).map(foto).filter(Boolean).slice(0,8)};
+      return {f:dia(n),ti:n.titulo||'',tx:String(n.texto||'').slice(0,1200),h:!!(typeof _notaHecha==='function'?_notaHecha(n):n.hecha),tp:n.tipo||'',mid:_ojoMidDe('notas',n,co.id),fo:(n.photos||[]).filter(function(x){return x&&!x.deletedAt;}).map(foto).filter(Boolean).slice(0,8)};
     }).sort(porFecha);
   }
   if(cfg.materiales){
     var fotosDe=function(m){return (m.photos||[]).filter(function(x){return x&&!x.deletedAt;}).map(foto).filter(Boolean).slice(0,6);};
     r.mats=(D.matIngresos||[]).filter(function(m){return m.projectId===pid&&m.alPropietario&&!m.deletedAt;}).map(function(m){
-      return {f:dia(m),n:m.matNombre||'',q:m.qty||'',u:m.unit||'',e:_MO_EST[m.estado]||m.estado||'',pv:m.proveedor||'',rm:m.remito||'',ob:String(m.observations||'').replace(/\s*\[[^\]]*\]\s*$/,'').slice(0,400),fo:fotosDe(m)};
+      return {f:dia(m),n:m.matNombre||'',q:m.qty||'',u:m.unit||'',e:_MO_EST[m.estado]||m.estado||'',pv:m.proveedor||'',rm:m.remito||'',ob:String(m.observations||'').replace(/\s*\[[^\]]*\]\s*$/,'').slice(0,400),fo:fotosDe(m),mid:_ojoMidDe('matIngresos',m,co.id)};
     }).concat((D.materiales||[]).filter(function(m){return m.projectId===pid&&m.alPropietario&&!m.deletedAt;}).map(function(m){
-      return {f:String(m.date||'').slice(0,10),n:m.name||'',q:m.qty||'',u:m.unit||'',e:'En obra',pv:'',rm:'',ob:String(m.notes||'').replace(/\s*\[[^\]]*\]\s*$/,'').slice(0,400),fo:fotosDe(m)};
+      return {f:String(m.date||'').slice(0,10),n:m.name||'',q:m.qty||'',u:m.unit||'',e:'En obra',pv:'',rm:'',ob:String(m.notes||'').replace(/\s*\[[^\]]*\]\s*$/,'').slice(0,400),fo:fotosDe(m),mid:_ojoMidDe('materiales',m,co.id)};
     })).sort(porFecha);
   }
   // Estado de lo que mandó él: a aceptado · r no se cargó · p esperando
@@ -19719,7 +19821,8 @@ function _msgsColabEnriquecidos(colabId,pid){
   var lista=msgs.map(function(m){
     // Aviso de carpeta: viajan los archivos (links de Drive), no sólo los nombres
     if(_esAvisoCarpeta(m))return Object.assign({},m,{_archivos:(m.archivoIds||[]).map(function(id){return porId[id];}).filter(Boolean)});
-    if((m.chat||[]).length||m.tipo==='tarea'||m.comentarioId||m.movimientoId){
+    if(m.notaId){var _nt=(D.notas||[]).find(function(n){return n.id===m.notaId;});if(_nt&&_nt.tipo)m=Object.assign({},m,{_tp:_nt.tipo});}
+    if((m.chat||[]).length||m.tipo==='tarea'||m.comentarioId||m.movimientoId||m.matId||m.ojo){
       m=Object.assign({},m,{chatCerrado:_chatCerrado(m),chat:(m.chat||[]).map(function(c){
         return Object.assign({},c,{fotos:(c.fotos||[]).map(function(u){return (typeof u==='string'&&u.indexOf('[foto:')===0)?(_chatMini[u]||null):(typeof u==='string'&&u.indexOf('data:')===0?null:u);}).filter(function(u){return u&&u.indexOf('[')!==0;})});
       })});
@@ -19744,7 +19847,7 @@ function _msgsColabEnriquecidos(colabId,pid){
   // muestra como pendiente: el servidor la guarda tal cual, sin cambios.
   lista.push({id:'_biblioteca',tipo:'biblioteca',titulo:'Biblioteca',archivos:bib,fechaEnvio:nw()});
   var _coMo=(D.colaboradores||[]).find(function(c){return c.id===colabId;});
-  if(_esPropietario(_coMo))lista.push(_miObraMsg(Object.assign({},_coMo,{projectId:pid})));
+  if(_esPropietario(_coMo)){var _coP=Object.assign({},_coMo,{projectId:pid});try{lista=lista.concat(_ojoVirtuales(_coP));}catch(_){}lista.push(_miObraMsg(_coP));}
   return lista;
 }
 // Republica la biblioteca de cada colaborador cuando cambió (por ejemplo, al
@@ -19880,10 +19983,11 @@ function _ingestarDelServidor(payload){
   if(payload.mode==='chat'){
     var _alguno=false,_colabs={};
     (payload.chat||[]).forEach(function(r){
-      var m=(D.mensajesColab||[]).find(function(x){return x.id===r.msgId;});if(!m)return;
+      var m=_msgDeLink(r.msgId,payload.token);if(!m)return;
       if(!m.chat)m.chat=[];
       if(m.chat.some(function(x){return x.id===r.id;})||(m.chatBorrados||[]).indexOf(r.id)>=0)return;
       var _ent={id:r.id||uid(),de:'col',autor:payload.ayudante||'Colaborador',texto:r.texto||'',fotos:(r.fotos||[]).filter(function(u){return typeof u==='string'&&u;}),ts:r.ts||nw()};
+      if(r.prop)_ent.prop=1;
       if(r.resp&&r.resp.id)_ent.resp={id:String(r.resp.id),de:r.resp.de==='arq'?'arq':'col',autor:String(r.resp.autor||'').slice(0,60),texto:String(r.resp.texto||'').slice(0,160),foto:r.resp.foto?1:0};
       m.chat.push(_ent);
       m.chat.sort(function(a,b){return String(a.ts).localeCompare(String(b.ts));});
@@ -19913,7 +20017,7 @@ function _ingestarDelServidor(payload){
   if(payload.mode==='bandeja_resp'){
     if(!D.mensajesColab)D.mensajesColab=[];
     (payload.respuestas||[]).forEach(function(r){
-      var m=D.mensajesColab.find(function(x){return x.id===r.msgId;});
+      var m=_msgDeLink(r.msgId,payload.token);
       if(m){m.estadoColab='completado';m.respuesta=r.respuesta||'';m.fechaRespuesta=nw();m.updatedAt=nw();if(r.itemStates)m.itemStates=r.itemStates;}
     });
     return true;
@@ -20439,6 +20543,7 @@ function _clavePedidoColab(m){
   if(m.tipo==='materiales')return m.colabId+'|'+m.proyectoId+'|mat|'+_seccionMat(m);
   if(m.comentarioId)return m.colabId+'|'+m.proyectoId+'|cmt|'+m.comentarioId;
   if(m.movimientoId)return m.colabId+'|'+m.proyectoId+'|mov|'+m.movimientoId;
+  if(m.matId)return m.colabId+'|'+m.proyectoId+'|mat1|'+m.matId;
   if(!m.entidadId)return null;
   return m.colabId+'|'+m.proyectoId+'|'+m.tipo+'|'+m.entidadId;
 }
