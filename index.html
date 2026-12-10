@@ -214,13 +214,19 @@ a{color:var(--blue);text-decoration:none}
 .nota-herr{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin-bottom:12px}
 .nota-herr>.btn{min-height:44px;font-size:14.5px;font-weight:700;justify-content:center;padding:8px 6px;margin:0}
 @media(min-width:520px){.nota-herr{grid-template-columns:repeat(4,minmax(0,1fr))}}
-.nota-acc{display:grid;grid-template-columns:repeat(9,minmax(0,1fr));gap:3px;margin-top:8px}
+.nota-acc{display:flex;justify-content:flex-end;gap:6px;margin-top:8px}
 .nota-fila>span,.nota-fila>button{display:inline-flex!important;align-items:center;min-height:18px;line-height:1.2}
 .nota-filtros{display:flex;gap:6px;overflow-x:auto;margin-bottom:10px;align-items:center;-webkit-overflow-scrolling:touch;padding-bottom:2px}
 .nota-acc>button{background:transparent!important;border:none!important;box-shadow:none!important}
-.nota-acc>button[title*="alerta"]{background:#fef2f2!important}
 .nota-acc>button[title="Volver a pendiente"]{background:var(--green)!important}
-.nota-acc>*{width:100%;min-width:0;height:34px;padding:0!important;margin:0!important;display:flex;align-items:center;justify-content:center}
+.nota-acc>*{width:52px;min-width:0;height:34px;padding:0!important;margin:0!important;display:flex;align-items:center;justify-content:center;border-radius:9px;font-size:16px;font-weight:800}
+.nota-acc>button.nota-mas{background:var(--gray-ll)!important;color:#334155;letter-spacing:1px}
+.nota-chips{display:flex;gap:6px;overflow-x:auto;margin:0 0 10px;-webkit-overflow-scrolling:touch;padding-bottom:2px;scrollbar-width:none}
+.nota-chips::-webkit-scrollbar{display:none}
+.nota-chips>button{flex:none;border-radius:999px;padding:6px 12px;font-size:13px;font-weight:700;cursor:pointer;white-space:nowrap;border:1px solid transparent;line-height:1.2}
+.nota-chips>button>b{font-weight:600;opacity:.75;margin-left:5px;font-variant-numeric:tabular-nums}
+.nota-menu>button{display:flex;align-items:center;gap:12px;width:100%;min-height:48px;padding:10px 12px;border:none;background:transparent;border-bottom:1px solid var(--gray-ll);font-size:15px;font-weight:600;color:var(--text);cursor:pointer;text-align:left}
+.nota-menu>button>span:first-child{width:24px;display:inline-flex;justify-content:center;font-size:17px}
 .mod-hdr h2 .mod-icon{width:32px;height:32px;border-radius:8px;display:flex;align-items:center;justify-content:center;flex-shrink:0}
 .hero{background:linear-gradient(135deg,var(--pri-bg),var(--pri-mid));border:1px solid #FDE68A}
 .hero-sm{font-size:11px;font-weight:600;color:#92400E;text-transform:uppercase;letter-spacing:.8px}
@@ -10442,7 +10448,8 @@ function rNotas(mc){
     +_fBoton(_notasFiltrosN(),!!S.notasFiltros,'S.notasFiltros=!S.notasFiltros;saveUIState();render()')
     +'</div>'
     +_notasResumenFiltros()
-    +(S.notasFiltros?_notasPanelFiltros(cuads):'');
+    +(S.notasFiltros?_notasPanelFiltros(cuads):'')
+    +_notasChipsTipo();
   if(S.notasSelMode){var _ns=Object.keys(S.notasSel||{}).filter(function(k){return lista.some(function(x){return x.id===k;});}).length;
     h+='<div class="flex items-center gap-6 mb-10" style="position:sticky;top:0;z-index:5;padding:8px 10px;border-radius:10px;background:#fefce8;border:2px solid #ca8a04">'
       +'<span class="txs fw7" style="flex:1;color:#a16207">☑️ '+_ns+' elegida'+(_ns===1?'':'s')+'</span>'
@@ -10479,7 +10486,6 @@ function _notasResumenFiltros(){
   var it=[],ord={asc:'📅 Más antiguas',pri:'🚦 Por prioridad',venc:'⏰ Por vencimiento'};
   if(S.notasVista)it.push([S.notasVista==='tareas'?'☑️ Tareas':'📝 Registro',"_notasVer('')"]);
   if(S.notasCuaderno)it.push(['📒 '+S.notasCuaderno,"_notaFiltrarCuad('')"]);
-  if(S.notasTipo)it.push([_notaTipoLabel(S.notasTipo),"S.notasTipo='';saveUIState();render()"]);
   if(S.notasEstado)it.push([S.notasEstado==='vig'?'⏳ Vigentes':'✅ Realizadas',"S.notasEstado='';saveUIState();render()"]);
   if(S.notasResp)it.push([S.notasResp==='__sin'?'🚫 Sin responsable':'👤 '+S.notasResp,"S.notasResp='';saveUIState();render()"]);
   if(S.notasAlerta)it.push(['🚨 Con alerta',"S.notasAlerta=false;saveUIState();render()"]);
@@ -10520,8 +10526,60 @@ function _notasVer(v){
   var ta=$('nota_q');if(ta)S.notaBorrador=ta.value;
   saveUIState();render();
 }
+// Un color por tipo de nota: se distingue de un vistazo qué dijo el cliente, qué
+// es un dato, qué es una tarea. b = franja y píldora, f = fondo, t = texto, n = nombre corto
+var NOTA_COL={
+  cliente:{b:'#C2527A',f:'#FCF1F5',t:'#9D2C5A',n:'Cliente'},
+  economico:{b:'#3B82C4',f:'#EFF5FC',t:'#1E5A99',n:'Datos'},
+  pendiente:{b:'#C98A0C',f:'#FDF8EA',t:'#8A5A06',n:'Tareas'},
+  reunion:{b:'#178F84',f:'#ECF8F6',t:'#0F6B63',n:'Reunión'},
+  idea:{b:'#7C5CD6',f:'#F4F1FD',t:'#5B3FB8',n:'Ideas'},
+  registro:{b:'#94A3B8',f:'',t:'#475569',n:'Registro'}
+};
+function _notaCol(t){return NOTA_COL[t]||NOTA_COL.registro;}
+// Franja de un toque arriba de la lista: cada tipo con su color y su cantidad
+function _notasChipsTipo(){
+  var prev=S.notasTipo;S.notasTipo='';
+  var base;try{base=_notasFiltradas();}finally{S.notasTipo=prev;}
+  var cu={};base.forEach(function(n){var k=NOTA_COL[n.tipo]?n.tipo:'registro';cu[k]=(cu[k]||0)+1;});
+  var ks=['cliente','economico','pendiente','reunion','idea','registro'].filter(function(k){return cu[k]||prev===k;});
+  if(ks.length<2&&!prev)return '';
+  var b=function(k,txt,num,col,act){return '<button onclick="S.notasTipo=\''+k+'\';saveUIState();render()" style="'+(act?'background:'+col.b+';color:#fff':'background:'+(col.f||'var(--gray-ll)')+';color:'+col.t+';border-color:'+col.b+'55')+'">'+txt+'<b>'+num+'</b></button>';};
+  return '<div class="nota-chips">'+b('','Todo',base.length,{b:'#334155',f:'',t:'#334155'},!prev)
+    +ks.map(function(k){return b(k,NOTA_COL[k].n,cu[k]||0,NOTA_COL[k],prev===k);}).join('')+'</div>';
+}
+// Quién la escribió, cuando no fue el estudio: «de Edu · propietario»
+function _notaAutor(n){
+  var nom=String(n.sourceName||'').trim()||String(n.cargadoPor||'').trim();
+  if(!nom||/^dot$/i.test(nom))return '';
+  var co=n.colabId?(D.colaboradores||[]).find(function(c){return c.id===n.colabId;}):null;
+  if(!co&&n.sourceType!=='formulario'&&!n.sourceName)return '';
+  if(!co)co=(D.colaboradores||[]).find(function(c){return c.projectId===n.projectId&&_normTxt(c.name||'')===_normTxt(nom);})||null;
+  if(!co&&D.user&&_normTxt(D.user.name||'')===_normTxt(nom))return '';
+  var prop=co&&_esPropietario(co),rol=prop?'propietario':co?String(co.role||'colaborador').toLowerCase():'';
+  return '<span title="La escribió '+esc(nom)+'" style="font-size:9px;background:#fff;color:'+(prop?'#9D2C5A':'#475569')+';border:1px solid '+(prop?'#C2527A':'#94A3B8')+';border-radius:9px;padding:0 7px;font-weight:700;white-space:nowrap">de '+esc(nom.split(' ')[0])+(rol?' · '+esc(rol):'')+'</span>';
+}
+// Lo que antes eran 9 botones en cada nota: queda ✓ a la vista y el resto acá
+function _notaMenuCerrar(){var m=document.getElementById('notaMenuM');if(m)m.remove();}
+function _notaMenu(id){
+  var n=(D.notas||[]).find(function(x){return x.id===id;});if(!n)return;
+  _notaMenuCerrar();
+  var f=function(ico,txt,js,col){return '<button onclick="_notaMenuCerrar();'+js+'"'+(col?' style="color:'+col+'"':'')+'><span>'+ico+'</span><span>'+txt+'</span></button>';};
+  var d=document.createElement('div');d.className='mo open';d.id='notaMenuM';d.onclick=function(e){if(e.target===d)_notaMenuCerrar();};
+  d.innerHTML='<div class="mo-c" style="max-width:420px"><div class="mo-h"><h3 style="font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+esc(_notaTituloCorto(n))+'</h3><button class="tbtn" onclick="_notaMenuCerrar()">'+I.x+'</button></div><div class="nota-menu">'
+    +f(I.edit,'Editar',"abrirNota('"+id+"')")
+    +f('📌',n.fijada?'Desfijar':'Fijar arriba',"fijarNota('"+id+"')")
+    +f('🚨',n.alerta?'Quitar la alerta':'Marcar como alerta',"toggleAlerta('notas','"+id+"')",n.alerta?'var(--red)':'')
+    +f('👤',n.responsable?'Cambiar responsable ('+esc(n.responsable)+')':'Asignar responsable',"asignarResponsableNota('"+id+"')")
+    +f('📋','Vincular con una visita',"vincularVisitaItem('notas','"+id+"')")
+    +f('📅','Agregar al calendario',"exportTareaGCal('"+id+"')")
+    +f(_nodos(17),'Compartir',"abrirCompartirNotas(['"+id+"'])")
+    +f(I.trash,'Eliminar',"borrarNota('"+id+"')",'var(--red)')
+    +'</div></div>';
+  document.body.appendChild(d);
+}
 function _notaCard(n,conFecha){
-  var c=MC.notas;
+  var c=MC.notas,tc=_notaCol(n.tipo||'registro');
   var ph=(n.photos||[]).filter(function(p){return p&&!p.deletedAt;});
   var esDot=/^dot$/i.test(String(n.cargadoPor||'').trim());
   var pill=function(t,bg,col){return '<span style="font-size:9px;background:'+bg+';color:'+col+';border-radius:9px;padding:1px 7px;font-weight:700;white-space:nowrap;display:inline-block">'+t+'</span>';};
@@ -10533,10 +10591,10 @@ function _notaCard(n,conFecha){
     return '<button class="link-tag" style="font-size:10px;'+(ok?'color:var(--green)':'')+'" onclick="_irAVinculado(\''+d.tbl+'\',\''+(d.id||'')+'\')">→ '+lb+(d.titulo?': '+esc(String(d.titulo).slice(0,40)):'')+(ok?' ✓':'')+(it?'':(d.id&&d.tbl!=='economia'?' (borrado)':''))+'</button>';
   }).join(' ');
   var hecha=_notaHecha(n);
-  return '<div class="card mb-8" id="nota_'+n.id+'" style="'+_chatTinte('notas',n.id)+'border-left:3px solid '+(n.alerta?'var(--red)':hecha?'var(--green)':n.fijada?c:'var(--brd)')+';padding:10px 12px;'+(S.notaFoco===n.id?'box-shadow:0 0 0 2px '+c+';':'')+(hecha?'background:#f0fdf4;':'')+'">'
+  return '<div class="card mb-8" id="nota_'+n.id+'" style="'+(tc.f?'background:'+tc.f+';':'')+_chatTinte('notas',n.id)+'border-left:4px solid '+(hecha?'var(--green)':tc.b)+';'+(n.alerta?'border-top:1px solid #fca5a5;border-right:1px solid #fca5a5;border-bottom:1px solid #fca5a5;':'')+'padding:10px 12px;'+(S.notaFoco===n.id?'box-shadow:0 0 0 2px '+c+';':'')+(hecha?'background:#f0fdf4;':'')+'">'
     +'<div class="nota-fila">'
     +(S.notasSelMode?'<input type="checkbox" '+((S.notasSel||{})[n.id]?'checked':'')+' onclick="_notaSelToggle(\''+n.id+'\')" title="Incluir en el PDF" style="width:22px;height:22px;accent-color:#ca8a04;flex-shrink:0;margin-right:2px">':'')
-    +(S.notasVista==='tareas'&&n.tipo==='pendiente'?'':pill(_notaTipoLabel(n.tipo||'registro'),'#ede9fe','#6d28d9'))
+    +(S.notasVista==='tareas'&&n.tipo==='pendiente'?'':pill(_notaTipoLabel(n.tipo||'registro'),tc.b,'#fff'))
     +((n.tipo==='pendiente'||n.prioridad)&&NOTA_PRI[n.prioridad||'media']?pill(NOTA_PRI[n.prioridad||'media'][0],NOTA_PRI[n.prioridad||'media'][2],NOTA_PRI[n.prioridad||'media'][1]):'')
     +_alertTag(n)
     +'<span style="margin-left:auto;font-size:11px!important;font-weight:700;color:var(--text2);white-space:nowrap">'+(conFecha?esc(_notaDiaCorto(n.fecha))+(n.hora?' · '+esc(n.hora):''):esc(n.hora||''))+'</span>'
@@ -10548,6 +10606,7 @@ function _notaCard(n,conFecha){
       if(n.responsable)l+='<button onclick="asignarResponsableNota(\''+n.id+'\')" title="Cambiar responsable" style="border:none;background:#e0f2fe;color:#0369a1;border-radius:9px;padding:1px 7px;font-weight:700;white-space:nowrap;cursor:pointer">👤 '+esc(n.responsable)+'</button>';
       if(n.cuaderno&&n.cuaderno!==NOTA_CUADERNO_DEF)l+=pill('📒 '+esc(n.cuaderno),'#f1f5f9','#475569');
       if(n.personas&&!(n.tipo==='pendiente'&&_mismoResp(n.personas,n.responsable)))l+=pill('👥 '+esc(n.personas),'#eff6ff','#2563eb');
+      l+=_notaAutor(n);
       l+=_chatBtns('notas',n);
       l+=_ojo('notas',n);
       if(esDot)l+=pill('DOT','#f1f5f9','#64748b');
@@ -10556,7 +10615,7 @@ function _notaCard(n,conFecha){
       return l?'<div class="nota-fila" style="margin-top:5px">'+l+'</div>':'';
     })()
     +(n.titulo?'<div class="ts fw7 mt-4" style="'+(hecha?'text-decoration:line-through;color:var(--text3)':'')+'">'+esc(n.titulo)+'</div>':'')
-    +(n.texto?'<div class="ts mt-4" style="white-space:pre-wrap;line-height:1.55;'+(hecha?'color:var(--text3)':'')+'">'+esc(n.texto)+'</div>':'')
+    +(n.texto?'<div class="ts mt-4" style="white-space:pre-wrap;line-height:1.55;'+(hecha?'color:var(--text3)':'')+'">'+(n.tipo==='cliente'&&!/^\s*["“«]/.test(n.texto)?'“'+esc(n.texto)+'”':esc(n.texto))+'</div>':'')
     +_notaItemsCard(n)
     +(ph.length?photoGrid(ph,'notas',n.id):'')
     +((n.archivos||[]).length?'<div class="mt-6">'+n.archivos.map(function(a){return '<button class="link-tag" style="font-size:11px" onclick="viewArchivo(\'notas\',\''+n.id+'\',\''+esc(a.id||a.name)+'\')">📄 '+esc(a.name||'archivo')+'</button>';}).join(' ')+'</div>':'')
@@ -10565,15 +10624,8 @@ function _notaCard(n,conFecha){
     +(function(){var vi=n.visitaId?(D.visitas||[]).find(function(x){return x.id===n.visitaId;}):null;var ck=n.checklistId?(D.checklists||[]).find(function(x){return x.id===n.checklistId;}):null;
       return (vi||ck)?'<div class="mt-6 flex gap-6" style="flex-wrap:wrap">'+(vi?'<button class="link-tag" style="font-size:10px" onclick="S.visitaDetail=\''+vi.id+'\';S.mod=\'visitas\';render()">'+I.link+' '+esc(vi.title||'Visita')+'</button>':'')+(ck?'<button class="link-tag" style="font-size:10px" onclick="_irAVinculado(\'checklists\',\''+ck.id+'\')">✅ '+esc(ck.title||'Checklist')+' ('+(ck.items||[]).filter(function(i){return i.done;}).length+'/'+(ck.items||[]).length+')</button>':'')+'</div>':'';})()
     +'<div class="nota-acc">'
-    +'<button class="btn btn-g btn-s" title="Editar" onclick="abrirNota(\''+n.id+'\')">'+I.edit+'</button>'
-    +'<button class="btn btn-g btn-s" title="'+(n.fijada?'Desfijar':'Fijar arriba')+'" onclick="fijarNota(\''+n.id+'\')">📌</button>'
-    +_alertBtn('notas',n.id,n.alerta)
-    +'<button class="btn btn-s" title="'+(hecha?'Volver a pendiente':'Marcar como hecha')+'" onclick="toggleNotaHecha(\''+n.id+'\')" style="'+(hecha?'background:var(--green);color:#fff':'background:var(--gray-ll);color:var(--text2)')+'">✓</button>'
-    +'<button class="btn btn-g btn-s" title="Responsable" onclick="asignarResponsableNota(\''+n.id+'\')" style="'+(n.responsable?'color:var(--cyan)':'')+'">👤</button>'
-    +'<button class="btn btn-sec btn-s" style="color:var(--blue)" title="Vincular con una visita" onclick="vincularVisitaItem(\'notas\',\''+n.id+'\')">&#x1F4CB;</button>'
-    +'<button class="btn btn-g btn-s" title="Agregar al calendario" onclick="exportTareaGCal(\''+n.id+'\')">&#128197;</button>'
-    +'<button class="btn btn-sec btn-s" title="Compartir: imagen por WhatsApp o mail, o a un colaborador" onclick="abrirCompartirNotas([\''+n.id+'\'])">'+_nodos(15)+'</button>'
-    +'<button class="btn btn-g btn-s" style="color:var(--red);margin-left:auto" title="Eliminar" onclick="borrarNota(\''+n.id+'\')">'+I.trash+'</button>'
+    +'<button class="btn btn-s" title="'+(hecha?'Volver a pendiente':'Marcar como hecha')+'" onclick="toggleNotaHecha(\''+n.id+'\')" style="'+(hecha?'background:var(--green);color:#fff':'background:var(--gray-ll)!important;color:#334155')+'">✓</button>'
+    +'<button class="btn btn-s nota-mas" title="Más: editar, fijar, alerta, responsable, visita, calendario, compartir, eliminar" onclick="_notaMenu(\''+n.id+'\')">⋯</button>'
     +'</div></div>';
 }
 // Ícono de compartir con colaborador (nodos), en el tamaño que haga falta
