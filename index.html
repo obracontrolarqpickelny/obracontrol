@@ -5583,7 +5583,9 @@ function _valCorto(v){if(v==null||v==='')return '—';var s=typeof v==='string'?
 function abrirConflictos(){
   var ex=document.getElementById('conflPanel');if(ex)ex.remove();
   var dp=document.getElementById('drvPanel');if(dp)dp.remove();
-  var lista=(D.conflictos||[]).slice().sort(function(a,b){return ((a.estado==='nuevo'?0:1)-(b.estado==='nuevo'?0:1))||String(b.ts).localeCompare(String(a.ts));});
+  var _arch=(D.conflictos||[]).filter(function(c){return c&&c.estado==='archivado';}).length;
+  var lista=(D.conflictos||[]).filter(function(c){return c&&(window._conflVerArch||c.estado!=='archivado');}).sort(function(a,b){return ((a.estado==='nuevo'?0:1)-(b.estado==='nuevo'?0:1))||String(b.ts).localeCompare(String(a.ts));});
+  var _resueltos=lista.filter(function(c){return c.estado!=='nuevo'&&c.estado!=='archivado';}).length;
   var h=lista.map(function(c){
     var actual=(D[c.tbl]||[]).find(function(x){return x&&x.id===c.regId;});
     var _usada=c.estado==='usada'&&c.reemplazada;if(_usada)actual=c.reemplazada;
@@ -5601,7 +5603,7 @@ function abrirConflictos(){
     });
     var est=c.estado==='nuevo'
       ?'<div style="display:flex;gap:6px;margin-top:8px;flex-wrap:wrap"><button class="btn btn-sec btn-s" onclick="_conflResolver(\''+c.id+'\',false)">Dejar la de la app</button><button class="btn btn-p btn-s" onclick="_conflResolver(\''+c.id+'\',true)">Usar esta otra versión</button></div>'
-      :'<div style="font-size:11px;color:var(--green);margin-top:6px">✓ '+(c.estado==='usada'?'Se usó esta versión (la que había quedó guardada)':'Revisado: se dejó la de la app')+(c.revisadoTs?' · '+new Date(c.revisadoTs).toLocaleString('es-AR'):'')+'</div>';
+      :'<div style="font-size:11px;color:var(--green);margin-top:6px">✓ '+(c.estado==='archivado'?'Archivado · ':'')+((c.estadoPrevio||c.estado)==='usada'?'Se usó esta versión (la que había quedó guardada)':'Revisado: se dejó la de la app')+(c.revisadoTs?' · '+new Date(c.revisadoTs).toLocaleString('es-AR'):'')+'</div>';
     return '<div style="border:1px solid '+(c.estado==='nuevo'?'#fecaca':'#e2e8f0')+';border-radius:10px;padding:10px;margin-bottom:10px;background:'+(c.estado==='nuevo'?'#fff':'#f8fafc')+'">'
       +'<div style="font-size:13px;font-weight:700">'+esc(_tituloReg(c.version))+'</div>'
       +'<div style="font-size:11px;color:var(--text3);margin:2px 0 6px">'+esc(obra?obra+' · ':'')+esc(_TBL_NOMBRE[c.tbl]||c.tbl)+' · detectado '+new Date(c.ts).toLocaleString('es-AR')+'</div>'
@@ -5614,9 +5616,23 @@ function abrirConflictos(){
   d.innerHTML='<div style="background:#fff;border-radius:14px;padding:16px;width:100%;max-width:560px;box-shadow:0 8px 32px rgba(0,0,0,.2)">'
     +'<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px"><div style="font-size:15px;font-weight:800">⚠️ Cambios hechos a la vez en dos dispositivos</div><button onclick="document.getElementById(\'conflPanel\').remove()" style="background:none;border:none;font-size:22px;cursor:pointer;color:#94a3b8">×</button></div>'
     +'<div style="font-size:12px;color:var(--text3);margin-bottom:12px">No se perdió nada: de cada caso están las dos versiones. Elegí cuál queda; la otra sigue guardada acá y en Drive.</div>'
-    +h+'</div>';
+    +(_resueltos?'<button class="btn btn-sec btn-s" style="margin-bottom:10px" onclick="_conflArchivar()">🗂️ Sacar de la lista los '+_resueltos+' ya resueltos</button>':'')
+    +h
+    +(_arch?'<div style="text-align:center"><button class="link-tag" style="font-size:12px" onclick="window._conflVerArch=!window._conflVerArch;abrirConflictos()">'+(window._conflVerArch?'Ocultar':'Ver')+' los '+_arch+' archivados</button></div>':'')
+    +'</div>';
   d.addEventListener('click',function(e){if(e.target===d)d.remove();});
   document.body.appendChild(d);
+}
+// Saca de la vista los casos ya resueltos. No borra nada: quedan archivados,
+// con las dos versiones, y se pueden volver a ver desde el mismo panel.
+function _conflArchivar(){
+  var l=(D.conflictos||[]).filter(function(c){return c&&c.estado!=='nuevo'&&c.estado!=='archivado';});
+  if(!l.length)return;
+  if(!confirm('¿Sacar de la lista '+l.length+(l.length===1?' caso ya resuelto':' casos ya resueltos')+'?\nNo se borra nada: quedan archivados y se pueden volver a ver.'))return;
+  l.forEach(function(c){c.estadoPrevio=c.estado;c.estado='archivado';c.revisadoTs=nw();c.updatedAt=nw();});
+  audit('conflictos','update','Cambios simultáneos archivados: '+l.length);
+  sv();abrirConflictos();
+  toast(l.length+(l.length===1?' caso archivado':' casos archivados'),'var(--green)',3000);
 }
 function _conflResolver(id,usar){
   var c=(D.conflictos||[]).find(function(x){return x&&x.id===id;});if(!c)return;
