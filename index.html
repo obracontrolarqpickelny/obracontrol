@@ -10767,26 +10767,29 @@ function _notaCard(n,conFecha){
   }).join(' ');
   var hecha=_notaHecha(n);
   return '<div class="card mb-8" id="nota_'+n.id+'" style="'+(tc.f?'background:'+tc.f+';':'')+_chatTinte('notas',n.id)+'border-left:4px solid '+(hecha?'var(--green)':tc.b)+';'+(n.alerta?'border-top:1px solid #fca5a5;border-right:1px solid #fca5a5;border-bottom:1px solid #fca5a5;':'')+'padding:10px 12px;'+(S.notaFoco===n.id?'box-shadow:0 0 0 2px '+c+';':'')+(hecha?'background:#f0fdf4;':'')+'">'
-    +'<div class="nota-fila">'
+    +'<div class="nota-fila" style="align-items:flex-start">'
     +(S.notasSelMode?'<input type="checkbox" '+((S.notasSel||{})[n.id]?'checked':'')+' onclick="_notaSelToggle(\''+n.id+'\')" title="Incluir en el PDF" style="width:22px;height:22px;accent-color:#ca8a04;flex-shrink:0;margin-right:2px">':'')
     +(S.notasVista==='tareas'&&n.tipo==='pendiente'?'':pill(_notaTipoLabel(n.tipo||'registro'),tc.b,'#fff'))
     +((n.tipo==='pendiente'||n.prioridad)&&NOTA_PRI[n.prioridad||'media']?pill(NOTA_PRI[n.prioridad||'media'][0],NOTA_PRI[n.prioridad||'media'][2],NOTA_PRI[n.prioridad||'media'][1]):'')
     +_alertTag(n)
-    +'<span style="margin-left:auto;font-size:11px!important;font-weight:700;color:var(--text2);white-space:nowrap">'+(conFecha?esc(_notaDiaCorto(n.fecha))+(n.hora?' · '+esc(n.hora):''):esc(n.hora||''))+'</span>'
+    +'<span style="margin-left:auto;display:flex;flex-direction:column;align-items:flex-end;gap:4px"><span style="display:flex;align-items:center;gap:4px"><span style="font-size:11px!important;font-weight:700;color:var(--text2);white-space:nowrap">'+(conFecha?esc(_notaDiaCorto(n.fecha))+(n.hora?' · '+esc(n.hora):''):esc(n.hora||''))+'</span>'
     +(function(){var nl=_chatSinLeer('notas',n.id);return nl?'<span title="'+nl+' mensaje'+(nl>1?'s':'')+' nuevo'+(nl>1?'s':'')+' del colaborador" style="min-width:20px;height:20px;padding:0 6px;box-sizing:border-box;border-radius:10px;background:#0d9488;color:#fff;font-size:11px;font-weight:800;line-height:1;display:inline-flex;align-items:center;justify-content:center;font-variant-numeric:tabular-nums lining-nums">'+nl+'</span>':'';})()
+    +'</span><span style="display:flex;align-items:center;gap:3px">'+(n.fijada?'<span title="Fijada" style="font-size:12px">📌</span>':'')+_ojo('notas',n)+'</span></span>'
     +'</div>'
     +(function(){
-      var dv=_notaDiasVence(n),l='';
-      if(n.vence)l+=dv===null?pill('⏰ '+esc(fmts(n.vence)||n.vence),'#f1f5f9','#64748b'):pill('⏰ '+esc(fmts(n.vence)||n.vence)+(dv<=2?' · '+_txtVence(dv):''),dv<0?'#fee2e2':dv<=2?'#ffedd5':'#f1f5f9',dv<0?'#dc2626':dv<=2?'#c2410c':'#475569');
-      if(n.responsable)l+='<button onclick="asignarResponsableNota(\''+n.id+'\')" title="Cambiar responsable" style="border:none;background:#e0f2fe;color:#0369a1;border-radius:9px;padding:1px 7px;font-weight:700;white-space:nowrap;cursor:pointer">👤 '+esc(n.responsable)+'</button>';
-      if(n.cuaderno&&n.cuaderno!==NOTA_CUADERNO_DEF)l+=pill('📒 '+esc(n.cuaderno),'#f1f5f9','#475569');
-      if(n.personas&&!(n.tipo==='pendiente'&&_mismoResp(n.personas,n.responsable)))l+=pill('👥 '+esc(n.personas),'#eff6ff','#2563eb');
-      l+=_notaAutor(n);
+      // Segunda fila, sin repetir: cada persona aparece una sola vez (si hay
+      // charla con ella, alcanza con ese botón) y lo hecho ya lo dice el verde
+      var dv=_notaDiasVence(n),l='',cub={};
+      var pn=function(x){return _normTxt(String(x||'').trim().split(/\s+/)[0]||'');};
+      _chatHilos('notas',n).forEach(function(h){var co=(D.colaboradores||[]).find(function(c){return c.id===h.colabId;});if(co)cub[pn(co.name)]=1;});
+      var au=String(n.sourceName||'').trim()||String(n.cargadoPor||'').trim();
+      if(n.vence&&!hecha)l+=dv===null?pill('⏰ '+esc(fmts(n.vence)||n.vence),'#f1f5f9','#64748b'):pill('⏰ '+esc(fmts(n.vence)||n.vence)+(dv<=2?' · '+_txtVence(dv):''),dv<0?'#fee2e2':dv<=2?'#ffedd5':'#f1f5f9',dv<0?'#dc2626':dv<=2?'#c2410c':'#475569');
       l+=_chatBtns('notas',n);
-      l+=_ojo('notas',n);
+      if(n.responsable&&!cub[pn(n.responsable)]&&(cub[pn(n.responsable)]=1))l+='<button onclick="asignarResponsableNota(\''+n.id+'\')" title="Cambiar responsable" style="border:none;background:#e0f2fe;color:#0369a1;border-radius:9px;padding:1px 7px;font-weight:700;white-space:nowrap;cursor:pointer">👤 '+esc(n.responsable)+'</button>';
+      if(au&&!cub[pn(au)]){var ah=_notaAutor(n);if(ah){l+=ah;cub[pn(au)]=1;}}
+      if(n.personas){var rest=String(n.personas).split(/\s*[,;\/]\s*|\s+y\s+/).map(function(x){return x.trim();}).filter(function(x){return x&&!cub[pn(x)];});if(rest.length)l+=pill('👥 '+esc(rest.join(', ')),'#eff6ff','#2563eb');}
+      if(n.cuaderno&&n.cuaderno!==NOTA_CUADERNO_DEF&&S.notasCuaderno!==n.cuaderno)l+=pill('📒 '+esc(n.cuaderno),'#f1f5f9','#475569');
       if(esDot)l+=pill('DOT','#f1f5f9','#64748b');
-      if(n.fijada)l+='<span title="Fijada">📌</span>';
-      if(hecha)l+=pill('✓ Hecha','#dcfce7','#16a34a');
       return l?'<div class="nota-fila" style="margin-top:5px">'+l+'</div>':'';
     })()
     +(n.titulo?'<div class="ts fw7 mt-4" style="'+(hecha?'text-decoration:line-through;color:var(--text3)':'')+'">'+esc(n.titulo)+'</div>':'')
