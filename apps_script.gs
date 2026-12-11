@@ -382,6 +382,20 @@ var FIN_ZIP = ' - FOTOS Y ARCHIVOS.zip';
 var FIN_ZIP2 = ' - FOTOS Y ARCHIVOS 2.zip';
 var TOPE_ZIP2 = 45 * 1024 * 1024; // Google no comprime más de ~50 MB de una vez
 
+/**
+ * Se ejecuta UNA vez desde el editor (elegir «autorizarPermisos» y tocar Ejecutar):
+ * Google pide aceptar los permisos que usa el script, entre ellos el de subir a
+ * Drive las fotos de WhatsApp. Sin este paso, el teléfono ve el error
+ * «No tienes permiso para llamar a UrlFetchApp.fetch».
+ */
+function autorizarPermisos() {
+  var r = UrlFetchApp.fetch('https://www.googleapis.com/drive/v3/about?fields=user', {
+    headers: { Authorization: 'Bearer ' + ScriptApp.getOAuthToken() }, muteHttpExceptions: true
+  });
+  DriveApp.getRootFolder();
+  Logger.log(r.getResponseCode() === 200 ? 'Listo: permisos aceptados. Ya se pueden subir las fotos desde el teléfono.' : 'Respuesta de Drive: ' + r.getResponseCode());
+}
+
 /** Se ejecuta UNA vez desde el editor: deja programada la tarea de cada hora. */
 function instalarRespaldoAutomatico() {
   ScriptApp.getProjectTriggers().forEach(function (t) {

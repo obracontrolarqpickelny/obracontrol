@@ -8507,6 +8507,7 @@ async function _taLeer(){
 }
 function _taRevisar(){
   var mv=_TA.mv,el=document.getElementById('taM');if(!el)return;
+  _TA._usados={};
   var fi=function(id,lbl,val,extra){return '<div class="fg" style="margin-bottom:6px"><label class="fl">'+lbl+'</label><input class="fi" id="'+id+'" value="'+esc(val==null?'':String(val))+'" '+(extra||'')+'></div>';};
   el.innerHTML='<div class="mo-c" style="max-width:560px"><div class="mo-h"><h3 style="color:#0f766e">🧾 Revisá '+(mv.length>1?'los '+mv.length+' movimientos':'el movimiento')+'</h3><button class="tbtn" onclick="document.getElementById(\'taM\').remove()">'+I.x+'</button></div>'
     +mv.map(function(x,i){
@@ -8529,7 +8530,7 @@ function _taRevisar(){
           return '<label class="flex items-center gap-6 ts fw7" style="margin:2px 0 6px;cursor:pointer"><input type="checkbox" id="ta_mat'+i+'" style="width:18px;height:18px;flex:none"'+(on?' checked':'')+' onchange="document.getElementById(\'ta_matBox'+i+'\').style.display=this.checked?\'block\':\'none\'"> 📦 También son materiales (los cargo en Materiales)</label>'
             +'<div id="ta_matBox'+i+'" style="display:'+(on?'block':'none')+';border:1px dashed #16a34a;border-radius:10px;padding:8px 10px">'
             +'<div class="fg" style="margin-bottom:6px"><label class="fl">Se cargan como</label><select class="fs" id="ta_mest'+i+'"><option value="comprado">🛒 Comprado (todavía no llegó)</option><option value="ingresado">🚚 Ingresado (ya está en obra)</option></select></div>'
-            +ms.map(function(m,q){return '<div class="flex items-center gap-6" style="margin-bottom:4px"><input type="checkbox" id="ta_mok'+i+'_'+q+'" checked style="width:18px;height:18px;flex:none"><input class="fi" id="ta_mn'+i+'_'+q+'" value="'+esc(m.nombre||'')+'" style="margin:0;flex:1;min-width:0"><input class="fi" id="ta_mq'+i+'_'+q+'" type="number" step="any" inputmode="decimal" value="'+(parseFloat(m.cantidad)||'')+'" placeholder="Cant." style="margin:0;width:70px"><input class="fi" id="ta_mu'+i+'_'+q+'" value="'+esc(_ticketUnidad(m.unidad))+'" style="margin:0;width:56px"></div>';}).join('')
+            +ms.map(function(m,q){var _ps=_matPrevioSel('ta_mp'+i+'_'+q,m.nombre,_ticketMatSug(m.nombre),_TA._usados=(_TA._usados||{}),true,'margin:0 0 0 24px;width:calc(100% - 24px)');return '<div style="margin-bottom:6px"><div class="flex items-center gap-6" style="margin-bottom:3px"><input type="checkbox" id="ta_mok'+i+'_'+q+'" checked style="width:18px;height:18px;flex:none"><input class="fi" id="ta_mn'+i+'_'+q+'" value="'+esc(m.nombre||'')+'" style="margin:0;flex:1;min-width:0"><input class="fi" id="ta_mq'+i+'_'+q+'" type="number" step="any" inputmode="decimal" value="'+(parseFloat(m.cantidad)||'')+'" placeholder="Cant." style="margin:0;width:70px"><input class="fi" id="ta_mu'+i+'_'+q+'" value="'+esc(_ticketUnidad(m.unidad))+'" style="margin:0;width:56px"></div>'+_ps+'</div>';}).join('')
             +'<div class="txxs tc3">Quedan vinculados a este movimiento, con el mismo comprobante.</div></div>';
         })()
         +'</div>';
@@ -8548,6 +8549,7 @@ async function _taCargar(){
   if(typeof requireWrite==='function'&&!requireWrite())return;
   var v=function(id){var x=document.getElementById(id);return x?String(x.value||'').trim():'';};
   var n=0,nMat=0;
+  _TA._elegidos=[];
   for(var i=0;i<_TA.mv.length;i++){
     var ok=document.getElementById('ta_ok'+i);if(ok&&!ok.checked)continue;
     var conc=v('ta_conc'+i),monto=parseFloat(v('ta_monto'+i));
@@ -8557,11 +8559,13 @@ async function _taCargar(){
       for(var q0=0;q0<ms0.length;q0++){
         if(!(document.getElementById('ta_mok'+i+'_'+q0)||{}).checked||!v('ta_mn'+i+'_'+q0))continue;
         if(!(parseFloat(v('ta_mq'+i+'_'+q0))>0)){toast('«'+v('ta_mn'+i+'_'+q0)+'»: falta la cantidad','var(--red)',3500);return;}
+        (_TA._elegidos=_TA._elegidos||[]).push(v('ta_mp'+i+'_'+q0));
         hay++;
       }
       if(!hay){toast('Movimiento '+(i+1)+': no quedó ningún material tildado (o destildá «También son materiales»)','var(--orange)',4000);return;}
     }
   }
+  if(_matPreviosRepetidos(_TA._elegidos||[])){toast('Elegiste el mismo material ya anotado en dos renglones','var(--red)',4000);return;}
   if(!D.economia)D.economia=[];
   for(var k=0;k<_TA.mv.length;k++){
     var ok2=document.getElementById('ta_ok'+k);if(ok2&&!ok2.checked)continue;
@@ -8584,8 +8588,10 @@ async function _taCargar(){
           date:est==='ingresado'?_eco.fecha:td(),updatedAt:nw()};
         if(mat)reg.unitEsNueva=_matUnitAt(mat,_eco.fecha).nueva;
         if(est==='ingresado')reg.fechaIngreso=_eco.fecha;else reg.fechaCompra=_eco.fecha;
-        if(!prim){if(refs.length)reg.photos=refs.map(function(u){return mkPhoto(u,'Comprobante');});prim=reg;}
-        D.matIngresos.push(reg);nm++;
+        if(!prim&&refs.length)reg.photos=refs.map(function(u){return mkPhoto(u,'Comprobante');});
+        reg=_matPrevioAplicar(v('ta_mp'+k+'_'+q),reg);
+        if(!prim)prim=reg;
+        nm++;
       });
       if(prim){_eco.matIngresoId=prim.id;nMat+=nm;audit('matIngresos',est,'Ticket automático: '+nm+(nm===1?' material':' materiales'));}
     }
@@ -8608,7 +8614,7 @@ function _ticketMatSug(nombre){
 }
 function _ticketRevisar(j,du){
   window._ticket={j:j,du:du};
-  var ms=(D.materiales||[]).filter(function(m){return m.projectId===S.proj;});
+  var ms=(D.materiales||[]).filter(function(m){return m.projectId===S.proj;}),_usT={};
   var optM=function(sel){return '<option value="">— Sin cómputo —</option>'+ms.map(function(m){return '<option value="'+m.id+'"'+(m.id===sel?' selected':'')+'>'+esc(m.name)+'</option>';}).join('');};
   document.getElementById('ticketM')?.remove();
   var d=document.createElement('div');d.className='mo open';d.id='ticketM';
@@ -8625,6 +8631,7 @@ function _ticketRevisar(j,du){
         +'<div class="flex gap-6 mt-4" style="padding-left:24px"><input class="fi" id="tk_q'+i+'" type="number" step="any" inputmode="decimal" value="'+(parseFloat(it.cantidad)||'')+'" placeholder="Cant." style="margin:0;width:80px">'
         +'<input class="fi" id="tk_u'+i+'" value="'+esc(_ticketUnidad(it.unidad))+'" style="margin:0;width:70px">'
         +'<select class="fs" id="tk_m'+i+'" style="margin:0;flex:1;min-width:0;font-size:12px">'+optM(_ticketMatSug(it.nombre))+'</select></div>'
+        +_matPrevioSel('tk_p'+i,it.nombre,_ticketMatSug(it.nombre),_usT,false,'margin:4px 0 0 24px;width:calc(100% - 24px)')
         +(it.subtotal||it.precio?'<div class="txxs tc3" style="padding-left:24px;margin-top:2px">'+(it.precio?'$'+(+it.precio).toLocaleString('es-AR')+' c/u':'')+(it.subtotal?' · $'+(+it.subtotal).toLocaleString('es-AR'):'')+'</div>':'')
         +'</div>';
     }).join('')
@@ -8638,14 +8645,17 @@ async function _ticketCargar(){
   var foto=t.du;
   if(GD.idbReady){var imgId='img_'+uid();try{await queueImageUpload(imgId,t.du,'ticket_'+fecha+'.jpg',S.proj,null);var ok=await idbGet('images',imgId);if(ok&&ok.data){foto='[foto:'+imgId+']';GD._fotosEnCola=true;}}catch(_){}}
   if(!D.matIngresos)D.matIngresos=[];
+  if(_matPreviosRepetidos(t.j.items.map(function(it,i){return (document.getElementById('tk_ok'+i)||{}).checked?v('tk_p'+i):'';}))){toast('Elegiste el mismo material ya anotado en dos renglones','var(--red)',4000);return;}
   t.j.items.forEach(function(it,i){
     if(!(document.getElementById('tk_ok'+i)||{}).checked)return;
     var nom=v('tk_n'+i);if(!nom)return;
     var reg={id:uid(),projectId:S.proj,materialId:v('tk_m'+i)||null,matNombre:nom,qty:parseFloat(v('tk_q'+i))||0,unit:v('tk_u'+i)||'u',
       proveedor:prov,grupo:grupo,fecha:fecha,fechaCompra:fecha,estado:'comprado',
       observations:'Cargado desde la foto del ticket'+(t.j.numero?' N° '+t.j.numero:''),date:td(),updatedAt:nw()};
-    if(!primero){reg.photos=[mkPhoto(foto,'Ticket')];primero=reg;}
-    D.matIngresos.push(reg);n++;
+    if(!primero)reg.photos=[mkPhoto(foto,'Ticket')];
+    reg=_matPrevioAplicar(v('tk_p'+i),reg);
+    if(!primero)primero=reg;
+    n++;
   });
   if(!n){toast('No quedó ningún renglón tildado','var(--orange)',2500);return;}
   audit('matIngresos','comprado','Ticket: '+n+' materiales');
@@ -8750,6 +8760,7 @@ async function _maLeer(){
 }
 function _maRevisar(){
   var j=_MA.j,el=document.getElementById('maM');if(!el)return;
+  var _usM={};
   var sug=_MA_EST[j.estado]?j.estado:'ingresado';
   var comp=_MA.comp,movs=_MA.movs,mvI=parseInt(j.movimiento,10);if(!(mvI>=0&&movs[mvI]))mvI=-1;
   var ecoOn=mvI<0&&parseFloat(j.total)>0&&(sug==='comprado'||sug==='ingresado');
@@ -8778,6 +8789,7 @@ function _maRevisar(){
         +'<div class="flex gap-6 mt-4" style="padding-left:24px"><input class="fi" id="ma_q'+i+'" type="number" step="any" inputmode="decimal" value="'+(parseFloat(it.cantidad)||'')+'" placeholder="Cant." style="margin:0;width:80px">'
         +'<input class="fi" id="ma_u'+i+'" value="'+esc(_ticketUnidad(it.unidad))+'" style="margin:0;width:70px">'
         +'<select class="fs" id="ma_m'+i+'" style="margin:0;flex:1;min-width:0;font-size:12px">'+optM(mid)+'</select></div>'
+        +(function(){var _ps=_matPrevioSel('ma_p'+i,it.nombre,mid,_usM,false,'margin:4px 0 0 24px;width:calc(100% - 24px)');return _ps;})()
         +'</div>';
     }).join('')
     +'</div>'
@@ -8804,8 +8816,9 @@ async function _maCargar(estado){
     var nom=v('ma_n'+i),q=parseFloat(v('ma_q'+i));
     if(!nom)continue;
     if(!(q>0)){toast('«'+nom+'»: falta la cantidad','var(--red)',3500);return;}
-    filas.push({nom:nom,q:q,u:v('ma_u'+i)||'u',mid:v('ma_m'+i)});
+    filas.push({nom:nom,q:q,u:v('ma_u'+i)||'u',mid:v('ma_m'+i),prev:v('ma_p'+i)});
   }
+  if(_matPreviosRepetidos(filas.map(function(f){return f.prev;}))){toast('Elegiste el mismo material ya anotado en dos renglones','var(--red)',4000);return;}
   if(!filas.length){toast('No quedó ningún material tildado','var(--orange)',2500);return;}
   var ecoNuevo=!!(document.getElementById('ma_eco')||{}).checked&&!v('ma_mov'),ecoMonto=parseFloat(v('ma_emonto'));
   if(ecoNuevo&&!(ecoMonto>0)){toast('Falta el monto del movimiento económico (o destildá esa opción)','var(--red)',4000);return;}
@@ -8839,8 +8852,9 @@ async function _maCargar(estado){
       else if(estado==='comprado'){reg.fechaCompra=fecha;if(rem)reg.observations=[nota,'Comprobante N° '+rem].filter(Boolean).join(' · ');}
       else if(rem)reg.observations=[nota,'N° '+rem].filter(Boolean).join(' · ');
       if(mov)reg.ecoId=mov.id;
-      if(!primero){if(fotos.length)reg.photos=fotos;primero=reg;}
-      D.matIngresos.push(reg);
+      if(!primero&&fotos.length)reg.photos=fotos;
+      reg=_matPrevioAplicar(f.prev,reg);
+      if(!primero)primero=reg;
     });
     if(mov&&!mov.matIngresoId){mov.matIngresoId=primero.id;mov.updatedAt=nw();}
     audit('matIngresos',estado,'Materiales IA: '+filas.length+(filas.length===1?' material':' materiales'));
@@ -8924,6 +8938,74 @@ async function saveIng(){let mid=$('ni_mat')?.value;const q=parseFloat($('ni_q')
 var _IM=[]; // filas en edición: [{nombre,qty,unit,matId,matManual}]
 var _IM_ESTADO='ingresado'; // cómo se carga la lista: a_pedir | pedido | ingresado
 
+// ── Materiales ya anotados (a pedir, pedido o comprado) ──
+// Cuando llega el comprobante o el remito, se actualiza el que ya estaba anotado
+// en vez de cargar otro: si no, el mismo material quedaba dos veces (uno como
+// pedido y otro como ingresado).
+var _MP_EST={a_pedir:'A pedir',pedido:'Pedido',comprado:'Comprado'};
+function _matPrevios(conEco){
+  return (D.matIngresos||[]).filter(function(i){return i.projectId===S.proj&&_MP_EST[i.estado]&&!(conEco&&_ecoDeIngreso(i));});
+}
+function _matPrevioNombre(i){var m=i.materialId?(D.materiales||[]).find(function(x){return x.id===i.materialId;}):null;return i.matNombre||(m&&m.name)||'Material';}
+function _matPrevioPuntos(i,nombre,mid){
+  if(mid&&i.materialId===mid)return 3;
+  var a=_normTxt(_matPrevioNombre(i)),b=_normTxt(nombre);
+  if(!a||!b)return 0;
+  if(a===b)return 3;
+  if(a.indexOf(b)>=0||b.indexOf(a)>=0)return 2;
+  var pal=function(t){return t.split(/[^a-z0-9ñ]+/).filter(function(w){return w.length>3;});},wb=pal(b);
+  return pal(a).some(function(w){return wb.indexOf(w)>=0;})?1:0;
+}
+function _matPrevioTxt(i){
+  var f=i.fechaCompra||i.fechaPedido||i.fecha||i.date;
+  return '↻ Es el '+_MP_EST[i.estado].toLowerCase()+': '+(i.qty?i.qty+' '+(i.unit||'')+' · ':'')+_matPrevioNombre(i)+(f?' · '+fmts(String(f).slice(0,10)):'');
+}
+// Desplegable «¿ya estaba anotado?». usados: para no sugerir el mismo en dos renglones.
+function _matPrevioSel(id,nombre,mid,usados,conEco,estilo){
+  var l=_matPrevios(conEco).map(function(i){return {i:i,p:_matPrevioPuntos(i,nombre,mid)};});
+  if(!l.length)return '';
+  l.sort(function(a,b){return b.p-a.p||String(b.i.fechaPedido||b.i.fecha||b.i.date||'').localeCompare(String(a.i.fechaPedido||a.i.fecha||a.i.date||''));});
+  var sug=l.find(function(x){return x.p>=2&&!(usados&&usados[x.i.id]);});
+  if(sug&&usados)usados[sug.i.id]=1;
+  return '<select class="fs" id="'+id+'" onchange="_matPrevioMarca(this)" title="Si ya figuraba como a pedir, pedido o comprado, elegilo: se actualiza ese y no se duplica" style="'+(estilo||'')+';font-size:12px;'+(sug?'border-color:#ea580c;color:#9a3412;font-weight:700':'')+'">'
+    +'<option value="">➕ Nuevo: no estaba anotado</option>'
+    +l.map(function(x){return '<option value="'+x.i.id+'"'+(sug&&sug.i===x.i?' selected':'')+'>'+esc(_matPrevioTxt(x.i))+'</option>';}).join('')+'</select>';
+}
+function _matPrevioMarca(el){if(!el)return;var on=!!el.value;el.style.borderColor=on?'#ea580c':'';el.style.color=on?'#9a3412':'';el.style.fontWeight=on?'700':'';}
+function _matPreviosRepetidos(ids){var vis={};for(var k=0;k<ids.length;k++){if(!ids[k])continue;if(vis[ids[k]])return true;vis[ids[k]]=1;}return false;}
+// Guarda el material nuevo, o actualiza el que ya estaba anotado. Devuelve el registro que quedó.
+function _matPrevioAplicar(prevId,reg){
+  if(!D.matIngresos)D.matIngresos=[];
+  var p=prevId?D.matIngresos.find(function(x){return x.id===prevId;}):null;
+  if(!p){D.matIngresos.push(reg);return reg;}
+  var pend=parseFloat(p.qty)||0,q=parseFloat(reg.qty)||0,est0=_MP_EST[p.estado]||p.estado;
+  // Llegó una parte: lo que falta sigue anotado como estaba
+  if(pend>0&&q>0&&q<pend&&_normTxt(p.unit||'u')===_normTxt(reg.unit||'u')){
+    p.qty=Math.round((pend-q)*1000)/1000;p.updatedAt=nw();
+    if(!reg.materialId&&p.materialId)reg.materialId=p.materialId;
+    if(!reg.grupo&&p.grupo)reg.grupo=p.grupo;
+    reg.previoId=p.id;
+    reg.observations=[reg.observations,'Parte del '+est0.toLowerCase()+' de '+pend+' '+(p.unit||'')+' (quedan '+p.qty+' como '+est0.toLowerCase()+')'].filter(Boolean).join(' · ');
+    D.matIngresos.push(reg);return reg;
+  }
+  ['estado','qty','unit','fecha','fechaCompra','fechaIngreso','remito','ecoId','auto','unitEsNueva','proveedor'].forEach(function(k){if(reg[k]!==undefined&&reg[k]!==null&&reg[k]!=='')p[k]=reg[k];});
+  if(!p.materialId&&reg.materialId)p.materialId=reg.materialId;
+  if(!p.grupo&&reg.grupo)p.grupo=reg.grupo;
+  if(reg.photos&&reg.photos.length)p.photos=(p.photos||[]).concat(reg.photos);
+  p.observations=[p.observations,reg.observations,'Antes: '+est0.toLowerCase()].filter(Boolean).join(' · ');
+  if(reg.estado==='ingresado'&&reg.date)p.date=reg.date;
+  p.updatedAt=nw();
+  return p;
+}
+function _ecoMatPrevRefresh(pre){
+  var box=$(pre+'_mat_prev_box');if(!box)return;
+  var sel=$(pre+'_mat_id'),mid=sel?sel.value:'';
+  var m=mid?(D.materiales||[]).find(function(x){return x.id===mid;}):null;
+  var nom=(m&&m.name)||(($(pre+'_mat_nombre')||{}).value||'').trim()||(($(pre+'_concepto')||{}).value||'').trim();
+  var h=_matPrevioSel(pre+'_mat_prev',nom,mid,null,true,'margin:0');
+  box.innerHTML=h?'<label class="fl">¿Ya estaba anotado?</label>'+h+'<div class="txxs tc3 mt-2">Si figura como a pedir, pedido o comprado, elegilo: se actualiza ese y no se duplica.</div>':'';
+  box.style.display=h?'':'none';
+}
 function _normTxt(s){
   return String(s||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/\s+/g,' ').trim();
 }
@@ -14365,8 +14447,9 @@ function rEconomia(mc,p){
   <div class="fg"><label class="fl" style="display:flex;align-items:center;gap:8px;cursor:pointer"><input type="checkbox" id="eco_doble" style="width:16px;height:16px" onchange="toggleEcoDoble()"><span>&#x1F500; Doble registro (ingreso+egreso, saldo neutro)</span></label><div id="eco_doble_info" style="display:none;font-size:11px;color:#16a34a;padding:4px 8px;margin-top:4px">Se crean 2 movimientos con mismo monto. Saldo final = 0.</div></div>
   <div class="fg" style="border-top:1px solid var(--gray-ll);padding-top:12px;margin-top:8px"><label class="fl" style="display:flex;align-items:center;gap:8px;cursor:pointer"><input type="checkbox" id="eco_es_mat" style="width:16px;height:16px" onchange="toggleEcoMatPanel()"><span>&#x1F4E6; Este egreso es un material (vincular con pesta&#xF1;a Materiales)</span></label></div>
   <div id="eco_mat_panel" style="display:none;background:#f5f3ff;border-radius:8px;padding:12px;margin-top:8px">
+    <div class="fg" id="eco_mat_prev_box" style="display:none"></div>
     <div class="fg"><label class="fl">Material del c&#xF3;mputo</label><select class="fs" id="eco_mat_id" onchange="ecoMatSelectChange()"><option value="">-- Nuevo material (escribir nombre abajo) --</option>${pf("materiales").filter(m=>!m.visitaId).map(m=>`<option value="${m.id}">${m.name} (${m.unit||"u"})</option>`).join("")}</select></div>
-    <div class="fg" id="eco_mat_nombre_wrap"><label class="fl">Nombre del material nuevo</label><input class="fi" id="eco_mat_nombre" placeholder="Ej: Cemento portland, Arena gruesa..."></div>
+    <div class="fg" id="eco_mat_nombre_wrap"><label class="fl">Nombre del material nuevo</label><input class="fi" id="eco_mat_nombre" placeholder="Ej: Cemento portland, Arena gruesa..." onchange="_ecoMatPrevRefresh('eco')"></div>
     <div class="fr"><div class="fg"><label class="fl">Cantidad *</label><input class="fi" id="eco_mat_qty" type="number" min="0" step="0.01" placeholder="0"></div><div class="fg"><label class="fl">Unidad</label><select class="fs" id="eco_mat_unit">${UNI.map(u=>`<option>${u}</option>`).join("")}</select></div></div>
     <div class="fg"><label class="fl">Estado</label><select class="fs" id="eco_mat_estado"><option value="pedido">&#x1F4CB; Pedido (a confirmar ingreso)</option><option value="ingresado" selected>&#x2713; Comprado / Ingresado</option></select></div>
   </div>
@@ -14964,6 +15047,7 @@ function ecoMatSelectChange(){
     // Material nuevo: mostrar campo nombre
     wrap.style.display='block';
   }
+  _ecoMatPrevRefresh('eco');
 }
 
 
@@ -15101,6 +15185,7 @@ function toggleEcoMatPanel(){
   const cb=$('eco_es_mat');
   const panel=$('eco_mat_panel');
   if(panel) panel.style.display=(cb&&cb.checked)?'block':'none';
+  if(cb&&cb.checked)_ecoMatPrevRefresh('eco');
 }
 
 
@@ -15160,9 +15245,11 @@ async function saveEco(){
     const _matQty=parseFloat($('eco_mat_qty')?.value||'0');
     const _matUnit=$('eco_mat_unit')?.value||'u';
     const _matNombreInput=($('eco_mat_nombre')?.value||'').trim();
-    let _matRef=_matId?D.materiales.find(m=>m.id===_matId):null;
+    const _prevId=$('eco_mat_prev')?.value||'';
+    const _prevReg=_prevId?(D.matIngresos||[]).find(i=>i.id===_prevId):null;
+    let _matRef=_matId?D.materiales.find(m=>m.id===_matId):(_prevReg&&_prevReg.materialId?D.materiales.find(m=>m.id===_prevReg.materialId):null);
     // Si es material nuevo: crearlo en D.materiales primero
-    if(!_matRef && _matNombreInput){
+    if(!_matRef && _matNombreInput && !_prevReg){
       if(!D.materiales)D.materiales=[];
       const newMat={id:uid(),projectId:S.proj,name:_matNombreInput,
         unit:_matUnit,category:'General',qty:0,computado:0,
@@ -15172,7 +15259,7 @@ async function saveEco(){
       toast('Material "'+_matNombreInput+'" creado en Materiales','var(--blue)',2500);
     }
     // Si tampoco hay nombre libre, buscar coincidencia por concepto
-    if(!_matRef){
+    if(!_matRef&&!_prevReg){
       const _clow=(concepto||'').toLowerCase();
       _matRef=pf('materiales').filter(m=>!m.visitaId).find(m=>{
         const mn=(m.name||'').toLowerCase();
@@ -15180,13 +15267,14 @@ async function saveEco(){
       })||null;
     }
     // Registrar en matIngresos con la cantidad cargada
-    const _newMiId=uid();
-    D.matIngresos.push({id:_newMiId,projectId:S.proj,
+    const _regMi=_matPrevioAplicar(_prevId,{id:uid(),projectId:S.proj,
       materialId:_matRef?.id||null,
       matNombre:_matRef?.name||_matNombreInput||concepto,
       qty:_matQty,unit:_matUnit,proveedor:_eprov,fecha:_efecha,
       observations:'Desde Economía: '+concepto,
       estado:_matEstado,ecoId:_eid,date:nw(),updatedAt:nw()});
+    if(_matEstado==='ingresado'&&!_regMi.fechaIngreso)_regMi.fechaIngreso=_efecha;
+    const _newMiId=_regMi.id;
     // Back-reference on the economia item itself (bidirectional link — badge always finds it)
     const _ecoItem=D.economia[D.economia.length-1];
     if(_ecoItem)_ecoItem.matIngresoId=_newMiId;
@@ -15367,8 +15455,9 @@ function editEco(id){
   })()}
   ${_mi?'':`<div class="fg" style="border-top:1px solid var(--gray-ll);padding-top:12px;margin-top:8px"><label class="fl" style="display:flex;align-items:center;gap:8px;cursor:pointer"><input type="checkbox" id="eeq_es_mat" style="width:16px;height:16px" onchange="toggleEEcoMatPanel()"><span>&#x1F4E6; Este movimiento es un material (vincular con Materiales)</span></label></div>
   <div id="eeq_mat_panel" style="display:none;background:#f5f3ff;border-radius:8px;padding:12px;margin-top:8px">
+    <div class="fg" id="eeq_mat_prev_box" style="display:none"></div>
     <div class="fg"><label class="fl">Material del cómputo</label><select class="fs" id="eeq_mat_id" onchange="eecoMatSelectChange()"><option value="">-- Nuevo material (escribir nombre abajo) --</option>${pf('materiales').filter(m=>!m.visitaId).map(m=>`<option value="${m.id}">${esc(m.name)} (${esc(m.unit||'u')})</option>`).join('')}</select></div>
-    <div class="fg" id="eeq_mat_nombre_wrap"><label class="fl">Nombre del material nuevo</label><input class="fi" id="eeq_mat_nombre" value="${esc(item.concepto||'')}"></div>
+    <div class="fg" id="eeq_mat_nombre_wrap"><label class="fl">Nombre del material nuevo</label><input class="fi" id="eeq_mat_nombre" value="${esc(item.concepto||'')}" onchange="_ecoMatPrevRefresh('eeq')"></div>
     <div class="fr"><div class="fg"><label class="fl">Cantidad *</label><input class="fi" id="eeq_mat_qty_new" type="number" min="0" step="0.01" placeholder="0"></div><div class="fg"><label class="fl">Unidad</label><select class="fs" id="eeq_mat_unit_new">${UNI.map(u=>`<option>${u}</option>`).join('')}</select></div></div>
     <div class="fg"><label class="fl">Estado</label><select class="fs" id="eeq_mat_estado_new"><option value="pedido">&#x1F4CB; Pedido (a confirmar ingreso)</option><option value="ingresado" selected>&#x2713; Comprado / Ingresado</option></select></div>
   </div>`}
@@ -15388,6 +15477,7 @@ function editEco(id){
 function toggleEEcoMatPanel(){
   var cb=$('eeq_es_mat'),p=$('eeq_mat_panel');
   if(p)p.style.display=(cb&&cb.checked)?'block':'none';
+  if(cb&&cb.checked)_ecoMatPrevRefresh('eeq');
 }
 function eecoMatSelectChange(){
   var sel=$('eeq_mat_id'),w=$('eeq_mat_nombre_wrap');
@@ -15395,6 +15485,7 @@ function eecoMatSelectChange(){
   var m=(D.materiales||[]).find(function(x){return x.id===(sel&&sel.value);});
   var u=$('eeq_mat_unit_new');
   if(m&&u&&m.unit)u.value=m.unit;
+  _ecoMatPrevRefresh('eeq');
 }
 /** Elimina el movimiento espejo y deja el otro como un movimiento común. */
 function quitarDobleEco(id){
@@ -15508,12 +15599,13 @@ async function saveEEco(id){
   // Vincular con Materiales desde la edición (antes sólo se podía al crearlo)
   if(!_miSync&&$('eeq_es_mat')&&$('eeq_es_mat').checked){
     var _mSel=$('eeq_mat_id')?$('eeq_mat_id').value:'';
-    var _mMat=_mSel?(D.materiales||[]).find(function(m){return m.id===_mSel;}):null;
+    var _mPrev=($('eeq_mat_prev')||{}).value||'';
+    var _mPrevReg=_mPrev?(D.matIngresos||[]).find(function(i){return i.id===_mPrev;}):null;
+    var _mMat=_mSel?(D.materiales||[]).find(function(m){return m.id===_mSel;}):(_mPrevReg&&_mPrevReg.materialId?(D.materiales||[]).find(function(m){return m.id===_mPrevReg.materialId;}):null);
     var _mQty=parseFloat(($('eeq_mat_qty_new')||{}).value||'0')||0;
     if(_mQty>0){
       if(!D.matIngresos)D.matIngresos=[];
-      var _nmi=uid();
-      D.matIngresos.push({id:_nmi,projectId:item.projectId||S.proj,
+      var _regE=_matPrevioAplicar(_mPrev,{id:uid(),projectId:item.projectId||S.proj,
         materialId:_mMat?_mMat.id:null,
         matNombre:_mMat?_mMat.name:((($('eeq_mat_nombre')||{}).value||'').trim()||item.concepto),
         qty:_mQty,unit:(($('eeq_mat_unit_new')||{}).value)||(_mMat&&_mMat.unit)||'u',
@@ -15521,8 +15613,8 @@ async function saveEEco(id){
         observations:'Desde Economía: '+item.concepto,
         estado:(($('eeq_mat_estado_new')||{}).value)||'ingresado',
         ecoId:item.id,date:nw(),updatedAt:nw()});
-      item.matIngresoId=_nmi;
-      _miSync=D.matIngresos[D.matIngresos.length-1];
+      item.matIngresoId=_regE.id;
+      _miSync=_regE;
     } else {
       toast('Poné la cantidad para vincular el material','var(--orange)',4000);
     }
@@ -21535,7 +21627,19 @@ function _foCuenta(items){var v=items.filter(function(x){return /^video\//.test(
 var _foPick=null,_foPospuesta='',_foHechos=0,_foSubiendo=false;
 // Si una pasada falla no se vuelve a intentar sola una y otra vez: se avisa por
 // qué y se espera a que el usuario toque. _foCallar: hasta cuándo no insistir.
-var _foCallar=0;
+// Se guarda en el teléfono: si no, cada vez que se abría la app volvía a intentar y a mostrar el mismo error.
+var _foCallar=(function(){try{return +localStorage.getItem('oc_fo_callar')||0;}catch(_){return 0;}})();
+function _foCallarSet(ms){_foCallar=ms?Date.now()+ms:0;try{if(ms)localStorage.setItem('oc_fo_callar',String(_foCallar));else localStorage.removeItem('oc_fo_callar');}catch(_){}}
+// El script de Google todavía no tiene el permiso para subir a Drive (hay que autorizarlo una vez en el editor)
+function _foEsPermiso(msg){return /UrlFetchApp|external_request|permiso para llamar|authorization/i.test(String(msg||''));}
+function _foPermisoFalta(){try{var t=+localStorage.getItem('oc_fo_permiso')||0;return t&&Date.now()-t<7*24*3600000;}catch(_){return false;}}
+function _foMarcarPermiso(si){try{if(si)localStorage.setItem('oc_fo_permiso',String(Date.now()));else localStorage.removeItem('oc_fo_permiso');}catch(_){}}
+function _foAvisoPermiso(n){
+  return '<div class="ts" style="padding:6px;line-height:1.5"><b>'+n+' esperando subir a Drive.</b><br>Quedaron en este teléfono, no se pierden.<br><br>El servidor de Google de la app necesita un permiso que todavía no se aceptó. Se da una sola vez, desde la computadora: en el editor del script elegí la función <b>autorizarPermisos</b>, tocá <b>Ejecutar</b> y aceptá los permisos.<br><br>Mientras tanto podés subirlas conectando tu cuenta de Google.</div>'
+    +'<button class="btn btn-p btn-w mt-8" style="background:#16a34a" onclick="_foSubirPendientes(true)">Conectar con Google y subir</button>'
+    +'<button class="btn btn-sec btn-w mt-8" onclick="_foMarcarPermiso(false);_foSubirPendientes()">Ya lo autoricé: probar de nuevo</button>'
+    +'<button class="btn btn-g btn-w mt-8" onclick="_foCallarSet(7*24*3600000);_foCerrar()">Más tarde</button>';
+}
 // El servidor de Google (script) puede estar en una versión anterior que no sabe
 // recibir fotos: se recuerda unas horas para no chocar de nuevo con lo mismo.
 function _foScriptViejo(){try{var t=+localStorage.getItem('oc_fo_script_viejo')||0;return t&&Date.now()-t<12*3600000;}catch(_){return false;}}
@@ -21543,7 +21647,7 @@ function _foMarcarScriptViejo(si){try{if(si)localStorage.setItem('oc_fo_script_v
 function _foEsScriptViejo(msg){return /acci[oó]n desconocida/i.test(String(msg||''));}
 function _foAvisoScriptViejo(n){
   return '<div class="ts" style="padding:6px;line-height:1.5"><b>'+n+' esperando subir a Drive.</b><br>El servidor de Google de la app quedó en una versión anterior y todavía no recibe fotos. Están guardadas en este teléfono, no se pierden.<br><br>Para subirlas ahora, conectá tu cuenta de Google. Para que suban solas, hay que pegar el script nuevo una vez desde la computadora.</div>'
-    +'<button class="btn btn-p btn-w mt-8" style="background:#16a34a" onclick="_foSubirPendientes(true)">Conectar con Google y subir</button><button class="btn btn-g btn-w mt-8" onclick="_foCallar=Date.now()+1800000;_foCerrar()">Más tarde</button>';
+    +'<button class="btn btn-p btn-w mt-8" style="background:#16a34a" onclick="_foSubirPendientes(true)">Conectar con Google y subir</button><button class="btn btn-g btn-w mt-8" onclick="_foCallarSet(1800000);_foCerrar()">Más tarde</button>';
 }
 function _foMini(x,url){
   return url?'<img src="'+url+'" loading="lazy" decoding="async" style="width:58px;height:58px;object-fit:cover;border-radius:8px;display:block">'
@@ -21711,12 +21815,14 @@ async function _foProcesarImpl(){
       if(!navigator.onLine){_foHechos++;break;}
       // El servidor no conoce la acción: las demás van a fallar igual, no se insiste
       if(_foEsScriptViejo(ultErr)){_foMarcarScriptViejo(true);_foHechos++;break;}
+      if(_foEsPermiso(ultErr)){_foMarcarPermiso(true);_foHechos++;break;}
     }
     _foHechos++;
   }
   _foSubiendo=false;
   var fal=items.length-ok-rep,ids=Object.keys(obras);
-  if(fal)_foCallar=Date.now()+1800000;
+  if(fal)_foCallarSet(_foEsPermiso(ultErr)?7*24*3600000:1800000);else{_foCallarSet(0);if(ok)_foMarcarPermiso(false);}
+  if(fal&&_foEsPermiso(ultErr)&&document.getElementById('foRes')){_foCerrarDlg();_foOverlay(_foAvisoPermiso(_foCuenta(items.slice(ok+rep))));return;}
   if(fal&&_foEsScriptViejo(ultErr)&&document.getElementById('foRes')){_foCerrarDlg();_foOverlay(_foAvisoScriptViejo(_foCuenta(items.slice(ok+rep))));return;}
   var nom=ids.length===1?esc(_foNombreObraVisible(ids[0])):ids.length+' obras';
   var titulo=ok?ok+(ok===1?' archivo guardado':' archivos guardados')+' en '+nom:'Nada nuevo para guardar';
@@ -21747,6 +21853,7 @@ async function _foMirarCola(){
   var sin=cola.filter(function(x){return !x.pid;}),ov=$('foOv');
   if(sin.length){if(_foFirma(sin)===_foPospuesta)return;if(!ov||ov.getAttribute('data-firma')!==_foFirma(sin))_foMostrarElegir(sin);return;}
   if(cola.length&&!ov&&Date.now()>_foCallar)_foRevisar();
+  else if(cola.length&&!ov&&_foPermisoFalta()&&!window._foAvisoDado){window._foAvisoDado=1;toast(_foCuenta(cola)+' esperando subir: falta aceptar un permiso del script de Google. Tocá «Fotos» para ver cómo.','var(--orange)',6000);}
 }
 var _foEsperas=[];
 function _foAlVolver(){
@@ -21761,12 +21868,13 @@ async function _foRevisar(prefer){
   if(sin.length){if(!prefer&&_foFirma(sin)===_foPospuesta)return;_foMostrarElegir(sin,prefer);return;}
   if(!con.length)return;
   if(_foScript()&&_foScriptViejo()){_foOverlay(_foAvisoScriptViejo(_foCuenta(con)));return;}
+  if(_foScript()&&_foPermisoFalta()&&!_foTokenOk()){_foOverlay(_foAvisoPermiso(_foCuenta(con)));return;}
   if(_foPuede())_foProcesar();
-  else _foOverlay('<div class="ts" style="padding:6px;line-height:1.5"><b>'+_foCuenta(con)+' esperando subir a Drive.</b></div><button class="btn btn-p btn-w mt-8" onclick="_foSubirPendientes()">Subir ahora</button><button class="btn btn-g btn-w mt-8" onclick="_foCallar=Date.now()+1800000;_foCerrar()">Más tarde</button>');
+  else _foOverlay('<div class="ts" style="padding:6px;line-height:1.5"><b>'+_foCuenta(con)+' esperando subir a Drive.</b></div><button class="btn btn-p btn-w mt-8" onclick="_foSubirPendientes()">Subir ahora</button><button class="btn btn-g btn-w mt-8" onclick="_foCallarSet(1800000);_foCerrar()">Más tarde</button>');
 }
 async function _foSubirPendientes(conGoogle){
   _foOverlay('<div class="ts tac" style="padding:18px">Conectando con Drive…</div>');
-  _foCallar=0;
+  _foCallarSet(0);
   // conGoogle: el script no sirve para esto, hace falta la sesión de Google
   if(conGoogle?(_foTokenOk()||await _foAuth()):(_foPuede()||await _foAuth()))_foProcesar();
   else _foOverlay('<div class="ts" style="padding:6px">No pude conectarme con Drive. Probá de nuevo más tarde.</div><button class="btn btn-p btn-w mt-8" onclick="_foCerrar()">Entendido</button>');
