@@ -1383,8 +1383,18 @@ var tipoLabels={checklist:'✅ Checklist',tarea:'📋 Tarea',nota:'📝 Nota',ma
 var _CHAT_KEY='oc_chat_'+(P.get('token')||'anon');
 var CHAT={pend:{},seen:{},like:{}};
 try{CHAT=Object.assign(CHAT,JSON.parse(localStorage.getItem(_CHAT_KEY)||'{}')||{});}catch(_){}
-var CHAT_ADJ={};
-function _guardarChat(){try{localStorage.setItem(_CHAT_KEY,JSON.stringify(CHAT));}catch(_){}}
+var CHAT_ADJ={},CHAT_ADJA={};
+var _CHAT_ARCH_MAX=8*1024*1024,_CHAT_ARCH_ACC='application/pdf,.pdf,.doc,.docx,.xls,.xlsx,.csv,.txt,.dwg,.dxf,.skp,.zip';
+function _guardarChat(){try{localStorage.setItem(_CHAT_KEY,JSON.stringify(CHAT,function(k,v){return (k==='u'&&typeof v==='string'&&v.indexOf('data:')===0)?undefined:v;}));}catch(_){}}
+function _chatArchHtml(c){
+  var l=(c.archivos||[]).filter(function(a){return a&&a.n;});if(!l.length)return '';
+  var st='display:flex;align-items:center;gap:6px;background:#fff;border:1px solid #cbd5e1;border-radius:9px;padding:6px 9px;font-size:13px;font-weight:600;color:#0f172a;text-decoration:none;max-width:230px';
+  return '<div style="display:flex;flex-direction:column;gap:4px;margin-top:4px">'+l.map(function(a){
+    var nm='<span>📎</span><span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+esc(a.n)+'</span>';
+    if(typeof a.u==='string'&&a.u.indexOf('https://')===0)return '<a href="'+esc(a.u)+'" target="_blank" rel="noopener" onclick="event.stopPropagation()" style="'+st+'">'+nm+'</a>';
+    return '<span style="'+st+'">'+nm+(c._pend&&!c._enviado&&!a.u?'<span style="font-size:10px;color:#b45309;white-space:nowrap">no salió</span>':'')+'</span>';
+  }).join('')+'</div>';
+}
 function _chatAplica(m){return m&&(m.tipo==='tarea'||!!m.comentarioId||!!m.movimientoId||!!m.matId||!!m.ojo||(m.chat||[]).length>0);}
 function _chatCerradoF(m){return !!(m&&(m.chatCerrado||_resuelto(m)));}
 // Lo del servidor + lo propio que todavía no aparece ahí
@@ -1426,25 +1436,30 @@ function _chatHtml(m){
         +(c.prop?'<div style="display:inline-block;font-size:10px;font-weight:800;border-radius:8px;padding:1px 7px;margin:1px 0 3px;background:'+(c.propEst==='a'?'#dcfce7':c.propEst==='r'?'#f1f5f9':'#fef3c7')+';color:'+(c.propEst==='a'?'#166534':c.propEst==='r'?'#475569':'#92400e')+'">✏️ Pedido de cambio · '+(c.propEst==='a'?'✓ el estudio lo aplicó':c.propEst==='r'?'✕ no se aplicó':'⏳ lo revisa el estudio')+'</div>':'')
         +(c.texto?'<div style="font-size:13px;white-space:pre-wrap;line-height:1.4">'+esc(c.texto)+'</div>':'')
         +((c.fotos||[]).length?'<div style="display:flex;flex-wrap:wrap;gap:4px;margin-top:4px">'+c.fotos.map(function(u){return '<img src="'+esc(u)+'" onclick="event.stopPropagation();window.open(this.src,\'_blank\')" style="width:84px;height:84px;object-fit:cover;border-radius:8px">';}).join('')+'</div>':'')
+        +_chatArchHtml(c)
+        +(c._pend&&c._falloArch?'<div style="font-size:11px;color:#b45309;font-weight:700;margin-top:3px">⚠ El archivo no llegó a salir. Borrá este mensaje y adjuntalo de nuevo.</div>':'')
         +'<div style="font-size:9px;color:#94a3b8;text-align:right;margin-top:2px">'+cuando+(c._pend?(c._enviado?' · enviado':' · ⏳ sin enviar'):'')+(mio&&!cerrado?' <button onclick="event.stopPropagation();chatBorrar(\''+m.id+'\',\''+c.id+'\')" title="Borrar mensaje" style="border:none;background:none;font-size:11px;cursor:pointer;padding:0 0 0 4px">🗑</button>':'')+'</div></div>'
         +((likeYo||likeEst)?'<div title="Reacciones" style="font-size:13px;margin-top:-6px;'+(mio?'margin-right:8px':'margin-left:8px')+';background:#fff;border:1px solid #e2e8f0;border-radius:10px;padding:0 6px;line-height:20px">'+_rx+'</div>':'')
         +'</div>';
     });
     if(!cerrado)h+='<div style="font-size:9px;color:#94a3b8;text-align:center;margin:2px 0">Mantené apretado un mensaje para reaccionar 👍❤️👏 o responderlo ↩</div>';
   } else if(!cerrado){
-    h+='<div style="font-size:11px;color:#64748b;padding:4px 0">Podés escribirle al estudio sobre esto, mandar fotos o un dibujo.</div>';
+    h+='<div style="font-size:11px;color:#64748b;padding:4px 0">Podés escribirle al estudio sobre esto, mandar fotos, un archivo o un dibujo.</div>';
   }
   if(cerrado){
     h+='<div style="font-size:11px;color:#16a34a;font-weight:700;text-align:center;padding:4px">✓ Completado — conversación cerrada</div>';
   } else {
     var adj=CHAT_ADJ[m.id]||[];
     if(adj.length)h+='<div style="display:flex;flex-wrap:wrap;gap:6px;margin:6px 0">'+adj.map(function(u,i){return '<div style="position:relative"><img src="'+esc(u)+'" style="width:52px;height:52px;object-fit:cover;border-radius:8px"><button onclick="CHAT_ADJ[\''+m.id+'\'].splice('+i+',1);renderBandeja()" style="position:absolute;top:-6px;right:-6px;border:none;background:#dc2626;color:#fff;border-radius:50%;width:18px;height:18px;font-size:10px">✕</button></div>';}).join('')+'</div>';
+    var adjA=CHAT_ADJA[m.id]||[];
+    if(adjA.length)h+='<div style="display:flex;flex-wrap:wrap;gap:6px;margin:6px 0">'+adjA.map(function(a,i){return '<span style="display:inline-flex;align-items:center;gap:6px;background:#fff;border:1px solid #cbd5e1;border-radius:9px;padding:5px 8px;font-size:12px;font-weight:600;max-width:100%"><span>📎</span><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:180px">'+esc(a.n)+'</span><button onclick="_guardarBorradorChat(\''+m.id+'\');CHAT_ADJA[\''+m.id+'\'].splice('+i+',1);renderBandeja();_restaurarBorradorChat(\''+m.id+'\')" style="border:none;background:none;color:#dc2626;font-size:13px;padding:0 2px">✕</button></span>';}).join('')+'</div>';
     if(CHAT_RESP[m.id])h+='<div style="display:flex;align-items:center;gap:6px;margin-top:6px"><div style="flex:1;min-width:0">'+_citaHtml(CHAT_RESP[m.id])+'</div><button onclick="_guardarBorradorChat(\''+m.id+'\');delete CHAT_RESP[\''+m.id+'\'];renderBandeja();_restaurarBorradorChat(\''+m.id+'\')" style="border:none;background:#f1f5f9;border-radius:50%;width:28px;height:28px;cursor:pointer;flex-shrink:0">✕</button></div>';
     var _prop=!!CHAT_PROP[m.id],_esProp=!!_moDatos()&&!_moPrev;
     if(_prop)h+='<div style="background:#fef3c7;border:1px solid #fcd34d;border-radius:8px;padding:7px 9px;margin-top:6px;font-size:12px;color:#92400e;line-height:1.4"><b>✏️ Pedido de cambio.</b> Contá qué habría que corregir o agregar. No se cambia solo: el estudio lo revisa y lo aplica si corresponde. <a onclick="_chatPropTog(\''+m.id+'\')" style="text-decoration:underline;cursor:pointer;font-weight:700">Cancelar</a></div>';
     h+='<textarea id="chtx_'+m.id+'" class="ft" rows="2" placeholder="'+(_prop?'¿Qué habría que cambiar?':'Escribí tu mensaje…')+'" style="margin:6px 0;font-size:13px;min-height:44px"></textarea>';
     h+='<div style="display:flex;gap:5px">'
       +'<label style="flex:1;padding:9px 0;text-align:center;background:#fff;border:1px solid #cbd5e1;border-radius:8px;font-size:15px;cursor:pointer">📷<input type="file" accept="image/*" multiple style="display:none" onchange="chatFotos(\''+m.id+'\',this)"></label>'
+      +'<label title="Archivo: PDF, planilla, plano (hasta 8 MB)" style="flex:1;padding:9px 0;text-align:center;background:#fff;border:1px solid #cbd5e1;border-radius:8px;font-size:15px;cursor:pointer">📎<input type="file" accept="'+_CHAT_ARCH_ACC+'" multiple style="display:none" onchange="chatArchivos(\''+m.id+'\',this)"></label>'
       +'<button onclick="chatDibujo(\''+m.id+'\')" style="flex:1;padding:9px 0;background:#fff;border:1px solid #cbd5e1;border-radius:8px;font-size:15px;cursor:pointer">✏️</button>'
       +'<button onclick="chatEnviar(\''+m.id+'\')" style="flex:2;padding:9px 0;background:'+(_prop?'#b45309':'#0d9488')+';color:#fff;border:none;border-radius:8px;font-size:13px;font-weight:700;cursor:pointer">'+(_prop?'Pedir el cambio ➤':'Enviar ➤')+'</button>'
       +'</div>';
@@ -1547,17 +1562,32 @@ async function chatFotos(msgId,input){
   }
   renderBandeja();_restaurarBorradorChat(msgId);
 }
+async function chatArchivos(msgId,input){
+  var files=Array.from((input&&input.files)||[]),fotos=[];
+  _guardarBorradorChat(msgId);
+  for(var i=0;i<files.length;i++){
+    var fl=files[i];
+    if(String(fl.type).indexOf('image/')===0){fotos.push(fl);continue;}
+    if(fl.size>_CHAT_ARCH_MAX){_avisoCorto('«'+fl.name+'» pesa más de 8 MB: no se puede mandar por acá');continue;}
+    var du=await new Promise(function(res){var r=new FileReader();r.onload=function(e){res(e.target.result);};r.onerror=function(){res(null);};r.readAsDataURL(fl);});
+    if(!du)continue;
+    (CHAT_ADJA[msgId]=CHAT_ADJA[msgId]||[]).push({n:String(fl.name||'archivo').slice(0,120),t:String(fl.type||'').slice(0,80),u:du});
+  }
+  if(fotos.length){await chatFotos(msgId,{files:fotos});return;}
+  renderBandeja();_restaurarBorradorChat(msgId);
+}
 var _chatBorr={};
 function _guardarBorradorChat(id){var t=$('chtx_'+id);if(t)_chatBorr[id]=t.value;}
 function _restaurarBorradorChat(id){var t=$('chtx_'+id);if(t&&_chatBorr[id])t.value=_chatBorr[id];}
 function chatEnviar(msgId){
-  var t=$('chtx_'+msgId),tx=((t&&t.value)||'').trim(),adj=(CHAT_ADJ[msgId]||[]).slice();
-  if(!tx&&!adj.length){_avisoCorto('Escribí algo o agregá una foto');return;}
+  var t=$('chtx_'+msgId),tx=((t&&t.value)||'').trim(),adj=(CHAT_ADJ[msgId]||[]).slice(),adjA=(CHAT_ADJA[msgId]||[]).slice();
+  if(!tx&&!adj.length&&!adjA.length){_avisoCorto('Escribí algo o agregá una foto o un archivo');return;}
   var c={id:'c'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),texto:tx,fotos:adj,ts:new Date().toISOString()};
+  if(adjA.length)c.archivos=adjA;
   if(CHAT_RESP[msgId]){c.resp=CHAT_RESP[msgId];delete CHAT_RESP[msgId];}
   if(CHAT_PROP[msgId]){if(!tx){_avisoCorto('Escribí qué habría que cambiar');return;}c.prop=1;delete CHAT_PROP[msgId];}
   (CHAT.pend[msgId]=CHAT.pend[msgId]||[]).push(c);_guardarChat();
-  CHAT_ADJ[msgId]=[];_chatBorr[msgId]='';if(t)t.value='';
+  CHAT_ADJ[msgId]=[];CHAT_ADJA[msgId]=[];_chatBorr[msgId]='';if(t)t.value='';
   renderBandeja();
   _chatMandar();
 }
@@ -1572,7 +1602,11 @@ function _chatMandar(){
   if(!API_URL){_avisoCorto('Sin servidor: el mensaje queda guardado');return Promise.resolve(false);}
   if(_chatEnviando)return Promise.resolve(false);
   var chat=[],likes=[];
-  Object.keys(CHAT.pend).forEach(function(mid){(CHAT.pend[mid]||[]).forEach(function(c){if(!c._enviado)chat.push({msgId:mid,id:c.id,texto:c.texto,fotos:c.fotos,ts:c.ts,resp:c.resp||null,prop:c.prop?1:0});});});
+  Object.keys(CHAT.pend).forEach(function(mid){(CHAT.pend[mid]||[]).forEach(function(c){if(c._enviado)return;
+    // Un archivo pendiente vive sólo en memoria: si se recargó la página antes de salir, ya no está
+    var arch=(c.archivos||[]).filter(function(a){return a&&a.n&&typeof a.u==='string'&&a.u.indexOf('data:')===0;});
+    if((c.archivos||[]).length&&!arch.length&&!c.texto&&!(c.fotos||[]).length){c._falloArch=true;return;}
+    chat.push({msgId:mid,id:c.id,texto:c.texto,fotos:c.fotos,archivos:arch,ts:c.ts,resp:c.resp||null,prop:c.prop?1:0});});});
   Object.keys(CHAT.likePend||{}).forEach(function(mid){likes.push({msgId:mid,on:!!CHAT.likePend[mid],ts:new Date().toISOString()});});
   var borrar=(CHAT.borrarPend||[]).slice();
   var reacciones=Object.keys(CHAT.reacPend||{}).map(function(cid){return {msgId:CHAT.reacPend[cid].msgId,id:cid,on:!!CHAT.reacPend[cid].on,emoji:CHAT.reacPend[cid].emoji||'👍',ts:new Date().toISOString()};});
@@ -1582,7 +1616,7 @@ function _chatMandar(){
   return _postServidor(payload).then(function(r){
     _chatEnviando=false;
     if(r&&r.ok){
-      chat.forEach(function(x){(CHAT.pend[x.msgId]||[]).forEach(function(c){if(c.id===x.id){c._enviado=true;c.fotos=[];}});});
+      chat.forEach(function(x){(CHAT.pend[x.msgId]||[]).forEach(function(c){if(c.id===x.id){c._enviado=true;c.fotos=[];if(c.archivos)c.archivos=c.archivos.map(function(a){return {n:a.n,t:a.t};});}});});
       likes.forEach(function(x){if(CHAT.likePend)delete CHAT.likePend[x.msgId];});
       CHAT.borrarPend=(CHAT.borrarPend||[]).filter(function(b){return !borrar.some(function(x){return x.id===b.id;});});
       reacciones.forEach(function(x){if(CHAT.reacPend)delete CHAT.reacPend[x.id];});
