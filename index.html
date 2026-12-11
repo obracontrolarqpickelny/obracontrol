@@ -2912,7 +2912,7 @@ const _UI_KEYS=[
   // Pantalla Hoy
   'hoyOculto','hoyMio','hoyAb_urgentes','hoyAb_proximos','hoyTodo_vencido','hoyTodo_hoy','hoyTodo_alertas','hoyTodo_bandeja','hoyTodo_urgentes','hoyTodo_proximos','hoyTodo_pres','avOpen','matCompMin','infPara','infSecc','infDesde','infHasta','infFotos','notasVista','notasVerHechas','compFotos','compFormato','matFiltrosOpen','docBuscar','docFiltrosOpen','visBuscar','visEstado','visOrden','visFiltrosOpen','ecoMesesOpen','ecoFiltrosOpen','ecoRubroFilter','ecoItemFilter','ecoFechaDesde','ecoFechaHasta',
   // Grupos de materiales plegados, alertas resueltas, obras cerradas del inicio
-  'matGrupoCollapsed','alertResOpen','verCerradas','matPdfSinComp','matPdfHist',
+  'matGrupoCollapsed','alertResOpen','verCerradas','matPdfSinComp','matPdfHist','matPdfAPedir','matPdfPedidos',
   // Bandeja y carpeta de colaboradores
   'bandejaTab','bandejaSearch','carpetaSort','carpetaFilter',
   // Obra y pestaña en las que quedó la app
@@ -7004,92 +7004,153 @@ function exportVisitaPDF(vid){
 // Antes de generar, si hay ingresados sin cómputo se pregunta si incluirlos (la
 // elección se recuerda). Sin ninguno, sale directo como siempre.
 function abrirPdfMateriales(){
-  var nSc=_cMateriales(S.proj).sinComp.length;
+  var est=function(e){return pf('matIngresos').filter(function(i){return i.estado===e;}).length;};
+  var nAp=est('a_pedir'),nPe=est('pedido'),nCo=est('comprado');
   var nHi=pf('matIngresos').filter(function(i){return i.estado==='ingresado'||!i.estado;}).length;
+  var nSc=_cMateriales(S.proj).sinComp.length,nCc=pf('materiales').filter(function(m){return !m.visitaId;}).length;
   var old=document.getElementById('pdfMatM');if(old)old.remove();
   var d=document.createElement('div');d.className='mo open';d.id='pdfMatM';
   var chk=function(id,on,txt){return '<label class="fl" style="display:flex;align-items:center;gap:8px;cursor:pointer;margin-bottom:8px"><input type="checkbox" id="'+id+'" style="width:16px;height:16px"'+(on?' checked':'')+'> '+txt+'</label>';};
+  var fijo=function(txt){return '<div class="fl" style="display:flex;align-items:center;gap:8px;margin-bottom:6px;color:var(--text2)"><span style="width:16px;text-align:center;color:var(--green);font-weight:800">✓</span> '+txt+'</div>';};
   d.innerHTML='<div class="mo-c" style="max-width:400px"><div class="mo-h"><h3 style="color:var(--purple)">📄 PDF de materiales</h3><button class="tbtn" onclick="document.getElementById(\'pdfMatM\').remove()">'+I.x+'</button></div>'
-    +(nSc?chk('pdfMat_sc',S.matPdfSinComp!==false,'Incluir materiales ingresados sin cómputo ('+nSc+'), con fecha de ingreso'):'')
-    +(nHi?chk('pdfMat_hi',!!S.matPdfHist,'Incluir historial de ingresos ('+nHi+'): fechas, proveedor, remito y notas'):'')
-    +'<div class="txxs tc3 mb-12">Van en tablas aparte, debajo de los computados.</div>'
-    +'<button class="btn btn-w" style="background:#dc2626;color:#fff" onclick="_generarPdfMateriales()">Generar PDF</button></div>';
+    +'<div class="txxs tc3 mb-6" style="text-transform:uppercase;letter-spacing:.5px;font-weight:700">Van siempre</div>'
+    +fijo('Ingresados con cómputo ('+nCc+')')+fijo('Ingresados sin cómputo ('+nSc+')')+fijo('Comprados ('+nCo+')')
+    +'<div class="txxs tc3 mb-6 mt-10" style="text-transform:uppercase;letter-spacing:.5px;font-weight:700">Si querés, sumá</div>'
+    +chk('pdfMat_ap',!!S.matPdfAPedir,'A pedir ('+nAp+')')
+    +chk('pdfMat_pe',!!S.matPdfPedidos,'Pedidos ('+nPe+')')
+    +chk('pdfMat_hi',!!S.matPdfHist,'Historial de ingresos ('+nHi+'): cada entrega con su fecha, proveedor y remito')
+    +'<button class="btn btn-w mt-6" style="background:#dc2626;color:#fff" onclick="_generarPdfMateriales()">Generar PDF</button></div>';
   document.body.appendChild(d);
 }
 function _generarPdfMateriales(){
-  var sc=document.getElementById('pdfMat_sc'),hi=document.getElementById('pdfMat_hi');
-  if(sc)S.matPdfSinComp=sc.checked;if(hi)S.matPdfHist=hi.checked;saveUIState();
+  var g=function(id){var e=document.getElementById(id);return !!(e&&e.checked);};
+  S.matPdfAPedir=g('pdfMat_ap');S.matPdfPedidos=g('pdfMat_pe');S.matPdfHist=g('pdfMat_hi');saveUIState();
   var m=document.getElementById('pdfMatM');if(m)m.remove();
-  exportMatPDF(!!(sc&&sc.checked),!!(hi&&hi.checked));
+  exportMatPDF({aPedir:S.matPdfAPedir,pedidos:S.matPdfPedidos,hist:S.matPdfHist});
 }
-function exportMatPDF(incluirSinComp,incluirHist){
-  try{
-
-  const p=D.projects.find(x=>x.id===S.proj);
-  const items=pf('materiales');const ings=pf('matIngresos');
-  const cats={};items.forEach(m=>{
-    const cat=m.category||'General';if(!cats[cat])cats[cat]=[];
-    const totalIng=ings.filter(i=>i.materialId===m.id&&(i.estado==='ingresado'||!i.estado)).reduce((s,i)=>s+_qtyEq(m,i),0);
-    const comp=m.computado||0;const pct=comp>0?Math.round(totalIng/comp*100):0;
-    cats[cat].push({...m,totalIng,pct});
+// PDF de materiales, con el mismo formato que el de Economía. Siempre lleva los
+// ingresados (con y sin cómputo) y los comprados; a pedir, pedidos e historial son optativos.
+function _matPdfHtml(opt){
+  opt=opt||{};
+  var p=D.projects.find(function(x){return x.id===S.proj;});
+  var ings=pf('matIngresos'),esIng=function(i){return i.estado==='ingresado'||!i.estado;};
+  var nq=function(n){n=Math.round((parseFloat(n)||0)*100)/100;return n.toLocaleString('es-AR',{maximumFractionDigits:2});};
+  var fF=function(f){return f?fmt(String(f).slice(0,10)):'';};
+  var td_='padding:3px 5px;border-bottom:1px solid #eee;font-size:7.5pt;vertical-align:top';
+  var c=function(html,extra){return '<td style="'+td_+(extra?';'+extra:'')+'">'+html+'</td>';};
+  var gris=function(t){return t?'<br><span style="color:#94a3b8;font-size:6.5pt">'+t+'</span>':'';};
+  var sec=function(tit,n,sub){return '<h2 style="font-size:9pt;color:#0891b2;border-bottom:1px solid #e5e7eb;padding-bottom:3px;margin:16px 0 6px;text-transform:uppercase;letter-spacing:.5px;page-break-after:avoid">'+tit+' <span style="color:#64748b;font-weight:400">('+n+')</span>'+(sub?' <span style="color:#94a3b8;font-weight:400;text-transform:none;letter-spacing:0;font-size:7.5pt">· '+sub+'</span>':'')+'</h2>';};
+  var vacio=function(t){return '<p style="font-size:7.5pt;color:#94a3b8;margin:0 0 6px">'+t+'</p>';};
+  var cols=function(w){return '<colgroup>'+w.map(function(x){return '<col'+(x?' style="width:'+x+'"':'')+'>';}).join('')+'</colgroup>';};
+  var nomDe=function(i){var m=i.materialId?(D.materiales||[]).find(function(x){return x.id===i.materialId;}):null;return {m:m,nom:(m&&m.name)||i.matNombre||'Sin nombre',u:i.unit||(m&&m.unit)||''};};
+  // 1. Ingresados con cómputo, por rubro
+  var mats=pf('materiales').filter(function(m){return !m.visitaId;});
+  var cats={};mats.forEach(function(m){
+    var k=m.category||'General';
+    var tot=ings.filter(function(i){return i.materialId===m.id&&esIng(i);}).reduce(function(s,i){return s+_qtyEq(m,i);},0);
+    var comp=parseFloat(m.computado)||0;
+    (cats[k]=cats[k]||[]).push({m:m,tot:tot,comp:comp,pct:comp>0?Math.round(tot/comp*100):null});
   });
-  const rows=Object.entries(cats).map(([cat,mats])=>`<tr><td colspan="5" style="background:#f3f4f6;font-weight:700;color:#7c3aed;padding:4px 5px;font-size:7.5pt">${cat}</td></tr>`+mats.map(m=>{
-    const col=m.computado&&m.pct>=100?'#16a34a':m.pct>=80?'#ea580c':'#3b82f6';
-    return `<tr><td style="padding:3px 4px;border-bottom:1px solid #eee;font-size:7.5pt">${m.name}</td><td style="padding:3px 4px;border-bottom:1px solid #eee;text-align:center;font-size:7.5pt">${m.computado||0} ${m.unit||''}</td><td style="padding:3px 4px;border-bottom:1px solid #eee;text-align:center;color:#3b82f6;font-size:7.5pt">${m.totalIng}</td><td style="padding:3px 4px;border-bottom:1px solid #eee;text-align:center;color:#ea580c;font-size:7.5pt">${Math.max((m.computado||0)-m.totalIng,0)}</td><td style="padding:3px 4px;border-bottom:1px solid #eee;text-align:center;font-weight:700;color:${col};font-size:7.5pt">${m.computado?m.pct+'%':'-'}</td></tr>`;
-  }).join('')).join('');
-  let _scHtml='';
-  const _fF=function(f){return f?fmt(String(f).slice(0,10)):'';};
-  if(incluirSinComp){
-    // Agrupado igual que la sección de la app (nombre + unidad), con las fechas de ingreso.
-    const _g={};
-    _sinCompItems().forEach(function(i){
-      const nom=(i.matNombre||'Sin nombre').trim(),k=_normTxt(nom)+'|'+(i.unit||'u');
-      if(!_g[k])_g[k]={nombre:nom,unit:i.unit||'u',qty:0,provs:{},fechas:[]};
-      _g[k].qty+=parseFloat(i.qty)||0;if(i.proveedor)_g[k].provs[i.proveedor]=1;
-      const f=String(i.fechaIngreso||i.fecha||i.date||'').slice(0,10);if(f)_g[k].fechas.push(f);
+  var h1=sec('Ingresados con cómputo',mats.length);
+  if(!mats.length)h1+=vacio('No hay materiales computados.');
+  else{
+    h1+='<table style="table-layout:fixed">'+cols(['','70pt','70pt','70pt','92pt'])+'<tr><th>Material</th><th class="r">Computado</th><th class="r">Ingresado</th><th class="r">Falta</th><th class="r">Avance</th></tr>';
+    Object.keys(cats).sort(function(a,b){return a.localeCompare(b,'es',{sensitivity:'base'});}).forEach(function(k){
+      h1+='<tr><td colspan="5" style="background:#f1f5f9;font-weight:700;color:#0e7490;padding:3px 5px;font-size:7.5pt">'+esc(k)+'</td></tr>';
+      cats[k].sort(function(a,b){return String(a.m.name||'').localeCompare(String(b.m.name||''),'es',{sensitivity:'base'});}).forEach(function(x){
+        var u=' <span style="color:#94a3b8">'+esc(x.m.unit||'')+'</span>';
+        var col=x.pct===null?'#94a3b8':x.pct>=100?'#16a34a':x.pct>=80?'#ea580c':'#0891b2';
+        var barra=x.pct===null?'<span style="color:#94a3b8">sin cómputo</span>':'<span style="display:inline-block;width:44pt;height:5pt;background:#e5e7eb;border-radius:3pt;vertical-align:middle;margin-right:5pt;overflow:hidden"><span style="display:block;height:5pt;width:'+Math.min(x.pct,100)+'%;background:'+col+'"></span></span><b style="color:'+col+'">'+x.pct+'%</b>';
+        var falta=Math.max(x.comp-x.tot,0);
+        h1+='<tr>'+c(esc(x.m.name||''))+c(x.comp?nq(x.comp)+u:'<span style="color:#cbd5e1">–</span>','text-align:right;padding-right:12px')+c('<b>'+nq(x.tot)+'</b>'+u,'text-align:right;padding-right:12px')+c(x.comp?(falta>0?'<span style="color:#ea580c">'+nq(falta)+'</span>'+u:'<span style="color:#16a34a">✓</span>'):'<span style="color:#cbd5e1">–</span>','text-align:right;padding-right:12px')+c(barra,'text-align:right;white-space:nowrap')+'</tr>';
+      });
     });
-    const _sc=Object.values(_g).sort(function(a,b){return a.nombre.localeCompare(b.nombre,'es',{sensitivity:'base'});});
-    if(_sc.length){
-      _scHtml='<h1 style="margin-top:18px;font-size:10pt">Ingresados sin cómputo ('+_sc.length+')</h1>'
-        +'<table><tr><th>Material</th><th>Ingresado</th><th>Fecha de ingreso</th><th style="text-align:left">Proveedores</th></tr>'
-        +_sc.map(function(x){
-          const fs_=x.fechas.slice().sort();
-          const fTxt=!fs_.length?'-':(fs_.length===1||fs_[0]===fs_[fs_.length-1])?_fF(fs_[0])+(fs_.length>1?' ('+fs_.length+' ingresos)':''):_fF(fs_[0])+' → '+_fF(fs_[fs_.length-1])+' ('+fs_.length+' ingresos)';
-          return '<tr><td style="">'+esc(x.nombre)+'</td><td style=";text-align:center;color:#3b82f6">'+(Math.round(x.qty*100)/100)+' '+esc(x.unit)+'</td><td style=";text-align:center;white-space:nowrap">'+fTxt+'</td><td style="">'+esc(Object.keys(x.provs).join(', '))+'</td></tr>';
-        }).join('')
-        +'</table>';
-    }
+    h1+='</table>';
   }
-  // Historial de ingresos de todos los materiales (computados y sin cómputo), en orden de fecha.
-  let _histHtml='';
-  if(incluirHist){
-    const _hi=ings.filter(function(i){return i.estado==='ingresado'||!i.estado;}).slice()
-      .sort(function(a,b){return String(a.fechaIngreso||a.fecha||a.date||'').localeCompare(String(b.fechaIngreso||b.fecha||b.date||''));});
-    if(_hi.length){
-      _histHtml='<h1 style="margin-top:18px;font-size:10pt">Historial de ingresos ('+_hi.length+')</h1>'
-        +'<table><tr><th>Fecha</th><th style="text-align:left">Material</th><th>Cantidad</th><th style="text-align:left">Proveedor / Remito</th><th style="text-align:left">Notas</th></tr>'
-        +_hi.map(function(i){
-          const m=i.materialId?(D.materiales||[]).find(function(x){return x.id===i.materialId;}):null;
-          const nom=(m&&m.name)||i.matNombre||'-',u=i.unit||(m&&m.unit)||'';
-          return '<tr><td style=";white-space:nowrap">'+_fF(i.fechaIngreso||i.fecha||i.date)+'</td><td style="">'+esc(nom)+(m?'':' <span style="color:#94a3b8">(sin cómputo)</span>')+'</td><td style=";text-align:center;white-space:nowrap">'+(i.qty||0)+' '+esc(u)+'</td><td style="">'+esc(i.proveedor||'')+(i.remito?'<br><span style="color:#94a3b8">Remito '+esc(i.remito)+'</span>':'')+'</td><td style=";white-space:pre-wrap">'+esc(i.observations||'')+'</td></tr>';
-        }).join('')
-        +'</table>';
-    }
-  }
-  const h=`<!DOCTYPE html><html><head><meta charset="UTF-8"><title>Materiales - ${p?.name||''}</title><style>@page{size:A4;margin:20mm}@media print{.no-print{display:none}}body{font-family:Arial,sans-serif;max-width:210mm;margin:0 auto;padding:20px;color:#333}h1{font-size:12pt;border-bottom:3px solid #D97706;padding-bottom:5px;margin-bottom:3px}h2{font-size:8pt;color:#666;font-weight:normal;margin:3px 0 12px}table{width:100%;border-collapse:collapse;font-size:7.5pt}th{background:#7c3aed;color:#fff;padding:5px 4px;text-align:left;font-size:7.5pt}th:not(:first-child){text-align:center}.footer{margin-top:16px;border-top:1px solid #eee;padding-top:8px;font-size:7pt;color:#999;text-align:center}@media print{body{padding:10px}}</style></head><body><h1>Resumen de Materiales</h1><h2>Obra: ${p?.name||''}</h2><table><tr><th>Material</th><th>Computado</th><th>Ingresado</th><th>Falta</th><th>Avance</th></tr>${rows}</table>${_scHtml}${_histHtml}<div class="footer">ObraControl Pro v9.1</div><div class="page-footer" style="display:flex;justify-content:space-between;align-items:flex-end;margin-top:24px;border-top:2px solid #D97706;padding-top:12px"><div><div style="font-size:15px;font-weight:800;color:#D97706">FEDERICO PICKELNY</div><div style="font-size:10pt;font-weight:700;color:#555;margin-top:1px">ARQUITECTO</div><div style="font-size:9pt;color:#666;margin-top:1px">MP 2304</div></div><div style="text-align:right"><div style="font-size:9pt;color:#666">&#9742; 264 4397772</div><div style="font-size:9pt;color:#666">&#9993; federicopickelny@gmail.com</div><div style="font-size:9pt;color:#666">&#127968; B. Rivadavia Oeste 114</div></div></div></body></html>`;
-  const w=window.open('','_blank');
-  if(!w){toast('Activá ventanas emergentes para ver el PDF','var(--orange)',4000);return;}
-  w.document.write(_pdfSinEncabezado(h));w.document.close();
-  _imprimirConFotos(w).then(function(){
-    const btn=w.document.createElement('button');
-    btn.textContent='Imprimir / Guardar PDF (A4)';
-    btn.style.cssText='position:fixed;top:10px;right:10px;background:#D97706;color:#fff;border:none;padding:10px 18px;border-radius:8px;font-size:14px;font-weight:700;cursor:pointer;z-index:9999;box-shadow:0 4px 12px rgba(0,0,0,.2)';
-    btn.className='no-print';
-    btn.onclick=()=>w.print();
-    w.document.body.appendChild(btn);
-    w.print();
+  // 2. Ingresados sin cómputo, agrupados por material y unidad
+  var g={};
+  _sinCompItems().forEach(function(i){
+    var nom=(i.matNombre||nomDe(i).nom||'Sin nombre').trim(),k=_normTxt(nom)+'|'+(i.unit||'u');
+    if(!g[k])g[k]={nombre:nom,unit:i.unit||'u',qty:0,provs:{},fechas:[]};
+    g[k].qty+=parseFloat(i.qty)||0;if(i.proveedor)g[k].provs[i.proveedor]=1;
+    var f=String(i.fechaIngreso||i.fecha||i.date||'').slice(0,10);if(f)g[k].fechas.push(f);
   });
-
+  var sc=Object.keys(g).map(function(k){return g[k];}).sort(function(a,b){return a.nombre.localeCompare(b.nombre,'es',{sensitivity:'base'});});
+  var h2=sec('Ingresados sin cómputo',sc.length);
+  if(!sc.length)h2+=vacio('No hay ingresos sin cómputo.');
+  else h2+='<table style="table-layout:fixed">'+cols(['','70pt','120pt','130pt'])+'<tr><th>Material</th><th class="r">Ingresado</th><th>Fecha de ingreso</th><th>Proveedor</th></tr>'
+    +sc.map(function(x){
+      var fs_=x.fechas.slice().sort(),n=fs_.length;
+      var fT=!n?'':(fs_[0]===fs_[n-1]?fF(fs_[0]):fF(fs_[0])+' al '+fF(fs_[n-1]))+(n>1?' <span style="color:#94a3b8">· '+n+' entregas</span>':'');
+      return '<tr>'+c(esc(x.nombre))+c('<b>'+nq(x.qty)+'</b> <span style="color:#94a3b8">'+esc(x.unit)+'</span>','text-align:right;padding-right:12px')+c(fT)+c(esc(Object.keys(x.provs).join(', ')))+'</tr>';
+    }).join('')+'</table>';
+  // 3 a 5. Comprados, pedidos y a pedir: una fila por renglón, con la misma grilla
+  var lista=function(estado,tit,fechaDe,thFecha,siempre){
+    var l=ings.filter(function(i){return i.estado===estado;}).slice().sort(function(a,b){return String(fechaDe(a)||'').localeCompare(String(fechaDe(b)||''))||nomDe(a).nom.localeCompare(nomDe(b).nom,'es',{sensitivity:'base'});});
+    var h=sec(tit,l.length);
+    if(!l.length)return siempre?h+vacio('No hay materiales en esta lista.'):'';
+    return h+'<table style="table-layout:fixed">'+cols(['54pt','','70pt','110pt','130pt'])+'<tr><th>'+thFecha+'</th><th>Material</th><th class="r">Cantidad</th><th>Proveedor</th><th>Notas</th></tr>'
+      +l.map(function(i){var d=nomDe(i);
+        var notas=[i.grupo?esc(i.grupo):'',i.fechaNecesaria?'Necesario '+fF(i.fechaNecesaria):'',i.remito?'Remito '+esc(i.remito):'',esc(i.observations||'')].filter(Boolean).join(' · ');
+        return '<tr>'+c(fF(fechaDe(i))||'<span style="color:#cbd5e1">–</span>','white-space:nowrap')+c(esc(d.nom))+c(i.qty?'<b>'+nq(i.qty)+'</b> <span style="color:#94a3b8">'+esc(d.u)+'</span>':'<span style="color:#cbd5e1">–</span>','text-align:right;padding-right:12px')+c(esc(i.proveedor||''))+c(notas,'color:#64748b')+'</tr>';
+      }).join('')+'</table>';
+  };
+  var h3=lista('comprado','Comprados',function(i){return i.fechaCompra||i.fecha||i.date;},'Compra',true);
+  var h4=opt.pedidos?lista('pedido','Pedidos',function(i){return i.fechaPedido||i.fecha||i.date;},'Pedido',true):'';
+  var h5=opt.aPedir?lista('a_pedir','A pedir',function(i){return i.fecha||i.date;},'Anotado',true):'';
+  // 6. Historial de ingresos, entrega por entrega
+  var h6='';
+  if(opt.hist){
+    var hi=ings.filter(esIng).slice().sort(function(a,b){return String(a.fechaIngreso||a.fecha||a.date||'').localeCompare(String(b.fechaIngreso||b.fecha||b.date||''));});
+    h6=sec('Historial de ingresos',hi.length,'entrega por entrega');
+    if(!hi.length)h6+=vacio('Todavía no hay ingresos.');
+    else h6+='<table style="table-layout:fixed">'+cols(['54pt','','70pt','110pt','130pt'])+'<tr><th>Ingreso</th><th>Material</th><th class="r">Cantidad</th><th>Proveedor</th><th>Notas</th></tr>'
+      +hi.map(function(i){var d=nomDe(i);
+        return '<tr>'+c(fF(i.fechaIngreso||i.fecha||i.date),'white-space:nowrap')+c(esc(d.nom)+(d.m&&!d.m.visitaId?'':' <span style="color:#94a3b8;font-size:6.5pt">sin cómputo</span>'))+c('<b>'+nq(i.qty)+'</b> <span style="color:#94a3b8">'+esc(d.u)+'</span>','text-align:right;padding-right:12px')+c(esc(i.proveedor||''))+c([i.remito?'Remito '+esc(i.remito):'',esc(i.observations||'')].filter(Boolean).join(' · '),'color:#64748b')+'</tr>';
+      }).join('')+'</table>';
+  }
+  var nEst=function(e){return ings.filter(function(i){return i.estado===e;}).length;};
+  var card=function(lbl,val,bg,col){return '<div class="res-card" style="background:'+bg+'"><div class="lbl">'+lbl+'</div><div class="val" style="color:'+col+'">'+val+'</div></div>';};
+  var completos=mats.filter(function(m){var x=(cats[m.category||'General']||[]).find(function(y){return y.m===m;});return x&&x.pct!==null&&x.pct>=100;}).length;
+  var conC=mats.filter(function(m){return (parseFloat(m.computado)||0)>0;}).length;
+  return '<!DOCTYPE html><html><head><meta charset="UTF-8"><title>Materiales - '+esc((p&&p.name)||'')+'</title>'
+    +'<style>@page{size:A4;margin:15mm}@media print{.no-print{display:none}}'
+    +'*{-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important;box-sizing:border-box}'
+    +'body{font-family:Arial,sans-serif;color:#222;max-width:210mm;margin:0 auto;font-size:8pt}'
+    +'.resumen{display:flex;gap:10px;margin:10px 0}.res-card{flex:1;padding:6px;border-radius:6px;text-align:center}'
+    +'.res-card .lbl{font-size:7pt;color:#666;margin-bottom:2px}.res-card .val{font-size:10.5pt;font-weight:700}'
+    +'table{width:100%;border-collapse:collapse}th{background:#0891b2;color:#fff;padding:4px 5px;text-align:left;font-size:7.5pt}th.r{text-align:right;padding-right:12px}'
+    +'tr{page-break-inside:avoid}td{word-wrap:break-word;overflow-wrap:anywhere}'
+    +'.footer{margin-top:14px;border-top:1px solid #eee;padding-top:6px;font-size:7pt;color:#999;text-align:center}'
+    +'</style></head><body>'
+    +'<h2 style="font-size:11pt;border-bottom:3px solid #D97706;padding-bottom:5px;margin-bottom:4px">Resumen de Materiales</h2>'
+    +'<p style="font-size:7.5pt;color:#666;margin:3px 0 10px">Obra: '+esc((p&&p.name)||'')+' | '+new Date().toLocaleDateString('es-AR')+'</p>'
+    +'<div class="resumen">'
+    +card('Con cómputo',mats.length+(conC?' <span style="font-size:7.5pt;font-weight:400;color:#64748b">· '+completos+' completos</span>':''),'#ecfeff','#0e7490')
+    +card('Ingresados sin cómputo',sc.length,'#f0fdf4','#16a34a')
+    +card('Comprados',nEst('comprado'),'#f0fdfa','#0f766e')
+    +(opt.pedidos?card('Pedidos',nEst('pedido'),'#fff7ed','#ea580c'):'')
+    +(opt.aPedir?card('A pedir',nEst('a_pedir'),'#f5f3ff','#7c3aed'):'')
+    +'</div>'
+    +h1+h2+h3+h4+h5+h6
+    +'<div class="footer">ObraControl Pro v9.1</div>'
+    +'<div class="page-footer" style="display:flex;justify-content:space-between;align-items:flex-end;margin-top:24px;border-top:2px solid #D97706;padding-top:12px"><div><div style="font-size:15px;font-weight:800;color:#D97706">FEDERICO PICKELNY</div><div style="font-size:10pt;font-weight:700;color:#555;margin-top:1px">ARQUITECTO</div><div style="font-size:9pt;color:#666;margin-top:1px">MP 2304</div></div><div style="text-align:right"><div style="font-size:9pt;color:#666">&#9742; 264 4397772</div><div style="font-size:9pt;color:#666">&#9993; federicopickelny@gmail.com</div><div style="font-size:9pt;color:#666">&#127968; B. Rivadavia Oeste 114</div></div></div></body></html>';
+}
+function exportMatPDF(opt){
+  try{
+    var h=_matPdfHtml(opt);
+    var w=window.open('','_blank');
+    if(!w){toast('Activá ventanas emergentes para ver el PDF','var(--orange)',4000);return;}
+    w.document.write(_pdfSinEncabezado(h));w.document.close();
+    _imprimirConFotos(w).then(function(){
+      var btn=w.document.createElement('button');
+      btn.textContent='Imprimir / Guardar PDF (A4)';
+      btn.style.cssText='position:fixed;top:10px;right:10px;background:#D97706;color:#fff;border:none;padding:10px 18px;border-radius:8px;font-size:14px;font-weight:700;cursor:pointer;z-index:9999;box-shadow:0 4px 12px rgba(0,0,0,.2)';
+      btn.className='no-print';
+      btn.onclick=function(){w.print();};
+      w.document.body.appendChild(btn);
+      w.print();
+    });
   }catch(e){
     console.error('PDF error:',e);
     toast('Error al generar PDF: '+e.message,'var(--red)',5000);
