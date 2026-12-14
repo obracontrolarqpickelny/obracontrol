@@ -113,3 +113,13 @@ La app de Federico une los cambios registro por registro: de cada nota gana la v
 Filtrá `notas` por `projectId` y ordená por `fecha` y `hora`. Por ejemplo, para "¿qué se acordó con el electricista?", buscá en `texto`, `titulo` y `personas`.
 
 La app también arma el PDF del **Libro de obra** desde la pestaña Notas, con los filtros que estén puestos.
+
+## Materiales que llegan: actualizar el que ya estaba anotado
+
+Cuando Federico dice que **ingresó** (llegó a la obra) o **se compró** un material, antes de crear nada buscá en `matIngresos` de esa obra si ya estaba anotado con `estado` `"a_pedir"`, `"pedido"` o `"comprado"` (mismo `materialId` o mismo nombre en `matNombre`).
+
+- **Si estaba:** modificá **ese** registro, no crees otro. Poné `estado: "ingresado"` (o `"comprado"`), `fechaIngreso` (o `fechaCompra`) con la fecha del hecho y `updatedAt` de ahora. Si tenía `alerta: true`, poné `alerta: false` y `alertaAt: null`: el material se cumplió.
+- **Si llegó solo una parte:** bajá la `qty` del anotado a lo que falta y creá uno nuevo `"ingresado"` con lo que llegó.
+- **Si no estaba:** recién ahí creá uno nuevo.
+
+Si creás uno nuevo duplicado, el pedido viejo queda colgado como pendiente. La app igual apaga la alerta del anotado cuando ve que entró ese mismo material, pero el registro repetido hay que borrarlo a mano.

@@ -3559,6 +3559,7 @@ function _lsSave(){if(GD._cedida)return;
 }
 function sv(){
   if(GD._cedida)return;
+  try{_alertasLimpiarCumplidas();}catch(_){}
   try{_miObraProgramar();}catch(_){}
   // 1. Always save to localStorage (instant, synchronous fallback)
   try{localStorage.setItem(SK,JSON.stringify(D));}
@@ -3727,6 +3728,39 @@ async function delVisitaArchivo(vid, idx){
   _papeleraDriveDespues(arch.driveId,'archivo de visita '+(arch.name||''));
 }
 
+
+// ── Archivos de Drive y Docs en el teléfono: en su app de Google ──
+// Abiertos dentro de la app (pestaña del navegador) el PDF no deja anotar ni
+// hacer capturas. En Android se mandan a la app de Drive / Documentos /
+// Hojas de cálculo / Presentaciones, donde sí se puede; si no está instalada,
+// se abre en el navegador como antes. En la computadora no cambia nada.
+var _ES_ANDROID=/Android/i.test(navigator.userAgent||'');
+function _googleIntent(url){
+  if(!_ES_ANDROID||typeof url!=='string')return '';
+  var m=url.match(/^https?:\/\/(drive|docs)\.google\.com\/([^?#]*)/i);if(!m)return '';
+  var ruta=m[2],pkg='';
+  if(m[1].toLowerCase()==='drive'){if(!/^(file\/d\/|open)/.test(ruta))return '';pkg='com.google.android.apps.docs';}
+  else if(/^document\//.test(ruta))pkg='com.google.android.apps.docs.editors.docs';
+  else if(/^spreadsheets\//.test(ruta))pkg='com.google.android.apps.docs.editors.sheets';
+  else if(/^presentation\//.test(ruta))pkg='com.google.android.apps.docs.editors.slides';
+  else if(/^file\/d\//.test(ruta))pkg='com.google.android.apps.docs';
+  else return '';
+  return 'intent://'+url.replace(/^https?:\/\//i,'')+'#Intent;scheme=https;package='+pkg+';S.browser_fallback_url='+encodeURIComponent(url)+';end';
+}
+(function(){
+  if(!_ES_ANDROID)return;
+  var _wo=window.open;
+  window.open=function(u){
+    var it=_googleIntent(u);
+    if(it){location.href=it;return {closed:false,close:function(){},focus:function(){},document:null};}
+    return _wo.apply(window,arguments);
+  };
+  document.addEventListener('click',function(ev){
+    var a=ev.target&&ev.target.closest?ev.target.closest('a[href]'):null;if(!a)return;
+    var it=_googleIntent(a.href);if(!it)return;
+    ev.preventDefault();location.href=it;
+  },true);
+})();
 
 // ── APERTURA DE ARCHIVOS/DOCUMENTOS ──────────────────────────────────
 // Chrome bloquea data: URIs en tabs nuevas. Convertimos a Blob URL primero.
@@ -4249,15 +4283,67 @@ function toggleAlerta(tbl,id){
   it.alertaAt=it.alerta?nw():null;
   it.updatedAt=nw();
   _notaSyncAlerta(tbl,it);
+  _alertaFijarBase(it);
   sv();render();
   toast(it.alerta?'🚨 Marcado como alerta':'Alerta quitada',it.alerta?'var(--red)':'var(--text3)',2000);
 }
 
+// ── La alerta y lo que la originó se resuelven juntos ──
+// Si la tarea se completa, el material ingresa (a mano, por comprobante o por
+// DOT), el comentario se cumple o la nota se marca hecha, la alerta se apaga
+// sola: antes quedaba prendida semanas sobre algo ya resuelto.
+// Si la alerta se puso sobre algo que YA estaba resuelto (alertaManual), se
+// respeta hasta que la quiten a mano.
+var _MAT_ORD={a_pedir:0,pedido:1,comprado:2,ingresado:3,existente:3,recibido:3};
+function _alertaCumplida(tbl,it){
+  if(!it)return false;
+  if(tbl==='tareas')return it.status==='completada';
+  if(tbl==='comentarios')return !!it.cumplido;
+  if(tbl==='checklists'){var l=it.items||[];return l.length>0&&l.every(function(i){return i.done;});}
+  if(tbl==='notas')return typeof _notaHecha==='function'&&!!_notaHecha(it);
+  if(tbl==='matIngresos'){
+    var e=_MAT_ORD[it.estado||'ingresado'];if(e==null)return false;
+    if(e>=3)return true;
+    var b=_MAT_ORD[it.alertaEstado];if(b!=null&&e>b)return true;
+    // Llegó por otro registro (remito, DOT): un ingreso del mismo material
+    // cargado después de poner la alerta también la cumple.
+    var desde=String(it.alertaAt||'');if(!desde)return false;
+    return (D.matIngresos||[]).some(function(x){
+      if(x===it||x.projectId!==it.projectId||(_MAT_ORD[x.estado||'ingresado']||0)<3)return false;
+      var fx=String(x.fechaIngreso||x.date||'');if(!fx)return false;
+      if(!(fx.length<=10?fx>=desde.slice(0,10):fx>desde))return false;
+      return _matPrevioPuntos(it,_matPrevioNombre(x),x.materialId)>=3;
+    });
+  }
+  return false;
+}
+function _alertaActiva(tbl,it){return !!(it&&it.alerta&&(it.alertaManual||!_alertaCumplida(tbl,it)));}
+// Al marcar la alerta: se anota el estado del material y si ya estaba resuelto
+function _alertaFijarBase(it){
+  if(!it)return;
+  ALERT_TBLS.forEach(function(tbl){(D[tbl]||[]).forEach(function(x){
+    if(!x||(x!==it&&!(it.alerta&&x.alerta&&x.alertaAt===it.alertaAt)))return;
+    if(x.alerta){
+      if(tbl==='matIngresos')x.alertaEstado=x.estado||'ingresado';
+      if(_alertaCumplida(tbl,x))x.alertaManual=true;else delete x.alertaManual;
+    }else{delete x.alertaManual;delete x.alertaEstado;}
+  });});
+}
+// Apaga las alertas cumplidas (se llama al guardar)
+function _alertasLimpiarCumplidas(){
+  var n=0;
+  ALERT_TBLS.forEach(function(tbl){(D[tbl]||[]).forEach(function(it){
+    if(!it||!it.alerta||it.alertaManual||!_alertaCumplida(tbl,it))return;
+    it.alerta=false;it.alertaAt=null;delete it.alertaEstado;it.updatedAt=nw();n++;
+    try{_notaSyncAlerta(tbl,it);}catch(_){}
+  });});
+  return n;
+}
 function _alertaItems(){
   var out=[];
   ALERT_TBLS.forEach(function(tbl){
     (D[tbl]||[]).forEach(function(it){
-      if(!it||!it.alerta)return;
+      if(!_alertaActiva(tbl,it))return;
       if((it.projectId||it.obraId)!==S.proj)return;
       out.push({tbl:tbl,item:it});
     });
@@ -5062,9 +5148,12 @@ function resolverAlerta(tbl,id){
   if(tbl==='tareas')it.status='completada';
   else if(tbl==='comentarios')it.cumplido=true;
   else if(tbl==='checklists')(it.items||[]).forEach(function(i){i.done=true;});
-  else if(tbl==='matIngresos'&&it.estado==='a_pedir')it.estado='pedido';
+  else if(tbl==='matIngresos'&&it.estado==='a_pedir'){it.estado='pedido';it.fechaPedido=it.fechaPedido||td();}
+  else if(tbl==='matIngresos'&&(it.estado==='pedido'||it.estado==='comprado')){
+    if(confirm('¿«'+_matPrevioNombre(it)+'» ya ingresó a la obra?\n\nAceptar: queda como Ingresado hoy.\nCancelar: solo se quita la alerta.')){it.estado='ingresado';it.fechaIngreso=td();}
+  }
   else if(tbl==='notas'){it.hecha=true;_notaPropagarHecha(it,true);}
-  it.alerta=false;it.alertaAt=null;it.updatedAt=nw();
+  it.alerta=false;it.alertaAt=null;delete it.alertaEstado;delete it.alertaManual;it.updatedAt=nw();
   _notaSyncAlerta(tbl,it);
   sv();render();
   toast('✓ Resuelto y quitado de alertas','var(--green)',2500);
