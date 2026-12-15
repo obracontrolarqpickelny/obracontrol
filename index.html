@@ -177,6 +177,8 @@ a{color:var(--blue);text-decoration:none}
 .lightbox img{max-width:100%;max-height:60vh;border-radius:8px;object-fit:contain;transition:opacity .22s ease}
 .lightbox img.lb-fade{opacity:0}
 .lb-cap{color:#fffc;margin-top:10px;font-size:13px;text-align:center;max-width:90%}
+.lb-close,.lb-cap,.lb-nav,.lb-comments{position:relative;z-index:2}
+.lightbox img.lb-zoom{touch-action:none;transition:opacity .22s ease;will-change:transform}
 .lb-close{position:absolute;top:16px;right:16px;background:#fff2;border:none;color:#fff;width:40px;height:40px;border-radius:50%;font-size:22px;cursor:pointer;display:flex;align-items:center;justify-content:center}
 .lb-nav{display:flex;gap:12px;margin-top:12px}
 .lb-nav button{background:#fff2;border:none;color:#fff;padding:8px 16px;border-radius:8px;font-size:13px;cursor:pointer;font-family:inherit}
@@ -3899,13 +3901,65 @@ function drawLB(){
   let el=$('lbEl');if(!el){el=document.createElement('div');el.id='lbEl';document.body.appendChild(el);}
   el.innerHTML='<div class="lightbox" onclick="closeLB()">'
     +'<button class="lb-close" onclick="event.stopPropagation();closeLB()">&times;</button>'
-    +'<img src="'+url+'" alt="" onclick="event.stopPropagation()">'
-    +'<div class="lb-cap txxs">'+(S._lbI+1)+'/'+S._lbP.length+'</div>'
+    +'<img class="lb-zoom" src="'+url+'" alt="" onclick="event.stopPropagation()">'
+    +'<div class="lb-cap txxs">'+(S._lbI+1)+'/'+S._lbP.length+' · pellizcá o tocá dos veces para agrandar</div>'
     +(S._lbP.length>1?'<div class="lb-nav"><button onclick="event.stopPropagation();lbPrev()">◄ Ant</button><button onclick="event.stopPropagation();lbNext()">Sig ►</button></div>':'')
     +'<div class="lb-comments" onclick="event.stopPropagation()">'
     +'<div style="display:flex;gap:6px"><input class="fi" id="lbCmt" placeholder="Agregar comentario..." style="flex:1;background:#fff1;color:#fff;border-color:#fff3" onkeydown="if(event.key===\'Enter\'){event.preventDefault();addLBCmt();}"><button class="btn btn-s btn-p" onclick="addLBCmt()">+ Agregar</button></div>'
     +_lbCmtsHtml(cmts)
     +'</div></div>';
+  _lbZoomIni();
+}
+// Zoom en el visor: pellizcar para agrandar, arrastrar con un dedo para recorrer,
+// doble toque para acercar o volver. Al agrandar se pide la foto grande: las de
+// Drive se ven en una copia de 800 px que se pixela.
+function _lbGrande(u){return typeof u==='string'?u.replace(/([?&]sz=w)\d+/,function(_,a){return a+'2400';}):u;}
+function _lbZoomIni(){
+  var img=document.querySelector('#lbEl .lightbox img');if(!img||img._zi)return;img._zi=1;
+  var z=1,tx=0,ty=0,g=null,ultTap=0;
+  function pintar(){img.style.transform=z>1?'translate('+tx+'px,'+ty+'px) scale('+z+')':'';}
+  function centro(){var r=img.getBoundingClientRect();return {x:r.left+r.width/2-tx,y:r.top+r.height/2-ty};}
+  function grande(){
+    if(img._gr)return;img._gr=1;
+    var u=img.getAttribute('src'),b=_lbGrande(u);if(!b||b===u)return;
+    var pre=new Image();pre.onload=function(){if(img.getAttribute('src')===u)img.src=b;};pre.src=b;
+  }
+  function zoomEn(nz,px,py,z0,tx0,ty0){
+    nz=Math.max(1,Math.min(6,nz));var c=centro(),k=nz/z0;
+    tx=px-c.x-k*(px-c.x-tx0);ty=py-c.y-k*(py-c.y-ty0);z=nz;
+    if(z<=1.02){z=1;tx=0;ty=0;}
+    if(z>1.3)grande();
+    pintar();
+  }
+  img._lbReset=function(){z=1;tx=0;ty=0;img._gr=0;pintar();};
+  img.addEventListener('touchstart',function(e){
+    var t=e.touches;
+    if(t.length===2){g={d:Math.hypot(t[0].clientX-t[1].clientX,t[0].clientY-t[1].clientY),mx:(t[0].clientX+t[1].clientX)/2,my:(t[0].clientY+t[1].clientY)/2,z:z,tx:tx,ty:ty};}
+    else if(t.length===1){
+      var ah=Date.now();
+      if(ah-ultTap<300){ultTap=0;g=null;if(z>1){z=1;tx=0;ty=0;pintar();}else zoomEn(2.5,t[0].clientX,t[0].clientY,1,0,0);e.preventDefault();return;}
+      ultTap=ah;g={x:t[0].clientX,y:t[0].clientY,tx:tx,ty:ty,uno:1};
+    }
+  },{passive:false});
+  img.addEventListener('touchmove',function(e){
+    if(!g)return;var t=e.touches;
+    if(t.length===2&&!g.uno){
+      e.preventDefault();
+      var d=Math.hypot(t[0].clientX-t[1].clientX,t[0].clientY-t[1].clientY);
+      var mx=(t[0].clientX+t[1].clientX)/2,my=(t[0].clientY+t[1].clientY)/2;
+      zoomEn(g.z*d/g.d,g.mx,g.my,g.z,g.tx+(mx-g.mx),g.ty+(my-g.my));
+    }else if(t.length===1&&g.uno&&z>1){
+      e.preventDefault();tx=g.tx+t[0].clientX-g.x;ty=g.ty+t[0].clientY-g.y;pintar();
+    }else if(t.length===2&&g.uno){g={d:Math.hypot(t[0].clientX-t[1].clientX,t[0].clientY-t[1].clientY),mx:(t[0].clientX+t[1].clientX)/2,my:(t[0].clientY+t[1].clientY)/2,z:z,tx:tx,ty:ty};}
+  },{passive:false});
+  img.addEventListener('touchend',function(e){if(!e.touches.length)g=null;});
+  // En la computadora: ruedita del mouse y doble clic
+  img.addEventListener('wheel',function(e){e.preventDefault();zoomEn(z*(e.deltaY<0?1.2:1/1.2),e.clientX,e.clientY,z,tx,ty);},{passive:false});
+  img.addEventListener('dblclick',function(e){e.stopPropagation();if(z>1){z=1;tx=0;ty=0;pintar();}else zoomEn(2.5,e.clientX,e.clientY,1,0,0);});
+  var arr=null;
+  img.addEventListener('mousedown',function(e){if(z>1){e.preventDefault();arr={x:e.clientX,y:e.clientY,tx:tx,ty:ty};}});
+  window.addEventListener('mousemove',function(e){if(arr){tx=arr.tx+e.clientX-arr.x;ty=arr.ty+e.clientY-arr.y;pintar();}});
+  window.addEventListener('mouseup',function(){arr=null;});
 }
 // Finds a photo in a live array matching by id then url then index fallback.
 // Returns {photo, idx} or null.
@@ -4010,6 +4064,7 @@ function _lbSwap(){
   // Fade out → swap src → fade in
   img.classList.add('lb-fade');
   setTimeout(function(){
+    if(img._lbReset)img._lbReset();
     img.src=url;
     if(capEl)capEl.textContent=(S._lbI+1)+'/'+S._lbP.length+(cap?' — '+cap:'');
     img.classList.remove('lb-fade');
@@ -11824,17 +11879,18 @@ function _rafNativa(dest){
 async function abrirRafaga(dest){
   if(!(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia)){_rafNativa(dest);return;}
   var st=null;
-  try{st=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:'environment'},width:{ideal:1920},height:{ideal:1440}}});}
+  try{st=await navigator.mediaDevices.getUserMedia({audio:false,video:_camPide({facingMode:{ideal:'environment'}})});}
   catch(e){toast('No pude abrir la cámara acá: se abre la del teléfono','var(--orange)',3000);_rafNativa(dest);return;}
-  _raf={dest:dest,st:st,fotos:[]};
+  _raf={dest:dest,st:st,fotos:[],z:1,hw:null,lentes:null,lente:''};
   var o=document.createElement('div');o.id='rafM';
   o.style.cssText='position:fixed;inset:0;z-index:3500;background:#000;display:flex;flex-direction:column;touch-action:manipulation';
   o.innerHTML='<div style="display:flex;align-items:center;justify-content:space-between;padding:10px 12px;color:#fff">'
     +'<button onclick="_rafCerrar()" style="border:none;background:rgba(255,255,255,.15);color:#fff;border-radius:20px;padding:8px 14px;font-size:15px;font-weight:700">✕ Cancelar</button>'
     +'<span id="raf_n" style="font-size:15px;font-weight:800">0 fotos</span></div>'
-    +'<div style="flex:1;position:relative;overflow:hidden"><video id="raf_v" autoplay playsinline muted style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover"></video>'
+    +'<div id="raf_caja" style="flex:1;position:relative;overflow:hidden;touch-action:none"><video id="raf_v" autoplay playsinline muted style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transform-origin:50% 50%"></video>'
     +'<div id="raf_flash" style="position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none;transition:opacity .12s"></div>'
-    +'<input id="raf_zoom" type="range" style="display:none;position:absolute;left:12%;right:12%;bottom:14px;accent-color:#facc15"></div>'
+    +'<div id="raf_zv" style="position:absolute;top:10px;left:50%;transform:translateX(-50%);background:rgba(0,0,0,.45);color:#facc15;border-radius:12px;padding:3px 10px;font-size:14px;font-weight:800;pointer-events:none">1×</div>'
+    +'<div id="raf_chips" style="position:absolute;left:0;right:0;bottom:12px;display:flex;justify-content:center;gap:10px"></div></div>'
     +'<div id="raf_tira" style="display:flex;gap:6px;overflow-x:auto;padding:8px 10px;min-height:64px"></div>'
     +'<div style="display:flex;align-items:center;justify-content:space-between;padding:6px 18px 22px">'
     +'<span style="width:110px"></span>'
@@ -11842,22 +11898,108 @@ async function abrirRafaga(dest){
     +'<button id="raf_ok" onclick="_rafGuardar()" style="width:110px;border:none;border-radius:22px;padding:12px 6px;font-size:15px;font-weight:800;background:#16a34a;color:#fff;opacity:.4">✓ Guardar</button></div>';
   document.body.appendChild(o);
   var v=document.getElementById('raf_v');v.srcObject=st;try{await v.play();}catch(_){}
-  // Zoom, si la cámara lo permite
+  _camZoomIni();
+  _camPellizco();
+  await _camLentes();
+}
+// ── Zoom de la cámara: 0,6× / 1× / 2× / 3× y con los dedos ──
+// Si el teléfono deja manejar el zoom de la cámara, se usa ese (es óptico cuando
+// hay lente). En el iPhone el navegador no lo deja: ahí se elige la lente
+// (gran angular o la normal) y el resto se acerca recortando la foto, que se
+// toma en la máxima resolución que dé la cámara para no perder nitidez.
+function _camPide(base){var o={width:{ideal:4032},height:{ideal:3024}};for(var k in base)o[k]=base[k];return o;}
+function _camZoomIni(){
+  if(!_raf)return;
+  _raf.hw=null;_raf.z=1;
   try{
-    var tr=st.getVideoTracks()[0],cap=tr.getCapabilities?tr.getCapabilities():{};
-    if(cap.zoom&&cap.zoom.max>cap.zoom.min){
-      var z=document.getElementById('raf_zoom');z.min=cap.zoom.min;z.max=Math.min(cap.zoom.max,cap.zoom.min*8);z.step=cap.zoom.step||0.1;z.value=(tr.getSettings().zoom||cap.zoom.min);z.style.display='';
-      z.oninput=function(){tr.applyConstraints({advanced:[{zoom:parseFloat(z.value)}]}).catch(function(){});};
-    }
+    var tr=_raf.st.getVideoTracks()[0],cap=tr.getCapabilities?tr.getCapabilities():{};
+    if(cap.zoom&&cap.zoom.max>cap.zoom.min){_raf.hw={tr:tr,min:cap.zoom.min,max:Math.min(cap.zoom.max,10)};_raf.z=(tr.getSettings().zoom||1);}
   }catch(_){}
+  _camZoomPintar();
+}
+function _camZoomRango(){return _raf.hw?[_raf.hw.min,_raf.hw.max]:[1,5];}
+function _camZoomPoner(z){
+  if(!_raf)return;var r=_camZoomRango();z=Math.max(r[0],Math.min(r[1],z));_raf.z=z;
+  if(_raf.hw){_raf.hw.tr.applyConstraints({advanced:[{zoom:z}]}).catch(function(){});}
+  _camZoomPintar();
+}
+// Lo que muestra el botón: con lente gran angular elegida, se cuenta como 0,5×
+function _camZoomVisto(){return _raf.lente==='ultra'?0.5*_raf.z:_raf.z;}
+function _camChips(){
+  if(_raf.hw){var a=[];if(_raf.hw.min<0.95)a.push({z:_raf.hw.min});[1,2,3].forEach(function(z){if(z>=_raf.hw.min-0.01&&z<=_raf.hw.max+0.01)a.push({z:z});});return a;}
+  if(_raf.lentes&&_raf.lentes.ultra&&_raf.lentes.normal)return [{l:'ultra',z:1,ver:0.5},{l:'normal',z:1},{l:'normal',z:2},{l:'normal',z:3}];
+  return [{z:1},{z:2},{z:3}];
+}
+function _camFmt(x){return (Math.round(x*10)/10).toString().replace('.',',')+'×';}
+function _camZoomPintar(){
+  if(!_raf)return;
+  var v=document.getElementById('raf_v');
+  if(v)v.style.transform=(!_raf.hw&&_raf.z>1.001)?'scale('+_raf.z+')':'';
+  var zv=document.getElementById('raf_zv');if(zv)zv.textContent=_camFmt(_camZoomVisto());
+  var ch=document.getElementById('raf_chips');if(!ch)return;
+  ch.innerHTML=_camChips().map(function(c,i){
+    var act=(c.l?c.l===_raf.lente:true)&&Math.abs(c.z-_raf.z)<0.05;
+    var et=_camFmt(c.ver!=null?c.ver:c.z);
+    return '<button onclick="_camChip('+i+')" style="border:none;border-radius:50%;width:44px;height:44px;font-size:13px;font-weight:800;padding:0;background:'+(act?'#facc15':'rgba(0,0,0,.5)')+';color:'+(act?'#000':'#fff')+'">'+et+'</button>';
+  }).join('');
+}
+async function _camChip(i){
+  if(!_raf)return;var c=_camChips()[i];if(!c)return;
+  if(c.l&&c.l!==_raf.lente){await _camLente(c.l);}
+  _camZoomPoner(c.z);
+}
+// Pellizcar sobre la imagen para acercar o alejar
+function _camPellizco(){
+  var caja=document.getElementById('raf_caja');if(!caja)return;var g=null;
+  caja.addEventListener('touchstart',function(e){var t=e.touches;if(t.length===2){g={d:Math.hypot(t[0].clientX-t[1].clientX,t[0].clientY-t[1].clientY),z:_raf?_raf.z:1};}},{passive:true});
+  caja.addEventListener('touchmove',function(e){var t=e.touches;if(g&&t.length===2&&_raf){e.preventDefault();var d=Math.hypot(t[0].clientX-t[1].clientX,t[0].clientY-t[1].clientY);_camZoomPoner(g.z*d/g.d);}},{passive:false});
+  caja.addEventListener('touchend',function(e){if(e.touches.length<2)g=null;});
+}
+// Lentes traseras que el navegador muestra por nombre (iPhone: "ultra gran angular"
+// y la común). Se arranca en la común, que no deforma.
+async function _camLentes(){
+  if(!_raf||_raf.hw)return;
+  try{
+    var ds=(await navigator.mediaDevices.enumerateDevices()).filter(function(d){return d.kind==='videoinput'&&/back|rear|tras|posterior|environment/i.test(d.label||'');});
+    var L={};
+    ds.forEach(function(d){var n=d.label||'';
+      if(/ultra/i.test(n)){if(!L.ultra)L.ultra=d.deviceId;}
+      else if(/tele|dual|triple|doble/i.test(n)){}
+      else if(!L.normal)L.normal=d.deviceId;});
+    if(!_raf)return;
+    _raf.lentes=L;
+    var actual=(_raf.st.getVideoTracks()[0]||{}).label||'';
+    _raf.lente=/ultra/i.test(actual)?'ultra':'normal';
+    if(L.ultra&&L.normal&&/ultra|dual|triple|doble/i.test(actual))await _camLente('normal');
+  }catch(_){}
+  _camZoomPintar();
+}
+async function _camLente(cual){
+  if(!_raf||!_raf.lentes||!_raf.lentes[cual])return;
+  var nuevo=null;
+  try{
+    try{_raf.st.getTracks().forEach(function(t){t.stop();});}catch(_){}
+    nuevo=await navigator.mediaDevices.getUserMedia({audio:false,video:_camPide({deviceId:{exact:_raf.lentes[cual]}})});
+  }catch(e){
+    try{nuevo=await navigator.mediaDevices.getUserMedia({audio:false,video:_camPide({facingMode:{ideal:'environment'}})});}catch(_){}
+    toast('No pude cambiar de lente','var(--orange)',2500);
+  }
+  if(!_raf){if(nuevo)nuevo.getTracks().forEach(function(t){t.stop();});return;}
+  if(!nuevo)return;
+  _raf.st=nuevo;_raf.lente=cual;_raf.z=1;
+  var v=document.getElementById('raf_v');if(v){v.srcObject=nuevo;try{await v.play();}catch(_){}}
+  _camZoomPintar();
 }
 function _rafSacar(){
   if(!_raf)return;
   var v=document.getElementById('raf_v');if(!v||!v.videoWidth)return;
-  var w=v.videoWidth,h=v.videoHeight,mx=1600,k=Math.min(1,mx/Math.max(w,h));
-  var c=document.createElement('canvas');c.width=Math.round(w*k);c.height=Math.round(h*k);
-  c.getContext('2d').drawImage(v,0,0,c.width,c.height);
-  _raf.fotos.push(c.toDataURL('image/jpeg',0.85));
+  // Con zoom recortado se toma el centro de la imagen (lo mismo que se ve)
+  var zd=(!_raf.hw&&_raf.z>1.001)?_raf.z:1;
+  var sw=v.videoWidth/zd,sh=v.videoHeight/zd,sx=(v.videoWidth-sw)/2,sy=(v.videoHeight-sh)/2;
+  var mx=2560,k=Math.min(1,mx/Math.max(sw,sh));
+  var c=document.createElement('canvas');c.width=Math.round(sw*k);c.height=Math.round(sh*k);
+  c.getContext('2d').drawImage(v,sx,sy,sw,sh,0,0,c.width,c.height);
+  _raf.fotos.push(c.toDataURL('image/jpeg',0.88));
   try{navigator.vibrate&&navigator.vibrate(25);}catch(_){}
   var f=document.getElementById('raf_flash');if(f){f.style.opacity='.7';setTimeout(function(){f.style.opacity='0';},90);}
   _rafTira();
