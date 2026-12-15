@@ -5330,6 +5330,7 @@ function render(){
   if(!_accesoAutorizado()){_pantallaAcceso();return;}
   if(!D.user){renderAuth();return;}
   try{_indexarRegistros();}catch(_){}
+  try{if(_propComentariosAuto())setTimeout(sv,0);}catch(_){}
   // Los avisos de cambios simultáneos que quedaron abiertos: queda lo de la app (lo más nuevo)
   if((D.conflictos||[]).some(function(c){return c&&c.estado==='nuevo';})){D.conflictos.forEach(function(c){if(c&&c.estado==='nuevo')c.estado='auto';});setTimeout(sv,0);}
   if(!S.proj){renderProjects();return;}
@@ -18418,14 +18419,14 @@ function _bdjTocaHtml(q){
     h+='<div style="border-top:1px solid var(--gray-ll);margin-left:64px">';
     p.toca.forEach(function(e){
       var k=e.k,id=e.id,dice=k==='msg'&&e.m.estadoColab==='completado';
+      // Lo que manda el propietario: un renglón por cosa, con la charla a mano
+      if(k==='form'&&e.f&&_colabEsCliente(p.id)&&e.f.mode!=='carpeta'){var _pp=_propPendHtml(e.f);if(_pp){h+=_pp;return;}}
       h+='<div onclick="_temaAbrir(\''+k+'\',\''+id+'\')" style="display:flex;align-items:center;gap:8px;padding:9px 12px 9px 0;border-bottom:1px solid var(--gray-ll);cursor:pointer">'
         +'<span style="font-size:15px">'+(_TEMA_ICO[e.tipo]||'📌')+'</span>'
         +'<span class="ts" style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600">'+esc(_temaTitulo(e))+'</span>'
         +(dice?'<span class="txxs fw7" style="color:#92400e;background:#fef3c7;border-radius:8px;padding:1px 7px;white-space:nowrap">✋ hecho</span>':k==='form'?'<span class="txxs fw7" style="color:#9a3412;background:#ffedd5;border-radius:8px;padding:1px 7px;white-space:nowrap">📥 nuevo</span>':'')
         +((e.nChat||e.nl)?'<span style="background:'+(e.nl?'#16a34a':'var(--gray-ll)')+';color:'+(e.nl?'#fff':'var(--text2)')+';border-radius:11px;padding:1px 7px;font-size:12px;font-weight:800;white-space:nowrap">💬 '+(e.nl||e.nChat)+'</span>':'')
         +'<span style="color:var(--text3);font-size:16px">›</span></div>';
-      // Lo que manda el propietario se acepta acá mismo, sin abrir nada
-      if(k==='form'&&e.f&&_colabEsCliente(p.id))h+='<div style="padding:0 12px 8px 0">'+_propPendHtml(e.f)+'</div>';
     });
     if(p.nArch)h+='<div onclick="openPerfilColab(\''+p.id+'\',\'carpeta\')" style="display:flex;align-items:center;gap:8px;padding:9px 12px 9px 0;cursor:pointer"><span style="font-size:15px">📁</span><span class="ts" style="flex:1;font-weight:600">Subió '+p.nArch+' archivo'+(p.nArch>1?'s':'')+' nuevo'+(p.nArch>1?'s':'')+'</span><span style="color:var(--text3);font-size:16px">›</span></div>';
     // Fotos y archivos de un colaborador (no del propietario): todo visto de un toque
@@ -19506,18 +19507,22 @@ function _propPendHtml(f){
   var its=_itemsForm(f).filter(function(it){return !_resueltoForm(f,it.key);});
   if(!its.length)return '';
   var ico={cmt:'💬',msg:'💬',mov:'💰',mrec:'📦',mex:'📦',mpe:'📦',tar:'📋',chk:'✅'};
-  var b=function(txt,fn,col,llena){return '<button onclick="event.stopPropagation();'+fn+'" style="border:1.5px solid '+col+';background:'+(llena?col:'#fff')+';color:'+(llena?'#fff':col)+';border-radius:8px;padding:6px 12px;font-size:12px;font-weight:800;cursor:pointer;white-space:nowrap">'+txt+'</button>';};
-  var h='<div style="margin-top:8px;background:#fff;border:1px solid #bbf7d0;border-radius:10px;padding:8px 10px" onclick="event.stopPropagation()"><div class="txxs fw7" style="color:#15803d;margin-bottom:4px">🏠 Lo manda el propietario · si lo aceptás, lo ven los dos en «Mi obra»</div>';
+  var h='';
   its.forEach(function(it){
-    var x=it.x||{},nf=_fotosFormItem(x).length,ver;
-    if(it.sec==='mov')ver='<span style="color:#dc2626;font-weight:800">'+(x.tipo==='ingreso'?'+ ':'− ')+'$'+fmt$(x.monto)+'</span> '+esc(x.concepto||'Pago')+(x.proveedor?' · '+esc(x.proveedor):'');
-    else ver=esc(String(it.tit||'').slice(0,140))+(it.sec!=='cmt'&&it.lin?' <span class="tc3">· '+esc(it.lin)+'</span>':'');
-    h+='<div class="flex items-center gap-6" style="padding:6px 0;border-top:1px solid var(--gray-ll)"><span style="font-size:16px">'+(ico[it.sec]||'•')+'</span><div class="txs" style="flex:1;min-width:0">'+ver+(nf?' <span class="txxs tc3">· 📷 '+nf+'</span>':'')+'</div>'
-      +b('🗨️','abrirPendChat(\''+f.id+'\',\''+it.key+'\')','#0d9488',false)
-      +b('✓ Aceptar','_propAcep(\''+f.id+'\',\''+it.key+'\')','#16a34a',true)+b('✕','_propRech(\''+f.id+'\',\''+it.key+'\')','#dc2626',false)+'</div>';
+    var x=it.x||{},pk=f.id+'~'+it.key,acepta=['mov','mrec','mex','mpe'].indexOf(it.sec)>=0;
+    var hs=(D.mensajesColab||[]).filter(function(m){return m.pendId===pk&&!m.enPapelera;});
+    var nch=hs.reduce(function(a,m){return a+(m.chat||[]).length;},0),nl=hs.reduce(function(a,m){return a+(m.chatNoLeidoArq||0);},0);
+    var tit=it.sec==='mov'?(x.tipo==='ingreso'?'+ ':'− ')+'$'+fmt$(x.monto)+' · '+(x.concepto||'Pago'):String(it.tit||'');
+    var abrir='event.stopPropagation();abrirPendChat(\''+f.id+'\',\''+it.key+'\')';
+    h+='<div onclick="'+abrir+'" style="display:flex;align-items:center;gap:8px;padding:9px 12px 9px 0;border-bottom:1px solid var(--gray-ll);cursor:pointer">'
+      +'<span style="font-size:15px">'+(ico[it.sec]||'•')+'</span>'
+      +'<span class="ts" style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600">'+esc(tit)+'</span>'
+      +'<button onclick="'+abrir+'" title="Conversar" style="flex-shrink:0;border:none;background:'+(nl?'#16a34a':'#0d9488')+';color:#fff;border-radius:18px;padding:7px 14px;font-size:15px;font-weight:800;cursor:pointer;white-space:nowrap">💬'+((nl||nch)?' '+(nl||nch):'')+'</button>'
+      +(acepta?'<button onclick="event.stopPropagation();_propAcep(\''+f.id+'\',\''+it.key+'\')" title="Aceptar: se carga en la obra" style="flex-shrink:0;border:1.5px solid #16a34a;background:#fff;color:#16a34a;border-radius:8px;padding:4px 8px;font-size:13px;font-weight:800;cursor:pointer">✓</button>'
+        +'<button onclick="event.stopPropagation();_propRech(\''+f.id+'\',\''+it.key+'\')" title="No cargarlo" style="flex-shrink:0;border:1.5px solid #dc2626;background:#fff;color:#dc2626;border-radius:8px;padding:4px 8px;font-size:13px;font-weight:800;cursor:pointer">✕</button>':'')
+      +'</div>';
   });
-  if(its.length>1)h+='<div style="text-align:right;margin-top:4px">'+b('✓ Aceptar todo','_propAcep(\''+f.id+'\')','#16a34a',true)+'</div>';
-  return h+'</div>';
+  return h;
 }
 function _propAcep(formId,key){
   var sub=(D.formulariosPendientes||[]).find(function(x){return x.id===formId;});
@@ -19898,19 +19903,19 @@ function _formMarcarRepetidos(){
   });
   return n;
 }
-function _normTxt(t){return String(t||'').replace(/^\s*💬\s*/,'').replace(/\s+/g,' ').trim().toLowerCase();}
+function _normCmt(t){return _normTxt(String(t||'').replace(/^\s*💬\s*/,''));}
 // Un comentario igual del mismo cliente, en la misma obra, que ya está en Notas
 function _notaClienteIgual(sub,key,pid){
   var it=_itemsForm(sub).find(function(x){return x.key===key;});if(!it)return null;
-  var t=_normTxt(it.tit);if(!t)return null;
-  return (D.notas||[]).find(function(n){return n.projectId===pid&&n.colabId===sub.token&&n.tipo==='cliente'&&_normTxt(n.texto)===t;})||null;
+  var t=_normCmt(it.tit);if(!t)return null;
+  return (D.notas||[]).find(function(n){return n.projectId===pid&&n.colabId===sub.token&&n.tipo==='cliente'&&_normCmt(n.texto)===t;})||null;
 }
 // Los que ya quedaron repetidos en Notas: queda uno solo, con toda la charla
 function _notasClienteUnir(){
   var g={},n=0;
   (D.notas||[]).forEach(function(nt){
-    if(!nt||nt.tipo!=='cliente'||nt.sourceType!=='formulario'||!nt.colabId||!_normTxt(nt.texto))return;
-    var k=nt.projectId+'|'+nt.colabId+'|'+_normTxt(nt.texto);(g[k]=g[k]||[]).push(nt);
+    if(!nt||nt.tipo!=='cliente'||nt.sourceType!=='formulario'||!nt.colabId||!_normCmt(nt.texto))return;
+    var k=nt.projectId+'|'+nt.colabId+'|'+_normCmt(nt.texto);(g[k]=g[k]||[]).push(nt);
   });
   Object.keys(g).forEach(function(k){
     var l=g[k];if(l.length<2)return;
