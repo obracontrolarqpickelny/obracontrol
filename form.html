@@ -483,6 +483,7 @@ function _iconoBadge(){
   var n=0;try{n=_noLeidos();}catch(_){}
   try{document.title=(n?'('+n+') ':'')+document.title.replace(/^\(\d+\)\s*/,'');}catch(_){}
   if(n===_iconoN)return;var antes=_iconoN;_iconoN=n;
+  _pushVistoGuardar();
   try{if(navigator.setAppBadge){if(n)navigator.setAppBadge(n).catch(function(){});else if(navigator.clearAppBadge)navigator.clearAppBadge().catch(function(){});}}catch(_){}
   // Con la página en segundo plano y avisos permitidos: un aviso del sistema
   // (en Android es lo que enciende el indicador del ícono)
@@ -511,10 +512,47 @@ function _avisosFranja(){
   }catch(_){return '';}
 }
 function _avisosActivar(){
-  try{Notification.requestPermission().then(function(){_iconoN=-1;_iconoBadge();renderBandeja();try{_moPintar();}catch(_){}});}catch(_){}
+  try{Notification.requestPermission().then(function(){_iconoN=-1;_iconoBadge();renderBandeja();try{_moPintar();}catch(_){}_pushSuscribir();});}catch(_){}
+}
+// ── Avisos con la app cerrada ──
+// El teléfono se anota en el servidor; cuando el estudio publica algo nuevo,
+// el servidor le manda un aviso sin texto y el service worker pide la bandeja
+// y cuenta lo no leído (con lo que este teléfono ya vio, guardado abajo).
+function _idbMeta(k,v){
+  return new Promise(function(ok){
+    try{var r=indexedDB.open('oc_compartidas',1);
+      r.onupgradeneeded=function(){r.result.createObjectStore('cola',{keyPath:'id'});r.result.createObjectStore('meta');};
+      r.onsuccess=function(){try{var tx=r.result.transaction('meta','readwrite');tx.objectStore('meta').put(v,k);tx.oncomplete=function(){r.result.close();ok(true);};tx.onerror=function(){ok(false);};}catch(_){ok(false);}};
+      r.onerror=function(){ok(false);};
+    }catch(_){ok(false);}
+  });
+}
+function _b64uBytes(t){t=String(t).replace(/-/g,'+').replace(/_/g,'/');while(t.length%4)t+='=';var b=atob(t),u=new Uint8Array(b.length);for(var i=0;i<b.length;i++)u[i]=b.charCodeAt(i);return u;}
+var _pushHecho=false;
+async function _pushSuscribir(){
+  try{
+    if(_pushHecho||!API_URL||!TOKEN||!('serviceWorker' in navigator)||!('PushManager' in window)||!('Notification' in window)||Notification.permission!=='granted')return;
+    _pushHecho=true;
+    await _idbMeta('push',{api:API_URL,sec:API_SEC,token:TOKEN,url:location.href});
+    var reg=await navigator.serviceWorker.ready;
+    var sub=await reg.pushManager.getSubscription();
+    if(!sub){
+      var j=await (await fetch(API_URL+(API_URL.indexOf('?')>=0?'&':'?')+'action=push_clave&secreto='+encodeURIComponent(API_SEC))).json();
+      if(!j||!j.ok||!j.clave){_pushHecho=false;return;}
+      sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:_b64uBytes(j.clave)});
+    }
+    await fetch(API_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({secreto:API_SEC,accion:'push_alta',token:TOKEN,sub:sub.toJSON()})});
+  }catch(e){_pushHecho=false;}
+}
+// Lo que este teléfono ya vio, para que el aviso cuente igual que la app
+function _pushVistoGuardar(){
+  try{
+    var res=INBOX_MSGS.filter(function(m){return m&&_resuelto(m);}).map(function(m){return m.id;});
+    _idbMeta('vistos',{seen:CHAT.seen||{},res:res,n:_iconoN});
+  }catch(_){}
 }
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'||location.hostname==='127.0.0.1')){
-  try{navigator.serviceWorker.register('sw.js').catch(function(){});}catch(_){}
+  try{navigator.serviceWorker.register('sw.js').then(function(){setTimeout(_pushSuscribir,3000);}).catch(function(){});}catch(_){}
 }
 function _actualizarBadgeBandeja(){
   try{_iconoBadge();}catch(_){}

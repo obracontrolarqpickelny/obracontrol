@@ -113,7 +113,19 @@ function doPost(e) {
         JSON.stringify({ token: tk, mensajes: body.mensajes || [], actualizado: new Date().toISOString() }),
         'application/json', nombreB
       ));
-      return _json({ ok: true, guardados: (body.mensajes || []).length });
+      var avisados = 0;
+      try { avisados = _pushAvisar(tk, body.mensajes || []); } catch (err) { console.warn('avisos: ' + err); }
+      return _json({ ok: true, guardados: (body.mensajes || []).length, avisados: avisados });
+    }
+
+    // El teléfono del cliente activa o quita los avisos
+    if (body.accion === 'push_alta' || body.accion === 'push_baja') {
+      var tkp = String(body.token || ''), sp = body.sub || {};
+      if (!tkp || !sp.endpoint || String(sp.endpoint).indexOf('https://') !== 0) return _json({ ok: false, error: 'Faltan datos.' });
+      var ls = _pushSubs(tkp).filter(function (x) { return x.endpoint !== sp.endpoint; });
+      if (body.accion === 'push_alta') ls.push({ endpoint: String(sp.endpoint), alta: new Date().toISOString() });
+      _pushGuardarSubs(tkp, ls);
+      return _json({ ok: true, telefonos: ls.length });
     }
 
     var payload = body.payload;
@@ -247,6 +259,126 @@ function _archivarAdjuntos(payload, obraName, colabName, fecha, id) {
   return n;
 }
 
+// ─── AVISOS EN EL TELÉFONO DEL CLIENTE (web push) ─────────────────
+// Cuando publicás la bandeja de alguien y hay algo nuevo del estudio, le llega
+// un aviso a los teléfonos donde lo activó, aunque tenga la app cerrada. El
+// aviso no lleva texto: el teléfono pide su bandeja y cuenta lo no leído.
+// Las claves de firma (VAPID) se crean solas la primera vez y quedan en las
+// propiedades del script: no hay que pegar ninguna clave.
+// ── Firma ES256 (P-256) para los avisos web (VAPID), sin librerías ──
+var _EC = (function () {
+  var P = BigInt('0xffffffff00000001000000000000000000000000ffffffffffffffffffffffff');
+  var N = BigInt('0xffffffff00000000ffffffffffffffffbce6faada7179e84f3b9cac2fc632551');
+  var GX = BigInt('0x6b17d1f2e12c4247f8bce6e563a440f277037d812deb33a0f4a13945d898c296');
+  var GY = BigInt('0x4fe342e2fe1a7f9b8ee7eb4a7c0f9e162bce33576b315ececbb6406837bf51f5');
+  var Z = BigInt(0), U = BigInt(1), D2 = BigInt(2), D3 = BigInt(3);
+  function md(a, m) { var r = a % m; return r < Z ? r + m : r; }
+  function inv(a, m) { var t = Z, nt = U, r = m, nr = md(a, m); while (nr !== Z) { var q = r / nr; var x = t - q * nt; t = nt; nt = x; x = r - q * nr; r = nr; nr = x; } return md(t, m); }
+  // Jacobianas: (X, Y, Z)
+  function dbl(p) {
+    if (p[2] === Z || p[1] === Z) return [U, U, Z];
+    var X = p[0], Y = p[1], Zz = p[2];
+    var d = md(Y * Y, P), s = md(BigInt(4) * X * d, P), zz = md(Zz * Zz, P);
+    var m = md(D3 * (X - zz) * (X + zz), P);
+    var x3 = md(m * m - D2 * s, P);
+    var y3 = md(m * (s - x3) - BigInt(8) * d * d, P);
+    var z3 = md(D2 * Y * Zz, P);
+    return [x3, y3, z3];
+  }
+  function add(p, q) {
+    if (p[2] === Z) return q; if (q[2] === Z) return p;
+    var z1 = md(p[2] * p[2], P), z2 = md(q[2] * q[2], P);
+    var u1 = md(p[0] * z2, P), u2 = md(q[0] * z1, P);
+    var s1 = md(p[1] * z2 * q[2], P), s2 = md(q[1] * z1 * p[2], P);
+    if (u1 === u2) return s1 === s2 ? dbl(p) : [U, U, Z];
+    var h = md(u2 - u1, P), r = md(s2 - s1, P), hh = md(h * h, P), hhh = md(hh * h, P);
+    var x3 = md(r * r - hhh - D2 * u1 * hh, P);
+    var y3 = md(r * (u1 * hh - x3) - s1 * hhh, P);
+    var z3 = md(h * p[2] * q[2], P);
+    return [x3, y3, z3];
+  }
+  function mul(k, x, y) {
+    var R = [U, U, Z], Q = [x, y, U], b = k.toString(2);
+    for (var i = 0; i < b.length; i++) { R = dbl(R); if (b[i] === '1') R = add(R, Q); }
+    var zi = inv(R[2], P), zi2 = md(zi * zi, P);
+    return [md(R[0] * zi2, P), md(R[1] * zi2 * zi, P)];
+  }
+  function bytes2big(b) { var h = ''; for (var i = 0; i < b.length; i++) h += ((b[i] & 255) + 256).toString(16).slice(1); return BigInt('0x' + (h || '0')); }
+  function big2bytes(v, n) { var h = v.toString(16); while (h.length < n * 2) h = '0' + h; var o = []; for (var i = 0; i < n; i++) o.push(parseInt(h.substr(i * 2, 2), 16)); return o; }
+  return {
+    N: N,
+    publica: function (d) { var q = mul(d, GX, GY); return [4].concat(big2bytes(q[0], 32), big2bytes(q[1], 32)); },
+    privadaDe: function (bytes32) { return md(bytes2big(bytes32), N - U) + U; },
+    // hash: bytes del SHA-256 del mensaje; nonce: bytes de un PRF(d, hash)
+    firmar: function (d, hash, nonce) {
+      var e = bytes2big(hash), k = md(bytes2big(nonce), N - U) + U;
+      for (;;) {
+        var r = md(mul(k, GX, GY)[0], N);
+        var s = md(inv(k, N) * (e + r * d), N);
+        if (r !== Z && s !== Z) return big2bytes(r, 32).concat(big2bytes(s, 32));
+        k = md(k + U, N - U) + U;
+      }
+    },
+    big2bytes: big2bytes, bytes2big: bytes2big
+  };
+})();
+function _b64u(bytes) { return Utilities.base64EncodeWebSafe(bytes).replace(/=+$/, ''); }
+function _bytesU(b) { return b.map(function (x) { return x & 255; }); }
+function _bytesS(b) { return b.map(function (x) { x = x & 255; return x > 127 ? x - 256 : x; }); }
+function _pushClaves() {
+  var pr = PropertiesService.getScriptProperties(), d = pr.getProperty('push_vapid_d');
+  if (!d) {
+    var semilla = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, Utilities.getUuid() + Utilities.getUuid() + Utilities.getUuid() + Date.now());
+    d = _EC.privadaDe(_bytesU(semilla)).toString(16);
+    pr.setProperty('push_vapid_d', d);
+  }
+  var dd = BigInt('0x' + d);
+  return { d: dd, pub: _b64u(_bytesS(_EC.publica(dd))) };
+}
+function _pushJwt(aud, k) {
+  var enc = function (o) { return _b64u(Utilities.newBlob(JSON.stringify(o)).getBytes()); };
+  var cuerpo = enc({ typ: 'JWT', alg: 'ES256' }) + '.' + enc({ aud: aud, exp: Math.floor(Date.now() / 1000) + 12 * 3600, sub: 'https://obracontrolarqpickelny.github.io' });
+  var h = _bytesU(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, cuerpo, Utilities.Charset.UTF_8));
+  var dB = _EC.big2bytes(k.d, 32);
+  var nonce = _bytesU(Utilities.computeHmacSignature(Utilities.MacAlgorithm.HMAC_SHA_256, _bytesS(h), _bytesS(dB)));
+  return cuerpo + '.' + _b64u(_bytesS(_EC.firmar(k.d, h, nonce)));
+}
+function _pushSubs(tk) { try { return JSON.parse(PropertiesService.getScriptProperties().getProperty('push_' + tk) || '[]'); } catch (e) { return []; } }
+function _pushGuardarSubs(tk, l) { PropertiesService.getScriptProperties().setProperty('push_' + tk, JSON.stringify(l.slice(-6))); }
+// Lo nuevo del estudio en la bandeja: cada mensaje suyo en una charla y cada aviso sin charla
+function _pushMarcas(mensajes) {
+  var out = [];
+  (mensajes || []).forEach(function (m) {
+    if (!m || m.tipo === 'biblioteca' || m.tipo === 'miobra') return;
+    var arq = (m.chat || []).filter(function (c) { return c && c.de === 'arq'; });
+    arq.forEach(function (c) { out.push('c:' + c.id); });
+    if (!arq.length && !m.ojo && !m.chatCerrado && (!m.estadoColab || m.estadoColab === 'nuevo')) out.push('m:' + m.id);
+  });
+  return out;
+}
+function _pushAvisar(tk, mensajes) {
+  var subs = _pushSubs(tk), pr = PropertiesService.getScriptProperties();
+  var marcas = _pushMarcas(mensajes), clave = 'pushv_' + tk;
+  var antes = pr.getProperty(clave);
+  pr.setProperty(clave, JSON.stringify(marcas.slice(-400)));
+  if (!subs.length || antes === null) return 0;
+  var vistas = {}; try { JSON.parse(antes).forEach(function (x) { vistas[x] = 1; }); } catch (e) {}
+  if (!marcas.some(function (x) { return !vistas[x]; })) return 0;
+  var k = _pushClaves(), quedan = [], n = 0;
+  subs.forEach(function (s) {
+    try {
+      var u = String(s.endpoint || ''); var aud = u.match(/^https:\/\/[^\/]+/); if (!aud) return;
+      var r = UrlFetchApp.fetch(u, { method: 'post', muteHttpExceptions: true, payload: '',
+        headers: { TTL: '86400', Urgency: 'normal', Authorization: 'vapid t=' + _pushJwt(aud[0], k) + ', k=' + k.pub } });
+      var c = r.getResponseCode();
+      if (c === 404 || c === 410) return; // ese teléfono dio de baja los avisos
+      quedan.push(s); if (c >= 200 && c < 300) n++;
+    } catch (e) { quedan.push(s); }
+  });
+  _pushGuardarSubs(tk, quedan);
+  return n;
+}
+
 // ─── CONSULTA (lo que hace tu app) ────────────────────────────────
 
 function doGet(e) {
@@ -268,6 +400,9 @@ function doGet(e) {
     if (String(p.secreto || '') !== SECRETO) {
       return _json({ ok: false, error: 'Clave incorrecta.' });
     }
+
+    // Clave pública para que el teléfono active los avisos
+    if (accion === 'push_clave') return _json({ ok: true, clave: _pushClaves().pub });
 
     // El colaborador pide su bandeja (lo que el arquitecto le asignó).
     if (accion === 'bandeja') {

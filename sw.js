@@ -71,18 +71,47 @@ self.addEventListener('notificationclick', (e) => {
     await self.clients.openWindow(url);
   })());
 });
-// Aviso con la app cerrada (cuando el servidor lo mande): muestra el aviso y
-// pone el número en el ícono donde el sistema lo permite.
+// Aviso con la app cerrada: el servidor manda un aviso sin texto; acá se pide
+// la bandeja de esta persona y se cuenta lo no leído con lo que este teléfono
+// ya vio. Se muestra el aviso y, donde el sistema lo permite, el número.
+function metaLeer(k) {
+  return abrirDB().then((db) => new Promise((ok) => {
+    const tx = db.transaction('meta', 'readonly');
+    const r = tx.objectStore('meta').get(k);
+    r.onsuccess = () => { ok(r.result || null); db.close(); };
+    r.onerror = () => { ok(null); db.close(); };
+  })).catch(() => null);
+}
+function contarNoLeidos(msgs, v) {
+  const seen = (v && v.seen) || {}, res = {};
+  ((v && v.res) || []).forEach((id) => { res[id] = 1; });
+  return (msgs || []).filter((m) => {
+    if (!m || m.tipo === 'biblioteca' || m.tipo === 'miobra') return false;
+    const chat = m.chat || [], arq = chat.filter((c) => c && c.de === 'arq');
+    if (m.ojo && !chat.length && !m.chatCerrado) return false;
+    const vis = seen[m.id] || '';
+    if (arq.some((c) => String(c.ts) > vis)) return true;
+    return !arq.length && !seen[m.id] && !m.ojo && !m.chatCerrado && !res[m.id];
+  }).length;
+}
 self.addEventListener('push', (e) => {
   let d = {};
-  try { d = e.data ? e.data.json() : {}; } catch (_) { d = { b: e.data ? e.data.text() : '' }; }
-  const n = parseInt(d.n, 10) || 0;
+  try { d = e.data ? e.data.json() : {}; } catch (_) { d = {}; }
   e.waitUntil((async () => {
+    let n = parseInt(d.n, 10) || 0;
+    const cfg = await metaLeer('push');
+    if (!n && cfg && cfg.api) {
+      try {
+        const u = cfg.api + (cfg.api.indexOf('?') >= 0 ? '&' : '?') + 'action=bandeja&token=' + encodeURIComponent(cfg.token) + '&secreto=' + encodeURIComponent(cfg.sec);
+        const j = await (await fetch(u)).json();
+        if (j && j.ok) n = contarNoLeidos(j.mensajes, await metaLeer('vistos'));
+      } catch (_) {}
+    }
     try { if (self.navigator && self.navigator.setAppBadge) { if (n) await self.navigator.setAppBadge(n); else if (self.navigator.clearAppBadge) await self.navigator.clearAppBadge(); } } catch (_) {}
     await self.registration.showNotification(d.t || 'ObraControl', {
-      body: d.b || (n === 1 ? 'Tenés 1 aviso nuevo del estudio' : n ? 'Tenés ' + n + ' avisos nuevos del estudio' : 'Tenés un aviso nuevo del estudio'),
+      body: d.b || (n === 1 ? 'Tenés 1 aviso nuevo del estudio' : n ? 'Tenés ' + n + ' avisos nuevos del estudio' : 'Hay novedades del estudio en tu obra'),
       tag: 'oc-avisos', renotify: true, icon: 'icono-192.png', badge: 'icono-192.png',
-      data: { url: d.url || new URL('./form.html?app=1', self.location.href).href },
+      data: { url: (cfg && cfg.url) || d.url || new URL('./form.html?app=1', self.location.href).href },
     });
   })());
 });
