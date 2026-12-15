@@ -1192,7 +1192,7 @@ function _moEnviados(r,todos){
     var srv=r.envios.filter(function(e){
       if(todos)return true;
       if(e.e==='a')return false;
-      if(e.e==='r'&&e.f&&hoy-Date.parse(e.f)>30*864e5)return false;
+      if((e.e==='r'||e.e==='c')&&e.f&&hoy-Date.parse(e.f)>30*864e5)return false;
       return true;}).map(function(e){return {id:e.id,k:e.k,t:e.t,m:e.m,f:e.f,st:e.e,mid:e.mid};});
     var loc=l.filter(function(e){return !env[e.id];}).map(function(e){e.st='p';return e;});
     var ya=l.filter(function(e){return !!env[e.id];});if(ya.length)_escEnvGuardar(l.filter(function(e){return !env[e.id];}));
@@ -1206,9 +1206,9 @@ function _moEnviados(r,todos){
   return out;
 }
 var _MO_EICO={n:'💬',d:'💰',m:'📦'};
-var _MO_EST_ENV={p:['⏳ En revisión','#e2e8f0','#475569'],a:['✓ Aceptado','#dcfce7','#166534'],r:['✕ No se cargó','#fee2e2','#b91c1c']};
+var _MO_EST_ENV={p:['⏳ En revisión','#e2e8f0','#475569'],a:['✓ Aceptado','#dcfce7','#166534'],r:['✕ No se cargó','#fee2e2','#b91c1c'],c:['✓ Recibido','#ccfbf1','#0f766e'],e:['📨 Enviado','#e0f2fe','#0369a1']};
 function _moEnvHtml(lista){
-  return lista.map(function(e){var no=e.st==='r',ee=_MO_EST_ENV[e.st]||_MO_EST_ENV.p,m=e.mid?_moMsg(e.mid):null,nch=m?_chatLista(m).length:0,nv=m?_chatNuevos(m):0;
+  return lista.map(function(e){var no=e.st==='r',ee=_MO_EST_ENV[(e.k==='n'&&e.st==='p')?'e':e.st]||_MO_EST_ENV.p,m=e.mid?_moMsg(e.mid):null,nch=m?_chatLista(m).length:0,nv=m?_chatNuevos(m):0;
     // Tocarlo abre la charla sobre ese envío: preguntar o aclarar sin que cambie su estado
     return '<div'+(m?' onclick="_moCharla(\''+e.mid+'\')"':'')+' style="display:flex;gap:10px;align-items:center;background:#f8fafc;border:1px dashed #cbd5e1;border-radius:12px;padding:10px 12px;margin-bottom:6px;opacity:.95;'+(m?'cursor:pointer':'')+'"><span style="font-size:18px">'+(_MO_EICO[e.k]||'💬')+'</span><div style="flex:1;min-width:0"><div style="font-size:14px;font-weight:600;color:#475569;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+esc(e.t||'')+'</div><div style="font-size:12px;color:#94a3b8">'+_moDia(e.d||String(e.f).slice(0,10))+(e.nf?' · 📷 '+e.nf:'')+'</div></div>'
       +(e.m?'<div style="font-weight:800;color:#94a3b8;white-space:nowrap">− '+_moPlata(e.m)+'</div>':'')

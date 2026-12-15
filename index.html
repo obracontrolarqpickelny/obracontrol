@@ -3559,6 +3559,7 @@ function _lsSave(){if(GD._cedida)return;
 }
 function sv(){
   if(GD._cedida)return;
+  try{_propComentariosAuto();}catch(_){}
   try{_alertasLimpiarCumplidas();}catch(_){}
   try{_miObraProgramar();}catch(_){}
   // 1. Always save to localStorage (instant, synchronous fallback)
@@ -12594,6 +12595,7 @@ function _chatAsegurarMsg(){
   }
   var ent=(D[c.tbl]||[]).find(function(x){return x.id===c.entId;})||{};
   // Algo compartido con 👁 al propietario: la charla es la misma que abre él desde «Mi obra»
+  if(ent.id&&_OJO_T[c.tbl]){var _ev=_envioDeRef(c.tbl,ent.id,c.colabId);if(_ev){var _mp=_pendMaterializar(_ev.mid,c.colabId);if(_mp){c.msgId=_mp.id;return _mp;}}}
   if(ent.alPropietario&&_OJO_T[c.tbl]){var _mo=_ojoMaterializar(_ojoMid(c.tbl,ent.id,c.colabId),c.colabId);if(_mo){c.msgId=_mo.id;return _mo;}}
   var base={id:uid(),proyectoId:ent.projectId||S.proj,colabId:c.colabId,urgencia:'media',nota:'',fechaEnvio:nw(),updatedAt:nw(),estadoColab:'nuevo',respuesta:null,fechaRespuesta:null,chat:[]};
   if(c.tbl==='tareas')Object.assign(base,{tipo:'tarea',entidadId:ent.id,titulo:ent.title||'Tarea'});
@@ -19822,6 +19824,59 @@ function _pendVincular(sub,key,refs){
     m.updatedAt=nw();
   });
 }
+// ═══════ COMENTARIOS DEL PROPIETARIO: ENTRAN SOLOS ═══════
+// Lo que comenta el propietario no se acepta: entra directo a Notas como
+// «Comentarios del cliente», con su charla abierta. Se puede borrar, y al
+// borrarlo desaparece también de su link (el comentario y la charla).
+// Lo de dinero y materiales sigue esperando Aceptar / Rechazar.
+var _propAutoCorriendo=false;
+function _tumbasIds(){var t={};(D.tombstones||[]).forEach(function(x){if(x&&x.id)t[x.id]=1;});return t;}
+function _esComentarioKey(k){return /^(cmt|msg)_/.test(String(k||''));}
+function _propComentariosAuto(){
+  if(_propAutoCorriendo)return 0;
+  _propAutoCorriendo=true;var n=0;
+  try{
+    var tumbas=_tumbasIds();
+    (D.formulariosPendientes||[]).forEach(function(sub){
+      if(!sub||sub.estado!=='pendiente'||sub.mode==='carpeta'||!_colabEsCliente(sub.token))return;
+      var pid=_obraDeForm(sub);if(!pid)return;
+      var keys=_getAllFormKeys(sub).filter(function(k){return _esComentarioKey(k)&&!_resueltoForm(sub,k);});
+      if(!keys.length)return;
+      sub.itemsInc=sub.itemsInc||[];
+      keys.forEach(function(k){
+        // Si ya lo habías borrado en otro equipo, no vuelve
+        var fid='fi'+_hashCorto(sub.id+'|'+k+'|notas|0');
+        if(tumbas[fid]){sub.incRefs=sub.incRefs||{};sub.incRefs[k]=[{tbl:'notas',id:fid}];}
+        else{try{_doIncItem(sub,k);}catch(e){console.warn('Comentario del propietario',e);return;}}
+        sub.itemsInc.push(k);n++;
+      });
+      sub.updatedAt=nw();_cerrarSiResuelto(sub);
+    });
+    // Comentario borrado: su charla se va con él, de los dos lados
+    (D.mensajesColab||[]).forEach(function(m){
+      if(!m||!m.pendId||m.enPapelera)return;
+      var pi=_pendInfo(m.pendId);
+      if(pi&&_envioBorrado(pi.sub,pi.key,tumbas)){m.enPapelera=nw();m.updatedAt=nw();n++;}
+    });
+  }finally{_propAutoCorriendo=false;}
+  return n;
+}
+// Un comentario cargado que después borraste (sus registros tienen lápida)
+function _envioBorrado(sub,key,tumbas){
+  if(!_esComentarioKey(key)||(sub.itemsInc||[]).indexOf(key)<0)return false;
+  var refs=(sub.incRefs||{})[key]||[];if(!refs.length)return false;
+  tumbas=tumbas||_tumbasIds();
+  return refs.every(function(r){return !!tumbas[r.id];});
+}
+// Estado que ve el propietario: sus comentarios no se «aceptan», quedan registrados
+function _pendEstadoPub(sub,key){var e=_pendEstado(sub,key);return (e==='a'&&_esComentarioKey(key))?'c':e;}
+// El envío del que salió un registro (para que la charla sea una sola)
+function _envioDeRef(tbl,id,colabId){
+  var fs=D.formulariosPendientes||[];
+  for(var i=0;i<fs.length;i++){var f=fs[i];if(f.token!==colabId||!f.incRefs)continue;
+    for(var k in f.incRefs){if((f.incRefs[k]||[]).some(function(r){return r.tbl===tbl&&r.id===id;})){var pk=f.id+'~'+k;return {sub:f,key:k,pk:pk,mid:'pend_'+_hashCorto(pk+'|'+colabId)};}}}
+  return null;
+}
 // Lo que mandó un colaborador o propietario, ítem por ítem (los informes de los últimos meses)
 function _pendEnviosDe(co){
   var out=[];
@@ -19829,10 +19884,11 @@ function _pendEnviosDe(co){
     .sort(function(a,b){return String(b.receivedAt||b.fecha||'').localeCompare(String(a.receivedAt||a.fecha||''));}).slice(0,40)
     .forEach(function(f){_itemsForm(f).forEach(function(it){
       if(['mov','mrec','mex','mpe','cmt','msg'].indexOf(it.sec)<0)return;
+      if(_envioBorrado(f,it.key))return;
       var x=it.x||{},pk=f.id+'~'+it.key;
       out.push({sub:f,key:it.key,pk:pk,k:it.sec==='mov'?'d':(it.sec==='cmt'||it.sec==='msg')?'n':'m',
         t:it.sec==='mov'?String(x.concepto||'Pago'):String(it.tit||'').slice(0,120),m:(it.sec==='mov'&&x.tipo!=='ingreso')?(parseFloat(x.monto)||0):0,
-        f:String(f.receivedAt||f.fecha||'').slice(0,10),e:_pendEstado(f,it.key),mid:'pend_'+_hashCorto(pk+'|'+co.id)});
+        f:String(f.receivedAt||f.fecha||'').slice(0,10),e:_pendEstadoPub(f,it.key),mid:'pend_'+_hashCorto(pk+'|'+co.id)});
     });});
   return out;
 }
@@ -19844,7 +19900,7 @@ function _pendMaterializar(mid,colabId){
   var m={id:mid,pendId:x.pk,proyectoId:_obraDeForm(x.sub)||co.projectId||S.proj,colabId:colabId,tipo:'nota',entidadId:null,urgencia:'media',titulo:_pendTitulo(pi),
     nota:pi&&pi.it?String((pi.it.campos||[]).filter(function(f){return f[1];}).map(function(f){return f[0]+': '+f[1];}).join('\n')).slice(0,400):'',
     fechaEnvio:nw(),updatedAt:nw(),estadoColab:'nuevo',respuesta:null,fechaRespuesta:null,chat:[]};
-  if(x.e==='a'){var refs=((x.sub.incRefs||{})[x.key]||[]);var r=refs.find(function(z){return z.tbl==='economia';})||refs.find(function(z){return _esMatTbl(z.tbl);})||refs.find(function(z){return z.tbl==='notas';});
+  if(x.e==='a'||x.e==='c'){var refs=((x.sub.incRefs||{})[x.key]||[]);var r=refs.find(function(z){return z.tbl==='economia';})||refs.find(function(z){return _esMatTbl(z.tbl);})||refs.find(function(z){return z.tbl==='notas';});
     if(r){if(r.tbl==='economia')m.movimientoId=r.id;else if(_esMatTbl(r.tbl)){m.matId=r.id;m.matTbl=r.tbl;}else{m.notaId=r.id;m.comentarioId=r.id;}}}
   if(!D.mensajesColab)D.mensajesColab=[];
   D.mensajesColab.push(m);
@@ -19853,6 +19909,7 @@ function _pendMaterializar(mid,colabId){
 function _pendBarra(pi){
   if(!pi)return '';
   var e=_pendEstado(pi.sub,pi.key),l=_PEND_LBL[e];
+  if(_esComentarioKey(pi.key)&&e!=='r')return '<div style="background:#f0fdfa;border-radius:10px;padding:7px 10px;margin-bottom:8px;color:#0f766e;font-size:12px;font-weight:700">🗣️ Comentario del cliente · '+(e==='a'?'ya está en Notas. Si lo borrás de Notas, se le borra también a él.':'entra a Notas apenas se sepa de qué obra es.')+'</div>';
   var h='<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;background:'+l[1]+';border-radius:10px;padding:7px 10px;margin-bottom:8px">'
     +'<span style="font-weight:800;color:'+l[2]+';font-size:13px">'+l[0]+'</span>'
     +'<span class="txxs" style="color:'+l[2]+';flex:1;min-width:120px">'+(e==='p'?'Conversar no lo acepta: no entra a los totales hasta que toques Aceptar.':e==='a'?'Ya está cargado en la obra.':'No se cargó en la obra.')+'</span>';
@@ -20325,7 +20382,7 @@ function _ojoItems(co){
 // el propietario pueda escribir el primer mensaje desde su link
 function _ojoVirtuales(co){
   var ids={};(D.mensajesColab||[]).forEach(function(m){ids[m.id]=1;});
-  return _ojoItems(co).filter(function(x){return !_ojoHilo(x.tbl,x.it,co.id)&&!ids[_ojoMid(x.tbl,x.it.id,co.id)];}).map(function(x){
+  return _ojoItems(co).filter(function(x){return !_ojoHilo(x.tbl,x.it,co.id)&&!ids[_ojoMid(x.tbl,x.it.id,co.id)]&&!_envioDeRef(x.tbl,x.it.id,co.id);}).map(function(x){
     return Object.assign({id:_ojoMid(x.tbl,x.it.id,co.id),ojo:true,tipo:'nota',entidadId:null,estadoColab:'nuevo',chat:[],fechaEnvio:String(x.it.fecha||x.it.date||'')},_ojoBase(x.tbl,x.it),x.tbl==='notas'?{_tp:x.it.tipo||''}:{});
   });
 }
@@ -20581,12 +20638,12 @@ function _miObraVistaPrevia(colabId){
 function _msgsColabEnriquecidos(colabId,pid){
   pid=pid||S.proj;
   var bib=_bibliotecaParaColab(colabId,pid),porId={};bib.forEach(function(f){porId[f.id]=f;});
-  var msgs=(D.mensajesColab||[]).filter(function(m){return m.colabId===colabId&&m.proyectoId===pid;});
+  var msgs=(D.mensajesColab||[]).filter(function(m){return m.colabId===colabId&&m.proyectoId===pid&&!(m.pendId&&m.enPapelera);});
   var lista=msgs.map(function(m){
     // Aviso de carpeta: viajan los archivos (links de Drive), no sólo los nombres
     if(_esAvisoCarpeta(m))return Object.assign({},m,{_archivos:(m.archivoIds||[]).map(function(id){return porId[id];}).filter(Boolean)});
     if(m.notaId){var _nt=(D.notas||[]).find(function(n){return n.id===m.notaId;});if(_nt&&_nt.tipo)m=Object.assign({},m,{_tp:_nt.tipo});}
-    if(m.pendId){var _pi=_pendInfo(m.pendId);m=Object.assign({},m,{pe:_pi?_pendEstado(_pi.sub,_pi.key):'',ojo:true});}
+    if(m.pendId){var _pi=_pendInfo(m.pendId);m=Object.assign({},m,{pe:_pi?_pendEstadoPub(_pi.sub,_pi.key):'',ojo:true});}
     if((m.chat||[]).length||m.tipo==='tarea'||m.comentarioId||m.movimientoId||m.matId||m.ojo||m.pendId){
       m=Object.assign({},m,{chatCerrado:_chatCerrado(m),chat:(m.chat||[]).map(function(c){
         return Object.assign({},c,{fotos:(c.fotos||[]).map(function(u){return (typeof u==='string'&&u.indexOf('[foto:')===0)?(_chatMini[u]||null):(typeof u==='string'&&u.indexOf('data:')===0?null:u);}).filter(function(u){return u&&u.indexOf('[')!==0;}),archivos:(c.archivos||[]).filter(function(a){return a&&a.n&&typeof a.u==='string'&&a.u.indexOf('http')===0;})});
