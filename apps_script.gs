@@ -353,6 +353,8 @@ function _pushMarcas(mensajes) {
     var arq = (m.chat || []).filter(function (c) { return c && c.de === 'arq'; });
     arq.forEach(function (c) { out.push('c:' + c.id); });
     if (!arq.length && !m.ojo && !m.chatCerrado && (!m.estadoColab || m.estadoColab === 'nuevo')) out.push('m:' + m.id);
+    // Algo nuevo que el estudio le compartió con el ojito
+    if (!arq.length && m.ojo && !m.pendId && !m.chatCerrado) out.push('o:' + m.id);
   });
   return out;
 }

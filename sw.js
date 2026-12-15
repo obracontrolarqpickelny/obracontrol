@@ -88,7 +88,7 @@ function contarNoLeidos(msgs, v) {
   return (msgs || []).filter((m) => {
     if (!m || m.tipo === 'biblioteca' || m.tipo === 'miobra') return false;
     const chat = m.chat || [], arq = chat.filter((c) => c && c.de === 'arq');
-    if (m.ojo && !chat.length && !m.chatCerrado) return false;
+    if (m.ojo && !chat.length && !m.chatCerrado) return !m.pendId && !seen[m.id];
     const vis = seen[m.id] || '';
     if (arq.some((c) => String(c.ts) > vis)) return true;
     return !arq.length && !seen[m.id] && !m.ojo && !m.chatCerrado && !res[m.id];

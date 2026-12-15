@@ -472,11 +472,25 @@ function _fusionarInbox(lista){
 function _noLeidos(){
   var l=_sinDuplicados(INBOX_MSGS.filter(function(m){return m&&m.tipo!=='biblioteca'&&m.tipo!=='miobra';}));
   return l.filter(function(m){
+    if(_ojoNuevo(m))return true;
     if(_turnoF(m)==='nueva')return false;
     if(_chatNuevos(m)>0)return true;
     var hayArq=(m.chat||[]).some(function(c){return c.de==='arq';});
     return !hayArq&&!CHAT.seen[m.id]&&!m.ojo&&!m.chatCerrado&&!_resuelto(m);
   }).length;
+}
+// Lo que el estudio te compartió con 👁 (una nota, un pago, un material) y
+// todavía no abriste cuenta como nuevo. Lo que ya estaba compartido la
+// primera vez que se usa esta versión no se cuenta (sería todo de golpe).
+var _OJOB_KEY='oc_ojob_'+(TOKEN||'anon');
+function _ojoNuevo(m){
+  if(!m||!m.ojo||m.pendId||m.chatCerrado||(m.chat||[]).length||CHAT.seen[m.id])return false;
+  try{return localStorage.getItem(_OJOB_KEY)==='1';}catch(_){return false;}
+}
+function _ojoBaseFijar(){
+  try{if(localStorage.getItem(_OJOB_KEY)==='1')return;
+    INBOX_MSGS.forEach(function(m){if(m&&m.ojo&&!m.pendId&&!CHAT.seen[m.id])CHAT.seen[m.id]='v';});
+    _guardarChat();localStorage.setItem(_OJOB_KEY,'1');}catch(_){}
 }
 var _iconoN=-1;
 function _iconoBadge(){
@@ -577,7 +591,7 @@ function _traerBandejaServidor(){
     // La lista del servidor es la vigente: reemplaza a la guardada en el teléfono
     // (antes sólo se sumaba y quedaban avisos viejos o duplicados para siempre)
     var _teniaMo=!!_moDatos();
-    INBOX_MSGS=j.mensajes.slice();_guardarInboxLocal();
+    INBOX_MSGS=j.mensajes.slice();_guardarInboxLocal();_ojoBaseFijar();
     _actualizarBadgeBandeja();
     if(!_teniaMo&&_moDatos()&&!_tocoTab&&currentTab==='cargar')showTab('obra');
     var _ae=document.activeElement;
