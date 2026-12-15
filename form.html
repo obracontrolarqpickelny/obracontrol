@@ -7,6 +7,10 @@
 <link rel="icon" href="icono.svg" type="image/svg+xml">
 <link rel="icon" href="icono-192.png" sizes="192x192" type="image/png">
 <link rel="apple-touch-icon" href="icono-192.png">
+<link rel="manifest" href="manifest-form.webmanifest">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Mi obra">
 <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <style>
 :root{--pri:#D97706;--bg:#F8FAFC;--white:#fff;--text:#1e293b;--text2:#475569;--text3:#94a3b8;--brd:#e2e8f0;--green:#16a34a;--red:#dc2626;--orange:#f59e0b;--teal:#0d9488;--gray-ll:#f1f5f9;--gray-l:#94a3b8;--rs:10px;--wa:#25d366}
@@ -383,6 +387,15 @@ details.mas>div{padding-top:8px}
 </div>
 
 <script>
+// Instalado en la pantalla de inicio, el ícono abre «form.html?app=1» (sin los
+// datos del link): se recupera el último link completo que se abrió acá.
+(function(){
+  try{
+    var q=new URLSearchParams(location.search);
+    if(q.get('token'))localStorage.setItem('oc_form_link',location.search);
+    else if(q.get('app')==='1'){var g=localStorage.getItem('oc_form_link');if(g){location.replace(location.pathname+g);}}
+  }catch(_){}
+})();
 var P=new URLSearchParams(window.location.search);
 var TOKEN   =P.get('token')||'';
 var OBRA_ID =P.get('obra')||'';
@@ -449,7 +462,62 @@ function _fusionarInbox(lista){
   _guardarInboxLocal();
   return hubo;
 }
+// ── Avisos sin leer en el ícono de inicio ──
+// Tres cosas separadas: leído / no leído (esto), conversación abierta / cerrada
+// (chatCerrado) y envío pendiente / aceptado / rechazado (pe). El número del
+// ícono cuenta solo lo no leído de la bandeja de esta persona: no cuenta sus
+// propios envíos pendientes ni lo de otros. En iPhone/iPad (app agregada a
+// Inicio y avisos permitidos) y en la compu sale el número; en Android, donde
+// el ícono no muestra números, el sistema usa su propio indicador.
+function _noLeidos(){
+  var l=_sinDuplicados(INBOX_MSGS.filter(function(m){return m&&m.tipo!=='biblioteca'&&m.tipo!=='miobra';}));
+  return l.filter(function(m){
+    if(_turnoF(m)==='nueva')return false;
+    if(_chatNuevos(m)>0)return true;
+    var hayArq=(m.chat||[]).some(function(c){return c.de==='arq';});
+    return !hayArq&&!CHAT.seen[m.id]&&!m.ojo&&!m.chatCerrado&&!_resuelto(m);
+  }).length;
+}
+var _iconoN=-1;
+function _iconoBadge(){
+  var n=0;try{n=_noLeidos();}catch(_){}
+  try{document.title=(n?'('+n+') ':'')+document.title.replace(/^\(\d+\)\s*/,'');}catch(_){}
+  if(n===_iconoN)return;var antes=_iconoN;_iconoN=n;
+  try{if(navigator.setAppBadge){if(n)navigator.setAppBadge(n).catch(function(){});else if(navigator.clearAppBadge)navigator.clearAppBadge().catch(function(){});}}catch(_){}
+  // Con la página en segundo plano y avisos permitidos: un aviso del sistema
+  // (en Android es lo que enciende el indicador del ícono)
+  if(antes>=0&&n>antes&&document.hidden)_avisoSistema(n);
+}
+function _avisoSistema(n){
+  try{
+    if(!('Notification' in window)||Notification.permission!=='granted'||!navigator.serviceWorker)return;
+    navigator.serviceWorker.ready.then(function(reg){
+      reg.showNotification('ObraControl',{body:n===1?'Tenés 1 aviso nuevo del estudio':'Tenés '+n+' avisos nuevos del estudio',tag:'oc-avisos',renotify:true,icon:'icono-192.png',badge:'icono-192.png',data:{url:location.href}});
+    }).catch(function(){});
+  }catch(_){}
+}
+function _esIOS(){return /iP(hone|ad|od)/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);}
+function _esInstalada(){return (window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true;}
+// Franja para activar los avisos (solo si hace falta y no la cerró)
+function _avisosFranja(){
+  try{
+    if(localStorage.getItem('oc_avisos_no')==='1')return '';
+    var b='border:none;border-radius:8px;padding:7px 10px;font-size:12px;font-weight:800;cursor:pointer;';
+    var cerrar='<button onclick="localStorage.setItem(\'oc_avisos_no\',\'1\');renderBandeja();try{_moPintar();}catch(_){}" style="'+b+'background:none;color:#64748b">Ahora no</button>';
+    if(_esIOS()&&!_esInstalada())
+      return '<div style="background:#eff6ff;border:1px solid #bfdbfe;border-radius:12px;padding:10px 12px;margin-bottom:10px;font-size:13px;line-height:1.45">🔔 Para ver en el ícono cuántos avisos nuevos tenés: tocá <b>Compartir</b> → <b>Agregar a inicio</b> y abrila desde ahí.<div style="text-align:right">'+cerrar+'</div></div>';
+    if(!('Notification' in window)||Notification.permission!=='default')return '';
+    return '<div style="background:#eff6ff;border:1px solid #bfdbfe;border-radius:12px;padding:10px 12px;margin-bottom:10px;font-size:13px;line-height:1.45">🔔 ¿Querés que el ícono te avise cuando el estudio te escriba?<div style="display:flex;justify-content:flex-end;gap:6px;margin-top:6px">'+cerrar+'<button onclick="_avisosActivar()" style="'+b+'background:#2563eb;color:#fff">Activar avisos</button></div></div>';
+  }catch(_){return '';}
+}
+function _avisosActivar(){
+  try{Notification.requestPermission().then(function(){_iconoN=-1;_iconoBadge();renderBandeja();try{_moPintar();}catch(_){}});}catch(_){}
+}
+if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'||location.hostname==='127.0.0.1')){
+  try{navigator.serviceWorker.register('sw.js').catch(function(){});}catch(_){}
+}
 function _actualizarBadgeBandeja(){
+  try{_iconoBadge();}catch(_){}
   var _msgs=_sinDuplicados(INBOX_MSGS.filter(function(m){return m&&m.tipo!=='biblioteca'&&m.tipo!=='miobra';}));
   var pend=_msgs.filter(function(m){return !(m._archivos||[]).length&&_turnoF(m)==='toca';}).length;
   var cnt=$('count-bdj'),bdg=$('badge-bdj');
@@ -777,7 +845,7 @@ function showFormScreen(){
   _tocoTab=false;
   _traerBandejaServidor();
   setTimeout(function(){_chatMandar();},2500);
-  setInterval(function(){if(!document.hidden){_traerBandejaServidor();_chatMandar();}},60000);
+  setInterval(function(){if(!document.hidden){_traerBandejaServidor();_chatMandar();}else if(typeof Notification!=='undefined'&&Notification.permission==='granted')_traerBandejaServidor();},60000);
 }
 // "Fotos y archivos" es una opción más de Cargar: abre la carpeta en la misma
 // pantalla (antes era una barra aparte que abría otra pestaña).
@@ -834,10 +902,11 @@ function _moHtml(r,nombre){
     if(r.fotos)tiles.push(['fotos','📷','#e0f2fe','Fotos',_n(r.fotos.length,'foto','fotos')]);
     h+='<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:12px 0">'+tiles.map(function(t){
       return '<button onclick="_moIr(\''+t[0]+'\')" style="border:1px solid #e2e8f0;background:#fff;border-radius:16px;padding:14px 10px;text-align:left;cursor:pointer;box-shadow:0 1px 2px #0000000d"><span style="display:inline-flex;width:40px;height:40px;border-radius:12px;background:'+t[2]+';align-items:center;justify-content:center;font-size:22px">'+t[1]+'</span><div style="font-size:15px;font-weight:800;margin-top:8px;color:#0f172a">'+t[3]+'</div><div style="font-size:12px;color:#64748b">'+t[4]+'</div></button>';}).join('')+'</div>';
-    var v=_moVisto(),envs=_moPrev?[]:_moEnviados(r);
-    if(envs.length)h+='<div style="font-size:14px;font-weight:800;margin:6px 0 8px">⏳ Lo que mandaste</div>'+_moEnvHtml(envs);
+    var v=_moVisto(),envs=_moPrev?[]:_moEnviados(r,true).slice(0,8);
+    if(envs.length)h+='<div style="font-size:14px;font-weight:800;margin:6px 0 2px">📤 Lo que mandaste</div><div style="font-size:12px;color:#64748b;margin-bottom:8px">Tocá uno para preguntar o aclarar. Solo el estudio lo acepta o lo rechaza.</div>'+_moEnvHtml(envs);
     if(r.avance==null&&!(r.etapas||[]).length&&!((r.dinero||{}).movs||[]).length&&!(r.notas||[]).length&&!(r.mats||[]).length&&!(r.fotos||[]).length)
       h+='<div style="background:#fff;border:1px dashed #cbd5e1;border-radius:14px;padding:14px;text-align:center;color:#64748b;font-size:14px">🏗️ Todavía no hay novedades compartidas.<br>Cuando el estudio cargue el avance o comparta notas, fotos y pagos, aparecen acá en su fecha.</div>';
+    if(!_moPrev)h+='<button onclick="_moPdfMenu()" style="width:100%;border:1px solid #fecaca;background:#fff;color:#dc2626;border-radius:12px;padding:11px;font-size:14px;font-weight:800;cursor:pointer;margin:2px 0 10px">📄 Exportar PDF</button>';
     if((r.ultimo||[]).length){
       h+='<div style="font-size:14px;font-weight:800;margin:6px 0 8px">🕘 Lo último</div>';
       h+=r.ultimo.map(function(u){var nuevo=v&&u.f>v;
@@ -886,7 +955,10 @@ function _moHtml(r,nombre){
     // Biblioteca única: todas las fotos por fecha, la más nueva arriba
     var fts=r.fotos||[];
     h+='<div style="font-size:19px;font-weight:800;margin-bottom:4px">📷 Fotos</div><div style="font-size:12px;color:#64748b;margin-bottom:10px">'+fts.length+' foto'+(fts.length===1?'':'s')+' · tocá una para verla grande</div>';
-    if(!fts.length)h+=_moVacio('Todavía no hay fotos.<br>Las que mandes desde ✏️ Escribir → Fotos aparecen acá cuando el estudio las acepta.');
+    // Fotos generales de la obra, sin atarlas a un pago o una nota: van a la
+    // carpeta de la obra y entran a la biblioteca cuando el estudio las acepta
+    if(!_moPrev)h+='<button onclick="abrirCarpetaEnForm()" style="width:100%;border:1.5px dashed #2563eb;background:#eff6ff;color:#1d4ed8;border-radius:12px;padding:11px;font-size:14px;font-weight:800;cursor:pointer;margin-bottom:10px">📷 Subir fotos a la biblioteca de la obra</button>';
+    if(!fts.length)h+=_moVacio('Todavía no hay fotos.<br>Las que subas con el botón de arriba aparecen acá cuando el estudio las acepta.');
     var porDia={},orden=[];fts.forEach(function(f,i){var k=f.f||'';if(!porDia[k]){porDia[k]=[];orden.push(k);}porDia[k].push(i);});
     window._moFts=fts;
     orden.forEach(function(k){
@@ -925,6 +997,60 @@ function _moCharla(mid,prop){
   _chatMarcarVisto(m);_guardarChat();
   showTab('bdj');
   setTimeout(function(){var c=document.getElementById('card_'+mid);if(c)c.scrollIntoView({block:'start'});var t=$('chtx_'+mid);if(t)t.focus();},60);
+}
+// ── PDF del propietario ──
+// Sale solo de lo que el estudio le compartió (el mismo resumen que ve en
+// «Mi obra», armado en la app con 👁 y sin nada privado ni de otra obra).
+function _moPdfMenu(){
+  var r=_moDatos();if(!r)return;var cfg=r.cfg||{};
+  var ops=[['todo','📚','Resumen general','Todo lo que ves en Mi obra']];
+  if(cfg.dinero&&r.dinero)ops.push(['dinero','💰','Economía','Pagos y aportes']);
+  if(cfg.materiales)ops.push(['mats','📦','Materiales','Lo compartido de materiales']);
+  if(r.fotos&&r.fotos.length)ops.push(['fotos','📷','Fotos','La biblioteca de la obra']);
+  if(cfg.notas)ops.push(['notas','📝','Notas','Las notas compartidas']);
+  var d=document.createElement('div');d.id='moPdfM';d.style.cssText='position:fixed;inset:0;background:#0007;z-index:9500;display:flex;align-items:flex-end;justify-content:center';
+  d.onclick=function(ev){if(ev.target===d)d.remove();};
+  d.innerHTML='<div style="background:#fff;border-radius:18px 18px 0 0;padding:16px;width:100%;max-width:520px"><div style="font-size:17px;font-weight:800;margin-bottom:10px">📄 ¿Qué querés exportar?</div>'
+    +ops.map(function(o){return '<button onclick="document.getElementById(\'moPdfM\').remove();_moPdf(\''+o[0]+'\')" style="display:flex;gap:12px;align-items:center;width:100%;text-align:left;border:1px solid #e2e8f0;background:#fff;border-radius:12px;padding:11px 12px;margin-bottom:6px;cursor:pointer"><span style="font-size:22px">'+o[1]+'</span><span><b style="font-size:15px">'+o[2]+'</b><br><span style="font-size:12px;color:#64748b">'+o[3]+'</span></span></button>';}).join('')
+    +'<button onclick="document.getElementById(\'moPdfM\').remove()" style="width:100%;border:none;background:none;color:#64748b;padding:10px;font-size:14px;cursor:pointer">Cancelar</button></div>';
+  document.body.appendChild(d);
+}
+function _moPdfHtml(r,que){
+  var cfg=r.cfg||{},e=function(t){return esc(String(t==null?'':t));},h='';
+  var sec=function(t){return '<h2 style="font-size:13pt;color:#0f766e;border-bottom:1.5px solid #0f766e;padding-bottom:3px;margin:16pt 0 6pt">'+t+'</h2>';};
+  var tabla=function(cab,filas,der){return '<table style="width:100%;border-collapse:collapse;font-size:9.5pt"><thead><tr>'+cab.map(function(c,i){return '<th style="text-align:'+(der&&der.indexOf(i)>=0?'right':'left')+';background:#f1f5f9;padding:4pt 5pt;border-bottom:1px solid #cbd5e1">'+c+'</th>';}).join('')+'</tr></thead><tbody>'
+    +filas.map(function(f){return '<tr>'+f.map(function(c,i){return '<td style="padding:4pt 5pt;border-bottom:1px solid #e2e8f0;vertical-align:top;text-align:'+(der&&der.indexOf(i)>=0?'right':'left')+'">'+c+'</td>';}).join('')+'</tr>';}).join('')+'</tbody></table>';};
+  var fecha=function(f){return f?e(_moDia(f)):'';};
+  if((que==='todo')&&r.avance!=null)h+=sec('Avance de obra')+'<p style="font-size:11pt">Avance general: <b>'+r.avance+' %</b></p>'
+    +((cfg.tareas&&(r.etapas||[]).length)?tabla(['Etapa','Avance'],r.etapas.map(function(x){return [e(x.n),x.pct+' %'];}),[1]):'');
+  if((que==='todo'||que==='dinero')&&cfg.dinero&&r.dinero){
+    var d=r.dinero;
+    h+=sec('Economía')+'<p style="font-size:10.5pt">Pagado: <b style="color:#dc2626">'+e(_moPlata(d.pagado))+'</b>'+(d.total?' · Total acordado: <b>'+e(_moPlata(d.total))+'</b> · Falta: <b>'+e(_moPlata(Math.max(0,d.total-d.pagado)))+'</b>':'')+(d.aportado?' · Aportes recibidos: <b>'+e(_moPlata(d.aportado))+'</b>':'')+'</p>';
+    if((d.movs||[]).length)h+=tabla(['Fecha','Concepto','Proveedor','Medio','Importe'],d.movs.map(function(m){return [fecha(m.f),e(m.c)+(m.dt?'<div style="color:#64748b;font-size:8.5pt">'+e(m.dt)+'</div>':''),e(m.pv),e(m.mp),'<span style="color:'+(m.t==='i'?'#16a34a':'#dc2626')+'">'+(m.t==='i'?'+ ':'− ')+e(_moPlata(m.m))+'</span>'];}),[4]);
+  }
+  if((que==='todo'||que==='mats')&&cfg.materiales){
+    h+=sec('Materiales');
+    h+=(r.mats||[]).length?tabla(['Fecha','Material','Cantidad','Estado','Proveedor'],r.mats.map(function(m){return [fecha(m.f),e(m.n)+(m.ob?'<div style="color:#64748b;font-size:8.5pt">'+e(m.ob)+'</div>':''),e((m.q||'')+' '+(m.u||'')),e(m.e),e(m.pv)];}),[2]):'<p style="color:#64748b">Sin materiales compartidos.</p>';
+  }
+  if((que==='todo'||que==='notas')&&cfg.notas){
+    h+=sec('Notas');
+    h+=(r.notas||[]).length?r.notas.map(function(n){return '<div style="border-bottom:1px solid #e2e8f0;padding:5pt 0;page-break-inside:avoid"><div style="font-size:8.5pt;color:#64748b">'+fecha(n.f)+(n.h?' · ✓ Hecha':'')+'</div>'+(n.ti?'<div style="font-weight:700">'+e(n.ti)+'</div>':'')+'<div style="white-space:pre-wrap;font-size:10pt">'+e(n.tx)+'</div></div>';}).join(''):'<p style="color:#64748b">Sin notas compartidas.</p>';
+  }
+  if((que==='todo'||que==='fotos')&&(r.fotos||[]).length){
+    h+=sec('Fotos')+'<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6pt">'+r.fotos.map(function(f){return '<div style="page-break-inside:avoid"><img src="'+e(f.u)+'" style="width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:4pt"><div style="font-size:8pt;color:#475569">'+fecha(f.f)+(f.c?' · '+e(f.c):'')+'</div></div>';}).join('')+'</div>';
+  }
+  var tit={todo:'Resumen de obra',dinero:'Economía',mats:'Materiales',notas:'Notas',fotos:'Fotos'}[que]||'Resumen';
+  var hoy=new Date().toLocaleDateString('es-AR',{day:'2-digit',month:'long',year:'numeric'});
+  return '<!doctype html><html lang="es"><head><meta charset="utf-8"><title>'+e(tit+' — '+(r.obra||'Obra'))+'</title><style>@page{size:A4;margin:14mm}body{font-family:Calibri,Arial,sans-serif;color:#0f172a;margin:0}</style></head><body>'
+    +'<div style="border-bottom:3px solid #f97316;padding-bottom:6pt;margin-bottom:6pt"><div style="font-size:9pt;color:#64748b">'+e(hoy)+'</div><div style="font-size:18pt;font-weight:800">'+e(tit)+'</div><div style="font-size:12pt;color:#334155">'+e(r.obra||'')+'</div></div>'
+    +(h||'<p style="color:#64748b">No hay nada compartido en esta sección.</p>')
+    +'<div style="margin-top:14pt;font-size:8pt;color:#94a3b8">Incluye solo lo que el estudio compartió con vos.</div>'
+    +'<scr'+'ipt>window.onload=function(){setTimeout(function(){window.print();},600);};</scr'+'ipt></body></html>';
+}
+function _moPdf(que){
+  var r=_moDatos();if(!r)return;
+  var w=window.open('','_blank');if(!w){alert('Permití las ventanas emergentes para ver el PDF');return;}
+  w.document.open();w.document.write(_moPdfHtml(r,que));w.document.close();
 }
 function _moEntendido(mid){marcarBandejaItem(mid);_moPintar();}
 function _moAbrir(el){var d=el.querySelector('.mo-det'),f=el.querySelector('.mo-fl');if(!d)return;var ab=d.style.display==='none';d.style.display=ab?'':'none';if(f)f.textContent=ab?'⌄':'›';}
@@ -1019,8 +1145,21 @@ async function _escEnviar(){
   setTimeout(function(){var m=$('esc_msg');if(m)m.style.display='none';showTab('obra');},1800);
 }
 // Lo mandado por el propietario y su estado según el estudio (r.env: a aceptado, r no, p pendiente)
-function _moEnviados(r){
+function _moEnviados(r,todos){
   var env=(r&&r.env)||{},l=_escEnvLista(),hoy=Date.now(),cambio=false;
+  // El estudio manda la lista de lo que mandaste, ítem por ítem y con su estado:
+  // se ve igual desde cualquier teléfono. Lo recién mandado (que el estudio
+  // todavía no vio) sale de este teléfono.
+  if(r&&Array.isArray(r.envios)){
+    var srv=r.envios.filter(function(e){
+      if(todos)return true;
+      if(e.e==='a')return false;
+      if(e.e==='r'&&e.f&&hoy-Date.parse(e.f)>30*864e5)return false;
+      return true;}).map(function(e){return {id:e.id,k:e.k,t:e.t,m:e.m,f:e.f,st:e.e,mid:e.mid};});
+    var loc=l.filter(function(e){return !env[e.id];}).map(function(e){e.st='p';return e;});
+    var ya=l.filter(function(e){return !!env[e.id];});if(ya.length)_escEnvGuardar(l.filter(function(e){return !env[e.id];}));
+    return loc.concat(srv);
+  }
   var out=l.filter(function(e){var st=env[e.id];
     if(st==='a'){cambio=true;return false;}
     if(st==='r'&&hoy-Date.parse(e.f)>7*864e5){cambio=true;return false;}
@@ -1029,11 +1168,14 @@ function _moEnviados(r){
   return out;
 }
 var _MO_EICO={n:'💬',d:'💰',m:'📦'};
+var _MO_EST_ENV={p:['⏳ En revisión','#e2e8f0','#475569'],a:['✓ Aceptado','#dcfce7','#166534'],r:['✕ No se cargó','#fee2e2','#b91c1c']};
 function _moEnvHtml(lista){
-  return lista.map(function(e){var no=e.st==='r';
-    return '<div style="display:flex;gap:10px;align-items:center;background:#f8fafc;border:1px dashed #cbd5e1;border-radius:12px;padding:10px 12px;margin-bottom:6px;opacity:.9"><span style="font-size:18px">'+(_MO_EICO[e.k]||'💬')+'</span><div style="flex:1;min-width:0"><div style="font-size:14px;font-weight:600;color:#475569;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+esc(e.t||'')+'</div><div style="font-size:12px;color:#94a3b8">'+_moDia(e.d||String(e.f).slice(0,10))+(e.nf?' · 📷 '+e.nf:'')+'</div></div>'
+  return lista.map(function(e){var no=e.st==='r',ee=_MO_EST_ENV[e.st]||_MO_EST_ENV.p,m=e.mid?_moMsg(e.mid):null,nch=m?_chatLista(m).length:0,nv=m?_chatNuevos(m):0;
+    // Tocarlo abre la charla sobre ese envío: preguntar o aclarar sin que cambie su estado
+    return '<div'+(m?' onclick="_moCharla(\''+e.mid+'\')"':'')+' style="display:flex;gap:10px;align-items:center;background:#f8fafc;border:1px dashed #cbd5e1;border-radius:12px;padding:10px 12px;margin-bottom:6px;opacity:.95;'+(m?'cursor:pointer':'')+'"><span style="font-size:18px">'+(_MO_EICO[e.k]||'💬')+'</span><div style="flex:1;min-width:0"><div style="font-size:14px;font-weight:600;color:#475569;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+esc(e.t||'')+'</div><div style="font-size:12px;color:#94a3b8">'+_moDia(e.d||String(e.f).slice(0,10))+(e.nf?' · 📷 '+e.nf:'')+'</div></div>'
       +(e.m?'<div style="font-weight:800;color:#94a3b8;white-space:nowrap">− '+_moPlata(e.m)+'</div>':'')
-      +'<span style="background:'+(no?'#fee2e2':'#e2e8f0')+';color:'+(no?'#b91c1c':'#475569')+';border-radius:9px;padding:2px 8px;font-size:11px;font-weight:700;white-space:nowrap">'+(no?'✕ No se cargó':'⏳ En revisión')+'</span></div>';}).join('');
+      +(m?'<span style="background:'+(nv?'#0d9488':'#f0fdfa')+';color:'+(nv?'#fff':'#0f766e')+';border:1px solid #99f6e4;border-radius:9px;padding:1px 7px;font-size:11px;font-weight:800;white-space:nowrap">💬'+(nch?' '+nch:'')+'</span>':'')
+      +'<span style="background:'+ee[1]+';color:'+ee[2]+';border-radius:9px;padding:2px 8px;font-size:11px;font-weight:700;white-space:nowrap">'+ee[0]+'</span></div>';}).join('');
 }
 // Vista previa desde la app del estudio: «Ver como la ve…»
 window.renderMiObraPreview=function(r,nom){
@@ -1412,6 +1554,8 @@ function _chatNuevos(m){
 function _chatMarcarVisto(m){
   var ult=(m.chat||[]).filter(function(c){return c.de==='arq';}).map(function(c){return String(c.ts);}).sort().pop();
   if(ult&&CHAT.seen[m.id]!==ult){CHAT.seen[m.id]=ult;_guardarChat();}
+  else if(!ult&&!CHAT.seen[m.id]){CHAT.seen[m.id]='v';_guardarChat();}
+  try{_iconoBadge();}catch(_){}
 }
 function _chatHtml(m){
   if(!_chatAplica(m))return '';
@@ -1463,7 +1607,7 @@ function _chatHtml(m){
       +'<button onclick="chatDibujo(\''+m.id+'\')" style="flex:1;padding:9px 0;background:#fff;border:1px solid #cbd5e1;border-radius:8px;font-size:15px;cursor:pointer">✏️</button>'
       +'<button onclick="chatEnviar(\''+m.id+'\')" style="flex:2;padding:9px 0;background:'+(_prop?'#b45309':'#0d9488')+';color:#fff;border:none;border-radius:8px;font-size:13px;font-weight:700;cursor:pointer">'+(_prop?'Pedir el cambio ➤':'Enviar ➤')+'</button>'
       +'</div>';
-    if(_esProp&&!_prop)h+='<div style="text-align:center;margin-top:7px"><a onclick="_chatPropTog(\''+m.id+'\')" style="font-size:12px;color:#92400e;font-weight:700;cursor:pointer">✏️ ¿Hay algo para corregir o agregar? Pedí un cambio</a></div>';
+    if(_esProp&&!_prop&&!m.pendId)h+='<div style="text-align:center;margin-top:7px"><a onclick="_chatPropTog(\''+m.id+'\')" style="font-size:12px;color:#92400e;font-weight:700;cursor:pointer">✏️ ¿Hay algo para corregir o agregar? Pedí un cambio</a></div>';
   }
   h+='</div></div>';
   return h;
@@ -1825,7 +1969,7 @@ function _cardResumen(msg){
   return '<div class="card" id="card_'+msg.id+'" onclick="cardExp(\''+msg.id+'\')" style="cursor:pointer;padding:10px 12px;border-left:4px solid '+(_tc?_tc[0]:'#0d9488')+';background:'+(_tc&&_tc[1]?_tc[1]:'#f0fdfa')+';'+(nuevos?'box-shadow:0 0 0 2px #6ee7b7;':'')+'">'
     +'<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:6px"><span style="font-size:14px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+tLabel+': '+esc(tit||'Sin título')+'</span>'
     +'<span style="font-size:11px;font-weight:700;color:'+estado[1]+';white-space:nowrap">'+estado[0]+' ▼</span></div>'
-    +'<div style="display:flex;gap:6px;align-items:center;margin-top:3px"><span style="font-size:9px;font-weight:800;letter-spacing:.4px;border-radius:9px;padding:1px 7px;background:'+(msg.ojo?'#dbeafe;color:#1d4ed8':'#ccfbf1;color:#0f766e')+'">'+(msg.ojo?'👁 DE MI OBRA':'⬅ RECIBIDO')+'</span>'+(_tc?'<span style="font-size:9px;font-weight:800;border-radius:9px;padding:1px 7px;background:'+_tc[0]+';color:#fff">'+_tc[3]+'</span>':'')+'<span style="font-size:11px;color:#64748b">📅 '+fecha+'</span></div>'
+    +'<div style="display:flex;gap:6px;align-items:center;margin-top:3px"><span style="font-size:9px;font-weight:800;letter-spacing:.4px;border-radius:9px;padding:1px 7px;background:'+(msg.ojo?'#dbeafe;color:#1d4ed8':'#ccfbf1;color:#0f766e')+'">'+(msg.pendId?'📤 LO QUE MANDASTE':msg.ojo?'👁 DE MI OBRA':'⬅ RECIBIDO')+'</span>'+(msg.pe&&_MO_EST_ENV[msg.pe]?'<span style="font-size:9px;font-weight:800;border-radius:9px;padding:1px 7px;background:'+_MO_EST_ENV[msg.pe][1]+';color:'+_MO_EST_ENV[msg.pe][2]+'">'+_MO_EST_ENV[msg.pe][0]+'</span>':'')+(_tc?'<span style="font-size:9px;font-weight:800;border-radius:9px;padding:1px 7px;background:'+_tc[0]+';color:#fff">'+_tc[3]+'</span>':'')+'<span style="font-size:11px;color:#64748b">📅 '+fecha+'</span></div>'
     +(ch.length?'<div style="display:flex;gap:4px;flex-wrap:wrap;margin-top:6px">'+ch.join('')+'</div>':'')
     +'</div>';
 }
@@ -1843,6 +1987,8 @@ function cardExpTodos(abrir){
 }
 function renderBandeja(){
   var el=$('bdj-content');if(!el)return;
+  var _fr=$('avisos-franja');if(!_fr){_fr=document.createElement('div');_fr.id='avisos-franja';el.parentNode.insertBefore(_fr,el);}
+  _fr.innerHTML=_avisosFranja();
   var _msgsB=_sinDuplicados(INBOX_MSGS.filter(function(m){return m&&m.tipo!=='biblioteca'&&m.tipo!=='miobra'&&!(_turnoF(m)==='nueva'&&!_ojoAb[m.id]);}));
   if(!_msgsB.length){
     if(_moDatos()&&!_moPrev){el.innerHTML='<div class="empty-tab"><div class="e-icon">💬</div><div class="e-txt">Todavía no hay charlas.</div><div style="font-size:13px;color:var(--text3);margin-top:8px;line-height:1.5">En <strong>🏠 Mi obra</strong> tocá <strong>💬 Comentar</strong> en un pago, una nota o un material<br>y la charla con el estudio queda acá.</div></div>';_actualizarBadgeBandeja();return;}

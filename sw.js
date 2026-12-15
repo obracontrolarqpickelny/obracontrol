@@ -58,3 +58,31 @@ self.addEventListener('fetch', (e) => {
   if (e.request.method === 'POST') e.respondWith(recibirCompartido(e.request));
   else e.respondWith(Response.redirect(new URL('./', self.location.href).href, 303));
 });
+
+// ── Avisos del sistema ──
+// Tocar el aviso abre (o trae al frente) el link de la obra.
+self.addEventListener('notificationclick', (e) => {
+  e.notification.close();
+  const url = (e.notification.data && e.notification.data.url) || new URL('./form.html?app=1', self.location.href).href;
+  e.waitUntil((async () => {
+    const vs = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    const v = vs.find((c) => c.url.indexOf('form.html') >= 0);
+    if (v) { await v.focus(); return; }
+    await self.clients.openWindow(url);
+  })());
+});
+// Aviso con la app cerrada (cuando el servidor lo mande): muestra el aviso y
+// pone el número en el ícono donde el sistema lo permite.
+self.addEventListener('push', (e) => {
+  let d = {};
+  try { d = e.data ? e.data.json() : {}; } catch (_) { d = { b: e.data ? e.data.text() : '' }; }
+  const n = parseInt(d.n, 10) || 0;
+  e.waitUntil((async () => {
+    try { if (self.navigator && self.navigator.setAppBadge) { if (n) await self.navigator.setAppBadge(n); else if (self.navigator.clearAppBadge) await self.navigator.clearAppBadge(); } } catch (_) {}
+    await self.registration.showNotification(d.t || 'ObraControl', {
+      body: d.b || (n === 1 ? 'Tenés 1 aviso nuevo del estudio' : n ? 'Tenés ' + n + ' avisos nuevos del estudio' : 'Tenés un aviso nuevo del estudio'),
+      tag: 'oc-avisos', renotify: true, icon: 'icono-192.png', badge: 'icono-192.png',
+      data: { url: d.url || new URL('./form.html?app=1', self.location.href).href },
+    });
+  })());
+});

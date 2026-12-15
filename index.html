@@ -990,7 +990,7 @@ function _comprobantesAEco(){
 async function _rescueBase64BeforeSync(){
   try{_comprobantesAEco();}catch(_){}
   if(!GD.idbReady)return;
-  var _tables=['tareas','alertas','visitas','comentarios','materiales','matIngresos','carpetas'];
+  var _tables=['tareas','alertas','visitas','comentarios','materiales','matIngresos','alquileres','carpetas'];
   // Preparar antes las carpetas de cada obra que tenga algo para rescatar, así
   // cada archivo queda en el módulo correcto de SU obra (si falla, la cola lo
   // resuelve después con el projectId).
@@ -1596,7 +1596,7 @@ function buildLogContent(){
   (function(){
     var enDrive=0,espera=0;
     var mira=function(o){if(typeof o==='string'){if(/^\[foto:/.test(o))espera++;else if(/drive\.google|googleusercontent/.test(o))enDrive++;}else if(Array.isArray(o))o.forEach(mira);else if(o&&typeof o==='object')Object.keys(o).forEach(function(k){if(k!=='viewUrl'&&k!=='localUrl')mira(o[k]);});};
-    ['visitas','notas','materiales','matIngresos','economia','checklists','documentos','enlaces','carpetas'].forEach(function(t){mira(pf(t));});
+    ['visitas','notas','materiales','matIngresos','economia','checklists','documentos','enlaces','alquileres','carpetas'].forEach(function(t){mira(pf(t));});
     c+='RESPALDO EN DRIVE'+NL+sep+NL+'Fotos y archivos en Drive: '+enDrive+NL+'Esperando subirse desde un dispositivo: '+espera+NL+NL;
   })();
   const tar=pf('tareas').sort(function(a,b){const po={urgente:0,alta:1,media:2,baja:3};return(po[a.priority]||2)-(po[b.priority]||2);});
@@ -1792,7 +1792,7 @@ var _RESP_ELIM='🗑️ ELIMINADA EN LA APP — ';
 // Los archivos se reconocen por appProperties, no por el nombre: si la obra cambia
 // de nombre se renombran, no se duplican. Nunca borra nada.
 var _SIS_NL=String.fromCharCode(13,10),_SIS_BOM=String.fromCharCode(0xFEFF);
-var _SIS_TABS={visitas:['visitas'],notas:['notas','cuadernosNotas'],materiales:['materiales','matIngresos'],checklist:['checklists','chkHistorial'],documentos:['documentos','enlaces'],colaboradores:['colaboradores','carpetas','mensajesColab'],bandeja:['formulariosPendientes'],economia:['economia'],tareas:['tareas','tareasArchivo'],alertas:['alertas'],comentarios:['comentarios','comentariosArchivo'],auditoria:['auditLog']};
+var _SIS_TABS={visitas:['visitas'],notas:['notas','cuadernosNotas'],materiales:['materiales','matIngresos','alquileres'],checklist:['checklists','chkHistorial'],documentos:['documentos','enlaces','alquileres'],colaboradores:['colaboradores','carpetas','mensajesColab'],bandeja:['formulariosPendientes'],economia:['economia'],tareas:['tareas','tareasArchivo'],alertas:['alertas'],comentarios:['comentarios','comentariosArchivo'],auditoria:['auditLog']};
 var _SIS_OMITIR={id:1,projectId:1,proyectoId:1,obraId:1,localUrl:1};
 function _sisLimpio(x){return JSON.parse(JSON.stringify(x,function(k,v){return (typeof v==='string'&&v.slice(0,5)==='data:')?'[foto-local-no-sincronizada]':v;}));}
 function _sisTexto(v){
@@ -2883,7 +2883,7 @@ const SC={'En curso':'#f59e0b',Pausada:'#94a3b8',Finalizada:'#22c55e','Por inici
 const MC={dashboard:'#D97706',visitas:'#3b82f6',tareas:'#0891b2',materiales:'#7c3aed',alertas:'#dc2626',checklist:'#db2777',documentos:'#475569',comentarios:'#ea580c',colaboradores:'#16a34a',economia:'#0891b2',informes:'#D97706',config:'#64748b',bandeja:'#0d9488',notas:'#ca8a04',fotos:'#0d9488'};
 const MCBG={dashboard:'#FFFBEB',visitas:'#EFF6FF',tareas:'#ECFEFF',materiales:'#F5F3FF',alertas:'#FEF2F2',checklist:'#FDF2F8',documentos:'#F8FAFC',comentarios:'#FFF7ED',colaboradores:'#F0FDF4',economia:'#ECFEFF',informes:'#FFFBEB',config:'#F8FAFC',bandeja:'#f0fdfa',notas:'#FEFCE8',fotos:'#f0fdfa'};
 
-let D={user:null,projects:[],visitas:[],notas:[],cuadernosNotas:[],tareas:[],materiales:[],matIngresos:[],alertas:[],documentos:[],enlaces:[],checklists:[],comentarios:[],colaboradores:[],economia:[],auditLog:[],formulariosPendientes:[],carpetas:[],mensajesColab:[],papeleraDrive:[],driveConfig:{},lastSync:null};
+let D={user:null,projects:[],visitas:[],notas:[],cuadernosNotas:[],tareas:[],materiales:[],matIngresos:[],alquileres:[],alertas:[],documentos:[],enlaces:[],checklists:[],comentarios:[],colaboradores:[],economia:[],auditLog:[],formulariosPendientes:[],carpetas:[],mensajesColab:[],papeleraDrive:[],driveConfig:{},lastSync:null};
 let S={proj:null,mod:'dashboard',menu:false,searchOpen:false,searchQ:'',taskFilter:'',taskEncFilter:'',taskSort:'',chkSort:'',chkCollapsed:{},taskCollapsed:{},visitaDetail:null,matDetail:null,matNoteEditing:null,matIngSort:'rec',cmtFilter:'',cmtSearch:'',cmtTipoFilter:'',ecoFilter:'',ecoTipoFilter:'',ecoSort:'',docSort:'',matFilter:'',matCatFilter:'',matSort:'',matSinCompMin:false,matExistMin:false,matAPedirMin:false,matPedMin:false,ecoMetrosOpen:false,bandejaTab:'pendientes'};
 try{S.chkCollapsed=JSON.parse(localStorage.getItem('_cc')||'{}')}catch(e){}
 try{S.taskCollapsed=JSON.parse(localStorage.getItem('_tc')||'{}')}catch(e){}
@@ -2910,7 +2910,7 @@ const _UI_KEYS=[
   'ecoFilter','ecoTipoFilter','ecoSort','ecoMetrosOpen',
   'ecoVerPrivados','ecoSoloPriv','ecoSoloOjo','notasSoloOjo','matSoloOjo','ecoPresOpen','ecoDistribOpen','ecoAnalisisOpen','ecoPendOpen',
   // Pantalla Hoy
-  'hoyOculto','hoyMio','hoyAb_urgentes','hoyAb_proximos','hoyTodo_vencido','hoyTodo_hoy','hoyTodo_alertas','hoyTodo_bandeja','hoyTodo_urgentes','hoyTodo_proximos','hoyTodo_pres','avOpen','matCompMin','infPara','infSecc','infDesde','infHasta','infFotos','notasVista','notasVerHechas','compFotos','compFormato','matFiltrosOpen','docBuscar','docFiltrosOpen','visBuscar','visEstado','visOrden','visFiltrosOpen','ecoMesesOpen','ecoFiltrosOpen','ecoRubroFilter','ecoItemFilter','ecoFechaDesde','ecoFechaHasta',
+  'hoyOculto','hoyMio','hoyAb_urgentes','hoyAb_proximos','hoyTodo_vencido','hoyTodo_hoy','hoyTodo_alertas','hoyTodo_bandeja','hoyTodo_urgentes','hoyTodo_proximos','hoyTodo_pres','avOpen','matCompMin','matAlqMin','infPara','infSecc','infDesde','infHasta','infFotos','notasVista','notasVerHechas','compFotos','compFormato','matFiltrosOpen','docBuscar','docFiltrosOpen','visBuscar','visEstado','visOrden','visFiltrosOpen','ecoMesesOpen','ecoFiltrosOpen','ecoRubroFilter','ecoItemFilter','ecoFechaDesde','ecoFechaHasta',
   // Grupos de materiales plegados, alertas resueltas, obras cerradas del inicio
   'matGrupoCollapsed','alertResOpen','verCerradas','matPdfSinComp','matPdfHist','matPdfAPedir','matPdfPedidos',
   // Bandeja y carpeta de colaboradores
@@ -3099,7 +3099,7 @@ function mergeLocalData(){
   try{
     const ls=localStorage.getItem(SK);if(!ls)return;
     const ld=JSON.parse(ls);
-    const arrKeys=['visitas','tareas','materiales','matIngresos','alertas','checklists','documentos','enlaces','comentarios','colaboradores','economia','auditLog','formulariosPendientes','carpetas','mensajesColab','projects','notas','cuadernosNotas'];
+    const arrKeys=['visitas','tareas','materiales','matIngresos','alertas','checklists','documentos','enlaces','alquileres','comentarios','colaboradores','economia','auditLog','formulariosPendientes','carpetas','mensajesColab','projects','notas','cuadernosNotas'];
     arrKeys.forEach(k=>{
       if(ld[k]&&Array.isArray(ld[k])){
         const existing=new Set((D[k]||[]).map(x=>x.id));
@@ -3182,7 +3182,7 @@ function _unirHistoricos(driveData){
 // Lo mismo si uno lo eliminó y el otro lo editó: se respeta la eliminación y
 // la versión editada queda guardada. Nada se descarta en silencio.
 var _BASE={},_baseCargada=false;
-var _BASE_TBLS=['visitas','tareas','materiales','matIngresos','alertas','checklists','documentos','enlaces','comentarios','colaboradores','economia','formulariosPendientes','projects','mensajesColab','carpetas','notas','cuadernosNotas'];
+var _BASE_TBLS=['visitas','tareas','materiales','matIngresos','alertas','checklists','documentos','enlaces','alquileres','comentarios','colaboradores','economia','formulariosPendientes','projects','mensajesColab','carpetas','notas','cuadernosNotas'];
 function _h32(s){var h=0x811c9dc5;for(var i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619);}return (h>>>0).toString(36)+'.'+s.length.toString(36);}
 function _sigReemplazo(k,v){
   if(k==='updatedAt'||k==='localUrl')return undefined;
@@ -3251,7 +3251,7 @@ function _verificarMiEscritura(dd){
 function _silentMerge(driveData){
   if(!driveData)return false;
   _verificarMiEscritura(driveData);
-  var arrKeys=['visitas','tareas','materiales','matIngresos','alertas','checklists','documentos','enlaces','comentarios','colaboradores','economia','auditLog','formulariosPendientes','projects','mensajesColab','carpetas','notas','cuadernosNotas','dotLog'];
+  var arrKeys=['visitas','tareas','materiales','matIngresos','alertas','checklists','documentos','enlaces','alquileres','comentarios','colaboradores','economia','auditLog','formulariosPendientes','projects','mensajesColab','carpetas','notas','cuadernosNotas','dotLog'];
   // Unir tombstones de Drive + local
   var driveTombs=(driveData.tombstones&&Array.isArray(driveData.tombstones))?driveData.tombstones:[];
   var localTombs=D.tombstones||[];
@@ -3500,7 +3500,7 @@ function _repairProjectIds(){
   if(!projs.length)return; // sin proyectos cargados — no tocar nada (evita borrar todo en estado inicial)
   var known=new Set(projs.map(function(p){return p.id;}));
   // Para tablas con projectId explícito: eliminar items de proyectos que no existen
-  ['visitas','tareas','materiales','matIngresos','alertas','checklists','documentos','enlaces','comentarios','colaboradores','economia','notas','cuadernosNotas'].forEach(function(tbl){
+  ['visitas','tareas','materiales','matIngresos','alertas','checklists','documentos','enlaces','alquileres','comentarios','colaboradores','economia','notas','cuadernosNotas'].forEach(function(tbl){
     if(!D[tbl])return;
     var before=D[tbl].length;
     D[tbl]=D[tbl].filter(function(x){
@@ -5883,7 +5883,7 @@ async function respHacerCopia(){
     abrirRespaldos();
   }catch(e){toast('No se pudo hacer la copia: '+((e&&e.message)||e),'var(--red)',5000);}
 }
-var _RESP_TBL=['visitas','tareas','materiales','matIngresos','alertas','checklists','documentos','enlaces','comentarios','colaboradores','economia','notas','mensajesColab','carpetas'];
+var _RESP_TBL=['visitas','tareas','materiales','matIngresos','alertas','checklists','documentos','enlaces','alquileres','comentarios','colaboradores','economia','notas','mensajesColab','carpetas'];
 async function respVer(i){
   var r=(window._respLista||[])[i];if(!r)return;
   var c=document.getElementById('respCuerpo');if(c)c.innerHTML='<div class="ts tc3">Abriendo la copia…</div>';
@@ -7463,7 +7463,7 @@ function addTombstone(tbl,id){
 function applyTombstones(tombs,obj){
   if(!tombs||!tombs.length)return;
   var ids=new Set(tombs.map(function(t){return t.id;}));
-  var tbls=['projects','visitas','tareas','materiales','matIngresos','alertas','checklists','documentos','enlaces','comentarios','economia','mensajesColab','notas','cuadernosNotas'];
+  var tbls=['projects','visitas','tareas','materiales','matIngresos','alertas','checklists','documentos','enlaces','alquileres','comentarios','economia','mensajesColab','notas','cuadernosNotas'];
   tbls.forEach(function(tbl){
     if(Array.isArray(obj[tbl]))obj[tbl]=obj[tbl].filter(function(x){return !ids.has(x.id);});
   });
@@ -7969,13 +7969,13 @@ function renderMatItems(){
       +'</div>';
   }
   if(!items.length){
-  el.innerHTML=_ojoFranja('mat','matIngresos',pf('matIngresos').concat(pf('materiales')))+_existH+_sinCompH+_apedirH+_pedH+_compH+`<div class="empty"><span style="color:${c}">${I.pkg}</span><div class="ts mt-8">${hasFilter?'Sin resultados':'Sin materiales'}</div>${hasFilter?`<button class="btn btn-sec btn-s mt-8" onclick="S.matFilter='';S.matCatFilter='';renderMatItems()">Limpiar</button>`:''}</div>`;
+  el.innerHTML=_ojoFranja('mat','matIngresos',pf('matIngresos').concat(pf('materiales')))+_existH+_sinCompH+_apedirH+_pedH+_compH+_alqHtml()+`<div class="empty"><span style="color:${c}">${I.pkg}</span><div class="ts mt-8">${hasFilter?'Sin resultados':'Sin materiales'}</div>${hasFilter?`<button class="btn btn-sec btn-s mt-8" onclick="S.matFilter='';S.matCatFilter='';renderMatItems()">Limpiar</button>`:''}</div>`;
     return;
   }
   // Filas compactas: el nombre y el % comparten renglón, la barra queda fina y
   // los tres números van en una línea sola. Así entran bastantes más materiales
   // en la pantalla del celular sin perder ningún dato.
-  el.innerHTML=_ojoFranja('mat','matIngresos',pf('matIngresos').concat(pf('materiales')))+_existH+_sinCompH+_apedirH+_pedH+_compH+Object.entries(cats).map(([cat,mats])=>`<div class="mb-12"><div class="ts fw7 mb-6" style="color:var(--purple)">${cat} (${mats.length})</div>${mats.map(m=>{const col=m.status==='ok'?'var(--green)':m.status==='limit'?'var(--orange)':m.status==='under'?'var(--blue)':'var(--gray-l)';return `<div class="card card-click matrow-compact" onclick="_escudoToque();S.matDetail='${m.id}';render();">
+  el.innerHTML=_ojoFranja('mat','matIngresos',pf('matIngresos').concat(pf('materiales')))+_existH+_sinCompH+_apedirH+_pedH+_compH+_alqHtml()+Object.entries(cats).map(([cat,mats])=>`<div class="mb-12"><div class="ts fw7 mb-6" style="color:var(--purple)">${cat} (${mats.length})</div>${mats.map(m=>{const col=m.status==='ok'?'var(--green)':m.status==='limit'?'var(--orange)':m.status==='under'?'var(--blue)':'var(--gray-l)';return `<div class="card card-click matrow-compact" onclick="_escudoToque();S.matDetail='${m.id}';render();">
     <div class="flex justify-between items-center gap-8"><div class="fw6 mat-nm">${m.name}${m.photos&&m.photos.length?`<span class="txxs tc3" style="font-weight:400;margin-left:5px">${I.cam}${m.photos.length}</span>`:''}</div>${m.computado?`<div class="fw8 mat-pct" style="color:${col}">${m.pct}%</div>`:''}</div>
     ${m.computado?`<div class="prog prog-slim"><div class="prog-bar" style="width:${m.computado>0?Math.min(m.totalIng/m.computado*100,100):0}%;background:${col}"></div></div><div class="flex justify-between mat-nums"><span>Comp: ${m.computado} ${m.unit||''}</span><span>Ing: ${m.totalIng}</span><span style="color:${col}">Falta: ${Math.max(m.computado-m.totalIng,0)}</span></div>`:`<div class="mat-nums tc3">${m.qty||0} ${m.unit||''}</div>`}
   </div>`;}).join('')}</div>`).join('');
@@ -9027,6 +9027,151 @@ async function saveIng(){let mid=$('ni_mat')?.value;const q=parseFloat($('ni_q')
 var _IM=[]; // filas en edición: [{nombre,qty,unit,matId,matManual}]
 var _IM_ESTADO='ingresado'; // cómo se carga la lista: a_pedir | pedido | ingresado
 
+// ═══════ SERVICIOS Y ALQUILERES (dentro de Materiales) ═══════
+// Martillo demoledor, andamio, contenedor, baño químico… Van aparte de los
+// consumibles: no suman al stock ni al cómputo. Cada ficha guarda el período
+// REAL del servicio (desde/hasta, tal como se cargó: nada se completa solo).
+// El pago vive en Economía; la ficha solo lo vincula (mov.alquilerId), así no
+// se duplica y cada fecha queda en su lugar: la del servicio acá, la del pago allá.
+function _alqDe(pid){return (D.alquileres||[]).filter(function(a){return a&&a.projectId===(pid||S.proj)&&!a.deletedAt;});}
+function _alqPagos(a){return (D.economia||[]).filter(function(e){return e&&e.alquilerId===a.id&&!e.deletedAt;});}
+function _alqDias(a){
+  if(!a.desde||!a.hasta)return null;
+  var d=(_parseLocal(a.hasta)-_parseLocal(a.desde))/864e5;
+  return isNaN(d)||d<0?null:Math.round(d)+1;
+}
+function _alqPeriodoTxt(a){
+  var f=function(x){return x?fmts(x):'';};
+  if(a.desde&&a.hasta)return f(a.desde)+' → '+f(a.hasta);
+  if(a.desde)return 'Desde '+f(a.desde)+' · sin fecha de retiro';
+  if(a.hasta)return 'Hasta '+f(a.hasta)+' · sin fecha de inicio';
+  return 'Sin fechas cargadas';
+}
+// Cobertura: por cada servicio (mismo nombre), sus períodos en orden y los
+// huecos entre uno y otro. Un período abierto (sin retiro) se muestra abierto.
+function _alqCobertura(pid){
+  var g={},orden=[];
+  _alqDe(pid).forEach(function(a){var k=_normTxt(a.que||'')||'(sin nombre)';if(!g[k]){g[k]={nom:a.que||'(sin nombre)',l:[]};orden.push(k);}g[k].l.push(a);});
+  return orden.map(function(k){
+    var l=g[k].l.slice().sort(function(a,b){return String(a.desde||'9999').localeCompare(String(b.desde||'9999'));});
+    var filas=[],fin=null;
+    l.forEach(function(a){
+      if(fin&&a.desde){
+        var dHueco=(_parseLocal(a.desde)-_parseLocal(fin))/864e5;
+        if(dHueco>1){var i0=new Date(_parseLocal(fin).getTime()+864e5),i1=new Date(_parseLocal(a.desde).getTime()-864e5);
+          filas.push({hueco:true,txt:fmts(_isoDia(i0))+' → '+fmts(_isoDia(i1))});}
+      }
+      filas.push({a:a});
+      if(a.hasta&&(!fin||a.hasta>fin))fin=a.hasta;else if(!a.hasta)fin=null;
+    });
+    return {nom:g[k].nom,filas:filas};
+  });
+}
+function _isoDia(d){return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}
+function _alqHtml(){
+  var l=_alqDe(),c='#7c3aed';
+  var h='<div class="card matsec" style="border-left:3px solid '+c+'"><div class="matsec-h">'
+    +'<button class="link-tag fw7" style="color:'+c+';font-size:13px" onclick="S.matAlqMin=!S.matAlqMin;renderMatItems()">🛠️ Servicios y alquileres ('+l.length+')'+(S.matAlqMin?' &#x25B6;':' &#x25BC;')+'</button>'
+    +'<div class="flex gap-4">'+(l.length?'<button class="btn btn-s btn-sec" title="Qué períodos estuvieron cubiertos" onclick="_alqVerCobertura()">📅 Cobertura</button>':'')
+    +'<button class="btn btn-s" style="background:'+c+';color:#fff" onclick="abrirAlq()">+ Agregar</button></div></div>';
+  if(S.matAlqMin)return h+'</div>';
+  if(!l.length)return h+'<div class="txxs tc3" style="padding:6px 0">Martillo demoledor, andamio, contenedor, baño químico… No suman al stock. Se pueden cargar sin pago y sin fecha de retiro.</div></div>';
+  l.slice().sort(function(a,b){return String(b.desde||b.date||'').localeCompare(String(a.desde||a.date||''));}).forEach(function(a){
+    var pg=_alqPagos(a),tot=pg.reduce(function(x,e){return x+(parseFloat(e.monto)||0);},0),dias=_alqDias(a),abierto=a.desde&&!a.hasta;
+    h+='<div style="padding:9px 0;border-bottom:1px solid var(--gray-ll);cursor:pointer" onclick="abrirAlq(\''+a.id+'\')">'
+      +'<div class="flex items-center gap-6"><span class="ts fw6" style="flex:1;min-width:0">'+esc(a.que||'Servicio')+'</span>'
+      +(abierto?'<span class="txxs fw7" style="background:#fef3c7;color:#92400e;border-radius:9px;padding:1px 8px;white-space:nowrap">En obra</span>':'')
+      +(pg.length?'<span class="txxs fw7" style="background:#dcfce7;color:#166534;border-radius:9px;padding:1px 8px;white-space:nowrap">💰 $'+fmt$(tot)+'</span>':'<span class="txxs fw7" style="background:#f1f5f9;color:#64748b;border-radius:9px;padding:1px 8px;white-space:nowrap">Sin pago vinculado</span>')+'</div>'
+      +'<div class="txxs tc3 mt-2">📅 '+esc(_alqPeriodoTxt(a))+(dias?' · '+dias+' día'+(dias>1?'s':''):(a.duracion?' · '+esc(a.duracion):''))+(a.proveedor?' · '+esc(a.proveedor):'')+'</div>'
+      +(a.destino?'<div class="txxs mt-2" style="color:var(--text2)">🎯 '+esc(a.destino)+'</div>':'')
+      +'</div>';
+  });
+  return h+'</div>';
+}
+function _alqVerCobertura(){
+  var cob=_alqCobertura();
+  var h=cob.map(function(g){
+    return '<div class="mb-12"><div class="ts fw7 mb-4">'+esc(g.nom)+'</div>'+g.filas.map(function(f){
+      if(f.hueco)return '<div class="txs" style="background:#fef2f2;color:#b91c1c;border-radius:8px;padding:6px 10px;margin-bottom:4px">✕ Sin cubrir: '+esc(f.txt)+'</div>';
+      var a=f.a,pg=_alqPagos(a);
+      return '<div class="txs" style="background:#f0fdf4;color:#166534;border-radius:8px;padding:6px 10px;margin-bottom:4px;cursor:pointer" onclick="document.getElementById(\'alqCobM\').remove();abrirAlq(\''+a.id+'\')">✓ '+esc(_alqPeriodoTxt(a))+(a.proveedor?' · '+esc(a.proveedor):'')
+        +'<div class="txxs" style="color:#475569">'+(pg.length?pg.map(function(e){return '💰 Pagado el '+esc(fmts(e.fecha||e.date)||'')+' · $'+fmt$(e.monto);}).join('<br>'):'Sin pago vinculado')+'</div></div>';
+    }).join('')+'</div>';
+  }).join('')||'<div class="txs tc3">Todavía no hay servicios cargados.</div>';
+  var d=document.createElement('div');d.className='mo open';d.id='alqCobM';d.onclick=function(ev){if(ev.target===d)d.remove();};
+  d.innerHTML='<div class="mo-c" style="max-width:520px"><div class="mo-h"><h3 style="color:#7c3aed">📅 Períodos cubiertos</h3><button class="tbtn" onclick="document.getElementById(\'alqCobM\').remove()">'+I.x+'</button></div>'
+    +'<div class="txxs tc3 mb-8">Por servicio, en orden. Verde: período con el servicio en obra (y su pago, si está vinculado). Rojo: días sin el servicio entre un período y el siguiente. Solo se usan las fechas cargadas.</div>'+h+'</div>';
+  document.body.appendChild(d);
+}
+function abrirAlq(id){
+  var a=id?(D.alquileres||[]).find(function(x){return x.id===id;}):null;
+  var v=function(k){return esc((a&&a[k])||'');};
+  var pg=a?_alqPagos(a):[];
+  var d=document.createElement('div');d.className='mo open';d.id='alqM';
+  var fl=function(lbl,idc,val,tipo,ph){return '<div class="fg"><label class="fl">'+lbl+'</label><input id="'+idc+'" type="'+(tipo||'text')+'" value="'+val+'" placeholder="'+(ph||'')+'" class="fi"></div>';};
+  d.innerHTML='<div class="mo-c" style="max-width:520px"><div class="mo-h"><h3 style="color:#7c3aed">🛠️ '+(a?'Servicio o alquiler':'Nuevo servicio o alquiler')+'</h3><button class="tbtn" onclick="closeM(\'alqM\');document.getElementById(\'alqM\').remove()">'+I.x+'</button></div>'
+    +fl('Qué se alquiló o contrató *','alq_que',v('que'),'text','Ej.: martillo demoledor 15 kg')
+    +fl('Proveedor o persona','alq_pv',v('proveedor'))
+    +'<div class="fr">'+fl('Desde','alq_de',v('desde'),'date')+fl('Hasta (retiro)','alq_ha',v('hasta'),'date')+'</div>'
+    +'<div class="txxs tc3" style="margin:-4px 0 8px">Dejá vacío lo que todavía no sepas: no se completa solo.</div>'
+    +fl('Duración (si se sabe)','alq_du',v('duracion'),'text','Ej.: 3 días, 1 semana')
+    +fl('Características','alq_ca',v('caract'),'text','Ej.: 15 kg, con puntas y cincel')
+    +fl('Destino o uso en obra','alq_ds',v('destino'),'text','Ej.: demoler el contrapiso del patio')
+    +'<div class="fg"><label class="fl">Nota</label><textarea id="alq_no" class="fi" rows="2">'+v('nota')+'</textarea></div>'
+    +(a&&(a.photos||[]).length?photoGrid(a.photos,'alquileres',a.id):'')
+    +'<div class="fg"><label class="fl">Fotos o adjuntos (opcional)</label><input id="alq_ph" type="file" accept="image/*" multiple class="fi"><input id="alq_af" type="file" accept=".pdf,.doc,.docx,.xls,.xlsx,.jpg,.jpeg,.png" multiple class="fi mt-4"></div>'
+    +(a&&(a.archivos||[]).length?'<div class="mb-8">'+a.archivos.map(function(f){return '<div class="flex items-center gap-6 txxs mb-2"><span style="flex:1;color:var(--cyan)">📎 '+esc(f.name||'archivo')+'</span><button class="btn btn-sec btn-s" onclick="viewArchivo(\'alquileres\',\''+a.id+'\',\''+esc(f.id||f.name||'')+'\')">👁</button></div>';}).join('')+'</div>':'')
+    +(a?'<div class="card" style="background:#f8fafc;padding:10px;margin:8px 0"><div class="ts fw7 mb-4">💰 Pago en Economía</div>'
+      +(pg.length?pg.map(function(e){return '<div class="flex items-center gap-6 txs" style="padding:4px 0"><span style="flex:1">'+esc(fmts(e.fecha||e.date)||'')+' · '+esc(e.concepto||'')+' · <b>$'+fmt$(e.monto)+'</b></span><button class="btn btn-sec btn-s" onclick="_alqDesvincular(\''+a.id+'\',\''+e.id+'\')">Quitar</button></div>';}).join('')+'<div class="txxs tc3 mt-4">La fecha del pago es la de Economía; el período de arriba no cambia.</div>'
+        :'<div class="txxs tc3 mb-4">Sin pago vinculado. Se puede vincular después.</div>')
+      +'<button class="btn btn-sec btn-s mt-4" onclick="_alqVincularMenu(\''+a.id+'\')">🔗 Vincular un egreso de Economía</button></div>':'')
+    +'<div class="flex gap-6 mt-8">'+(a?'<button class="btn btn-sec" style="color:var(--red)" onclick="borrarAlq(\''+a.id+'\')">Eliminar</button>':'')
+    +'<button class="btn" style="flex:1;background:#7c3aed;color:#fff" onclick="guardarAlq(\''+(a?a.id:'')+'\')">Guardar</button></div></div>';
+  document.getElementById('alqM')?.remove();
+  document.body.appendChild(d);
+}
+async function guardarAlq(id){
+  if(!requireWrite())return;
+  var que=($('alq_que').value||'').trim();if(!que){toast('Escribí qué se alquiló o contrató','var(--red)');return;}
+  var de=$('alq_de').value||'',ha=$('alq_ha').value||'';
+  if(de&&ha&&ha<de){toast('La fecha de retiro es anterior a la de inicio','var(--red)');return;}
+  var fotos=await readPhotos('alq_ph','materiales');
+  var af=[],inp=$('alq_af');
+  if(inp&&inp.files&&inp.files.length)await Promise.all(Array.from(inp.files).map(function(f){return new Promise(function(res){var r=new FileReader();r.onload=function(e){af.push({id:uid(),name:f.name,type:f.type,data:e.target.result,date:td()});res();};r.onerror=function(){res();};r.readAsDataURL(f);});}));
+  if(!D.alquileres)D.alquileres=[];
+  var a=id?D.alquileres.find(function(x){return x.id===id;}):null;
+  if(!a){a={id:uid(),projectId:S.proj,photos:[],archivos:[],date:nw()};D.alquileres.push(a);}
+  a.que=que;a.proveedor=($('alq_pv').value||'').trim();a.desde=de;a.hasta=ha;
+  a.duracion=($('alq_du').value||'').trim();a.caract=($('alq_ca').value||'').trim();a.destino=($('alq_ds').value||'').trim();a.nota=($('alq_no').value||'').trim();
+  a.photos=(a.photos||[]).concat(fotos.map(function(u){return mkPhoto(u,'');}));
+  a.archivos=(a.archivos||[]).concat(af);
+  a.updatedAt=nw();
+  audit('alquileres',id?'update':'create',que);
+  sv();document.getElementById('alqM')?.remove();renderMatItems();
+  toast(id?'Servicio actualizado':'Servicio cargado','var(--green)');
+}
+function borrarAlq(id){
+  var a=(D.alquileres||[]).find(function(x){return x.id===id;});if(!a)return;
+  if(!confirm('¿Eliminar «'+(a.que||'servicio')+'»?\n\nEl pago de Economía no se borra: solo deja de estar vinculado.'))return;
+  _alqPagos(a).forEach(function(e){delete e.alquilerId;e.updatedAt=nw();});
+  D.alquileres=D.alquileres.filter(function(x){return x.id!==id;});addTombstone('alquileres',id);
+  audit('alquileres','delete',a.que||'');
+  sv();document.getElementById('alqM')?.remove();renderMatItems();toast('Servicio eliminado');
+}
+function _alqVincularMenu(id){
+  var a=(D.alquileres||[]).find(function(x){return x.id===id;});if(!a)return;
+  var l=(D.economia||[]).filter(function(e){return e&&e.projectId===a.projectId&&e.tipo!=='ingreso'&&!e.deletedAt&&!e.alquilerId;})
+    .sort(function(x,y){return String(y.fecha||y.date||'').localeCompare(String(x.fecha||x.date||''));}).slice(0,60);
+  if(!l.length){toast('No hay egresos sin vincular en esta obra','var(--orange)');return;}
+  _hoja('🔗 ¿Qué pago corresponde?',l.map(function(e){return {ico:'💰',t:(e.concepto||'Egreso')+' · $'+fmt$(e.monto),d:(fmts(e.fecha||e.date)||'')+(e.proveedor?' · '+e.proveedor:''),fn:function(){
+    var x=(D.economia||[]).find(function(y){return y.id===e.id;});if(!x)return;
+    if(x.alquilerId&&x.alquilerId!==id){toast('Ese pago ya está vinculado a otro servicio','var(--orange)');return;}
+    x.alquilerId=id;x.updatedAt=nw();sv();abrirAlq(id);renderMatItems();toast('Pago vinculado: no se duplica, sigue en Economía','var(--green)');}};}));
+}
+function _alqDesvincular(id,ecoId){
+  var e=(D.economia||[]).find(function(x){return x.id===ecoId;});if(!e)return;
+  delete e.alquilerId;e.updatedAt=nw();sv();abrirAlq(id);renderMatItems();
+}
 // ── Materiales ya anotados (a pedir, pedido o comprado) ──
 // Cuando llega el comprobante o el remito, se actualiza el que ya estaba anotado
 // en vez de cargar otro: si no, el mismo material quedaba dos veces (uno como
@@ -12066,7 +12211,7 @@ function exportNotasPDF(soloElegidas){
 // y viaja por el mismo servidor que la bandeja. El 👍 es una respuesta sutil.
 var _chatMini={};
 function _chatMsgsDe(tbl,id){
-  return (D.mensajesColab||[]).filter(function(m){return tbl==='tareas'?(m.tipo==='tarea'&&m.entidadId===id):tbl==='economia'?m.movimientoId===id:tbl==='notas'?m.notaId===id:(tbl==='matIngresos'||tbl==='materiales')?(m.matId===id&&(m.matTbl||'matIngresos')===tbl):(tbl==='comentarios'&&!m.notaId&&m.comentarioId===id);});
+  return (D.mensajesColab||[]).filter(function(m){return tbl==='formPend'?m.pendId===id:tbl==='tareas'?(m.tipo==='tarea'&&m.entidadId===id):tbl==='economia'?m.movimientoId===id:tbl==='notas'?m.notaId===id:(tbl==='matIngresos'||tbl==='materiales')?(m.matId===id&&(m.matTbl||'matIngresos')===tbl):(tbl==='comentarios'&&!m.notaId&&m.comentarioId===id);});
 }
 // Mensajes sin leer de una tarea / comentario / movimiento (para pintarlo de verde)
 function _chatSinLeer(tbl,id){return _chatMsgsDe(tbl,id).reduce(function(a,m){return a+(m.chatNoLeidoArq||0);},0);}
@@ -12141,6 +12286,7 @@ function abrirChat(tbl,entId,colabId,msgId){
 }
 function abrirChatMsg(msgId){
   var m=_msgPorId(msgId);if(!m)return;
+  if(m.pendId&&!m.matId&&!m.movimientoId&&!m.notaId&&!m.comentarioId){abrirChat('formPend',m.pendId,m.colabId,m.id);return;}
   // La conversación vive en el aviso: se abre aunque la tarea o el comentario se
   // haya quitado de la obra (antes decía "ya no está" y no dejaba entrar).
   if(m.matId){abrirChat(m.matTbl||'matIngresos',m.matId,m.colabId,m.id);return;}
@@ -12249,6 +12395,7 @@ function _chatBurbujas(m,paraPdf){
 // papelera, y la barra para escribir con foto, dictado y dibujo.
 function _chatTextoOrigen(tbl,ent){
   if(!ent)return '';
+  if(tbl==='formPend'){var _m=_chatMsgActual();var _pi=_pendInfo(window._chatCtx&&window._chatCtx.entId);return (_pi&&_pi.it)?(_pi.it.campos||[]).filter(function(f){return f[1];}).map(function(f){return f[0]+': '+f[1];}).join('\n'):((_m&&_m.nota)||'');}
   if(tbl==='tareas')return [ent.description,ent.comment].filter(Boolean).join('\n');
   if(tbl==='notas'){var t=String(ent.texto||'');return t&&t!==ent.titulo?t:'';}
   if(tbl==='comentarios')return '';
@@ -12313,8 +12460,8 @@ function _chatPintar(){
   // «Lo marcó como hecho» todavía espera tu respuesta: no cuenta como cerrado
   var cerrado=m?(_chatCerrado(m)&&m.estadoColab!=='completado'):_itemCompleto(c.tbl,ent);
   if(!existe&&m)ent={title:String(m.titulo||''),matNombre:String(m.titulo||'').replace(/^📦\s*Material:\s*/,''),concepto:String(m.titulo||'').replace(/^💰\s*Movimiento:\s*/,''),text:m.nota||String(m.titulo||'').replace(/^💬\s*Comentario:\s*/,'')};
-  var tit=c.tbl==='tareas'?(ent.title||'Tarea'):c.tbl==='notas'?String(ent.titulo||ent.texto||'Nota').slice(0,90):c.tbl==='economia'?(ent.concepto||'Movimiento')+' · '+(ent.tipo==='ingreso'?'+':'-')+'$'+(parseFloat(ent.monto)||0).toLocaleString('es-AR'):_esMatTbl(c.tbl)?String(ent.matNombre||ent.name||'Material').slice(0,90):String(ent.text||'Comentario').slice(0,90);
-  var ico=_esMatTbl(c.tbl)?'📦':c.tbl==='tareas'?'📋':c.tbl==='notas'?(ent.tipo==='pendiente'?'📋':'📝'):c.tbl==='economia'?'💰':'🗒️';
+  var tit=c.tbl==='formPend'?String((m&&m.titulo)||_pendTitulo(_pendInfo(c.entId))):c.tbl==='tareas'?(ent.title||'Tarea'):c.tbl==='notas'?String(ent.titulo||ent.texto||'Nota').slice(0,90):c.tbl==='economia'?(ent.concepto||'Movimiento')+' · '+(ent.tipo==='ingreso'?'+':'-')+'$'+(parseFloat(ent.monto)||0).toLocaleString('es-AR'):_esMatTbl(c.tbl)?String(ent.matNombre||ent.name||'Material').slice(0,90):String(ent.text||'Comentario').slice(0,90);
+  var ico=c.tbl==='formPend'?'⏳':_esMatTbl(c.tbl)?'📦':c.tbl==='tareas'?'📋':c.tbl==='notas'?(ent.tipo==='pendiente'?'📋':'📝'):c.tbl==='economia'?'💰':'🗒️';
   // Quién lo inició y de quién es el turno
   var rec=existe&&_colabOrigen(ent)===c.colabId;
   var fecha=fmts((m&&m.fechaEnvio)||ent.date||ent.fecha||'')||'';
@@ -12333,6 +12480,7 @@ function _chatPintar(){
     +(m&&!(_chatEntidad(m)||{}).it?' <span style="color:var(--orange)">· ya no está en la obra</span>':'')+'</div></div>'
     +(m?'<button onclick="_chatNoLeido()" title="Marcar como no leído: se cierra y queda con el puntito, como en WhatsApp" style="border:1px solid #86efac;background:#f0fdf4;color:#166534;border-radius:14px;padding:4px 9px;font-size:12px;font-weight:800;cursor:pointer;white-space:nowrap;flex-shrink:0"><span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:#16a34a;margin-right:4px;vertical-align:middle"></span>No leído</button>':'')
     +'<button class="tbtn" onclick="_chatCerrarVentana()">'+I.x+'</button></div>';
+  if(c.tbl==='formPend')h+=_pendBarra(_pendInfo(c.entId));
   // La charla
   h+='<div id="chat_lista" style="flex:1;overflow-y:auto;min-height:140px;background:var(--gray-ll);border-radius:14px;padding:6px 10px;margin-bottom:8px">';
   // El pedido, como primer mensaje de quien lo inició
@@ -12436,6 +12584,14 @@ async function _chatFotos(input){
 // El aviso del colaborador para esta tarea/comentario (se crea si no existía)
 function _chatAsegurarMsg(){
   var c=window._chatCtx;var m=_chatMsgActual();if(m)return m;
+  if(c.tbl==='formPend'){
+    var pi=_pendInfo(c.entId);
+    var bp={id:'pend_'+_hashCorto(c.entId+'|'+c.colabId),pendId:c.entId,proyectoId:(pi&&_obraDeForm(pi.sub))||S.proj,colabId:c.colabId,tipo:'nota',entidadId:null,urgencia:'media',
+      titulo:_pendTitulo(pi),nota:pi&&pi.it?String((pi.it.campos||[]).filter(function(f){return f[1];}).map(function(f){return f[0]+': '+f[1];}).join('\n')).slice(0,400):'',
+      fechaEnvio:nw(),updatedAt:nw(),estadoColab:'nuevo',respuesta:null,fechaRespuesta:null,chat:[]};
+    var ya=(D.mensajesColab||[]).find(function(x){return x.id===bp.id;});
+    m=ya||_guardarPedidoColab(bp);c.msgId=m.id;return m;
+  }
   var ent=(D[c.tbl]||[]).find(function(x){return x.id===c.entId;})||{};
   // Algo compartido con 👁 al propietario: la charla es la misma que abre él desde «Mi obra»
   if(ent.alPropietario&&_OJO_T[c.tbl]){var _mo=_ojoMaterializar(_ojoMid(c.tbl,ent.id,c.colabId),c.colabId);if(_mo){c.msgId=_mo.id;return _mo;}}
@@ -13065,7 +13221,7 @@ async function importHistorial(input) {
     // ── 2. Validar estructura ──────────────────────────────────────
     setProgress(10, 'Validando estructura...');
     const TABLAS = ['visitas','tareas','materiales','matIngresos','alertas',
-                    'checklists','documentos','enlaces','comentarios',
+                    'checklists','documentos','enlaces','alquileres','comentarios',
                     'colaboradores','economia','auditLog','formulariosPendientes'];
 
     // Detectar si es backup propio o exportación de otra herramienta
@@ -13245,10 +13401,10 @@ function restoreB(input){if(!input.files||!input.files.length)return;const reade
     const r=prompt('Respaldo del '+(bk.backupDate?new Date(bk.backupDate).toLocaleString('es-AR'):'?')+'.\n¿Qué obra restaurar? Escribí el número:\n'+lista,String(i>=0?i+1:1));
     if(r===null)return;i=parseInt(r,10)-1;if(!(i>=0&&i<ps.length)){toast('Número de obra inválido','var(--red)');return;}
     const pr=ps[i],b2={project:pr};
-    ['visitas','tareas','materiales','matIngresos','alertas','checklists','documentos','enlaces','comentarios','colaboradores','economia','auditLog'].forEach(t=>{b2[t]=(bk.data[t]||[]).filter(x=>x&&x.projectId===pr.id);});
+    ['visitas','tareas','materiales','matIngresos','alertas','checklists','documentos','enlaces','alquileres','comentarios','colaboradores','economia','auditLog'].forEach(t=>{b2[t]=(bk.data[t]||[]).filter(x=>x&&x.projectId===pr.id);});
     bk=b2;
   }
-  if(!bk.project){toast('Backup invalido','var(--red)');return;}if(!confirm('Restaurar "'+bk.project.name+'"?\nSe agregan los registros que falten; no se borra ni se pisa nada.'))return;let proj=D.projects.find(x=>x.id===bk.project.id);if(!proj){D.projects.push(bk.project);proj=bk.project;}const pid=proj.id;const _rev=[pid];let _n=0;['visitas','tareas','materiales','matIngresos','alertas','checklists','documentos','enlaces','comentarios','colaboradores','economia','auditLog'].forEach(tbl=>{if(bk[tbl]&&Array.isArray(bk[tbl])){if(!D[tbl])D[tbl]=[];const ids=new Set(D[tbl].map(x=>x.id));bk[tbl].forEach(item=>{if(!ids.has(item.id)){item.projectId=pid;item.updatedAt=nw();D[tbl].push(item);_rev.push(item.id);_n++;}});}});_revivir(_rev);S.proj=pid;S.visitaDetail=null;S.matDetail=null;sv();render();toast('Backup restaurado: '+_n+' registro(s) recuperados');}catch(err){toast('Error: '+err.message,'var(--red)');}};reader.readAsText(input.files[0]);input.value='';}
+  if(!bk.project){toast('Backup invalido','var(--red)');return;}if(!confirm('Restaurar "'+bk.project.name+'"?\nSe agregan los registros que falten; no se borra ni se pisa nada.'))return;let proj=D.projects.find(x=>x.id===bk.project.id);if(!proj){D.projects.push(bk.project);proj=bk.project;}const pid=proj.id;const _rev=[pid];let _n=0;['visitas','tareas','materiales','matIngresos','alertas','checklists','documentos','enlaces','alquileres','comentarios','colaboradores','economia','auditLog'].forEach(tbl=>{if(bk[tbl]&&Array.isArray(bk[tbl])){if(!D[tbl])D[tbl]=[];const ids=new Set(D[tbl].map(x=>x.id));bk[tbl].forEach(item=>{if(!ids.has(item.id)){item.projectId=pid;item.updatedAt=nw();D[tbl].push(item);_rev.push(item.id);_n++;}});}});_revivir(_rev);S.proj=pid;S.visitaDetail=null;S.matDetail=null;sv();render();toast('Backup restaurado: '+_n+' registro(s) recuperados');}catch(err){toast('Error: '+err.message,'var(--red)');}};reader.readAsText(input.files[0]);input.value='';}
 // Marca registros como restaurados: quita sus lápidas y deja constancia (con
 // fecha) para que la lápida que todavía tenga Drive u otro dispositivo no gane.
 function _revivir(ids){
@@ -13297,7 +13453,7 @@ function deleteProj(){
   try{
   addTombstone('projects',id);
   // Tombstone every related record so they don't come back either
-  ['visitas','tareas','materiales','matIngresos','alertas','documentos','enlaces','checklists','comentarios','colaboradores','economia','formulariosPendientes','carpetas','notas','cuadernosNotas','mensajesColab'].forEach(function(tbl){
+  ['visitas','tareas','materiales','matIngresos','alertas','documentos','enlaces','alquileres','checklists','comentarios','colaboradores','economia','formulariosPendientes','carpetas','notas','cuadernosNotas','mensajesColab'].forEach(function(tbl){
     (D[tbl]||[]).filter(function(x){return _obraDeReg(x)===id;}).forEach(function(x){addTombstone(tbl,x.id);});
     D[tbl]=(D[tbl]||[]).filter(function(x){return _obraDeReg(x)!==id;});
   });
@@ -13453,7 +13609,7 @@ async function _zipLeer(buf){
 }
 
 // ── Datos de una obra ──
-var _CIERRE_TABLAS=['visitas','tareas','materiales','matIngresos','alertas','checklists','documentos','enlaces','comentarios','colaboradores','economia','chkHistorial','carpetas','formulariosPendientes','auditLog'];
+var _CIERRE_TABLAS=['visitas','tareas','materiales','matIngresos','alertas','checklists','documentos','enlaces','alquileres','comentarios','colaboradores','economia','chkHistorial','carpetas','formulariosPendientes','auditLog'];
 function _obraDeReg(x){return (x&&(x.projectId||x.proyectoId||x.obraId))||'';}
 function _cTbl(tbl,pid){return (D[tbl]||[]).filter(function(x){return x&&_obraDeReg(x)===pid;});}
 function _cUrlFoto(ph){return typeof ph==='string'?ph:((ph&&ph.url)||'');}
@@ -17906,7 +18062,7 @@ else{_pantallaAcceso();setTimeout(_autoAutorizarSilencioso,300);}
   }
   if(idbData&&idbData.projects&&idbData.projects.length>=(D.projects||[]).length){
     const DATA_KEYS=['projects','visitas','tareas','materiales','matIngresos',
-                     'alertas','checklists','documentos','enlaces','comentarios',
+                     'alertas','checklists','documentos','enlaces','alquileres','comentarios',
                      'colaboradores','economia','auditLog',
                      'carpetas'];
     const _preColabSnap={};(D.colaboradores||[]).forEach(function(co){_preColabSnap[co.id]={estado:co.estado,updatedAt:co.updatedAt||''};});
@@ -18450,8 +18606,12 @@ function _verFotoForm(i){
 // lo acepta (lo carga en la obra) y abre el chat en el mismo paso.
 function _chatItemForm(id,sub,key,grande){
   var sec=String(key).split('_')[0];
-  if(['cmt','tar','mov','msg'].indexOf(sec)<0||!sub.token)return '';
-  if((sub.itemsRech||[]).indexOf(key)>=0)return '';
+  if(['cmt','tar','mov','msg','mrec','mex','mpe'].indexOf(sec)<0||!sub.token)return '';
+  var _st0='flex-shrink:0;border-radius:8px;padding:'+(grande?'10px 14px':'6px 9px')+';font-size:'+(grande?'14px':'12px')+';font-weight:700;cursor:pointer;';
+  if((sub.itemsInc||[]).indexOf(key)<0||(sub.itemsRech||[]).indexOf(key)>=0){
+    var _ph=_chatMsgsDe('formPend',sub.id+'~'+key),_pn=_ph.reduce(function(a,m){return a+(m.chatNoLeidoArq||0);},0);
+    return '<button onclick="event.stopPropagation();abrirPendChat(\''+id+'\',\''+key+'\')" title="Conversar sin aceptarlo todavía" style="'+_st0+'border:1px solid #0d9488;background:'+(_pn?'#0d9488':'#f0fdfa')+';color:'+(_pn?'#fff':'#0f766e')+'">🗨️'+(grande?' Conversar':'')+(_pn?' '+_pn:'')+'</button>';
+  }
   var ref=((sub.incRefs||{})[key]||[]).find(function(r){return ['tareas','notas','comentarios','economia'].indexOf(r.tbl)>=0;});
   var nl=ref?_chatSinLeer(ref.tbl,ref.id):0;
   var n=ref?_chatMsgsDe(ref.tbl,ref.id).reduce(function(a,m){return a+(m.chat||[]).length;},0):0;
@@ -19136,7 +19296,7 @@ function _temaAbrir(k,id){
   if(k==='arq'){openPerfilColab(id,'carpeta');return;}
   if(k==='form'){incorporarFormularioModal(id);_alCerrar('ifmM',_fichaRefrescar);return;}
   var m=(D.mensajesColab||[]).find(function(x){return x.id===id;});if(!m)return;
-  if(m.tipo==='tarea'||m.comentarioId||m.movimientoId||m.notaId){_chatLeerArq(id);abrirChatMsg(id);_alCerrar('chatM',_fichaRefrescar);}
+  if(m.tipo==='tarea'||m.comentarioId||m.movimientoId||m.notaId||m.matId||m.pendId||(m.chat||[]).length){_chatLeerArq(id);abrirChatMsg(id);_alCerrar('chatM',_fichaRefrescar);}
   else{_tlVerMsg(id);_alCerrar('tlMsgM',_fichaRefrescar);}
 }
 // Hoja de opciones (⋯ de cada tema y botón PDF)
@@ -19348,6 +19508,7 @@ function _propPendHtml(f){
     if(it.sec==='mov')ver='<span style="color:#dc2626;font-weight:800">'+(x.tipo==='ingreso'?'+ ':'− ')+'$'+fmt$(x.monto)+'</span> '+esc(x.concepto||'Pago')+(x.proveedor?' · '+esc(x.proveedor):'');
     else ver=esc(String(it.tit||'').slice(0,140))+(it.sec!=='cmt'&&it.lin?' <span class="tc3">· '+esc(it.lin)+'</span>':'');
     h+='<div class="flex items-center gap-6" style="padding:6px 0;border-top:1px solid var(--gray-ll)"><span style="font-size:16px">'+(ico[it.sec]||'•')+'</span><div class="txs" style="flex:1;min-width:0">'+ver+(nf?' <span class="txxs tc3">· 📷 '+nf+'</span>':'')+'</div>'
+      +b('🗨️','abrirPendChat(\''+f.id+'\',\''+it.key+'\')','#0d9488',false)
       +b('✓ Aceptar','_propAcep(\''+f.id+'\',\''+it.key+'\')','#16a34a',true)+b('✕','_propRech(\''+f.id+'\',\''+it.key+'\')','#dc2626',false)+'</div>';
   });
   if(its.length>1)h+='<div style="text-align:right;margin-top:4px">'+b('✓ Aceptar todo','_propAcep(\''+f.id+'\')','#16a34a',true)+'</div>';
@@ -19575,8 +19736,10 @@ function _doIncItem(sub,key){
   var refs=[];
   _tbls.forEach(function(t){if(t==='carpetas')return;(D[t]||[]).forEach(function(r){if(!_antes[t][r.id])refs.push({tbl:t,id:r.id});});});
   (D.carpetas||[]).forEach(function(c){(c.archivos||[]).forEach(function(a){if(!_arch[a.id])refs.push({tbl:'carpetaArch',id:a.id,cp:c.id});});});
+  refs=_incIdsFijos(sub,key,refs);
   if(!sub.incRefs)sub.incRefs={};
   sub.incRefs[key]=refs;
+  _pendVincular(sub,key,refs);
   // Lo que manda el propietario, al aceptarlo, queda compartido con él (👁):
   // entra a la pestaña de la obra y le aparece en «Mi obra», a los dos igual
   if(_colabEsCliente(sub.token))refs.forEach(function(rf){
@@ -19587,6 +19750,125 @@ function _doIncItem(sub,key){
     fs=fs.filter(Boolean);
     if(fs.length)_propFotosACola(pid,fs,String(it.concepto||it.titulo||it.texto||it.matNombre||it.name||'').slice(0,60));
   });
+}
+// Ids fijos para lo que se carga al aceptar un ítem: salen del informe y del
+// ítem, no del azar. Si se acepta en dos equipos antes de sincronizar, o se
+// reintenta, el registro es el mismo y la unión por id deja uno solo.
+function _hashCorto(t){
+  var h1=0x811c9dc5,h2=0x01000193;t=String(t);
+  for(var i=0;i<t.length;i++){var c=t.charCodeAt(i);h1=Math.imul(h1^c,16777619)>>>0;h2=Math.imul(h2+c,2246822519)>>>0;}
+  return (h1.toString(36)+h2.toString(36)).slice(0,10);
+}
+function _incIdsFijos(sub,key,refs){
+  var mapa={},out=[];
+  refs.forEach(function(r,i){mapa[r.id]='fi'+_hashCorto(sub.id+'|'+key+'|'+r.tbl+'|'+i);});
+  var cambiar=function(o){if(!o||typeof o!=='object')return;Object.keys(o).forEach(function(k){var v=o[k];if(typeof v==='string'&&mapa[v])o[k]=mapa[v];});};
+  refs.forEach(function(r){
+    var nuevo=mapa[r.id];
+    if(r.tbl==='carpetaArch'){
+      var cp=(D.carpetas||[]).find(function(c){return c.id===r.cp;});
+      var a=cp&&(cp.archivos||[]).find(function(x){return x.id===r.id;});
+      if(cp&&(cp.archivos||[]).some(function(x){return x.id===nuevo;})){cp.archivos=cp.archivos.filter(function(x){return x!==a;});}
+      else if(a)a.id=nuevo;
+      out.push({tbl:r.tbl,id:nuevo,cp:r.cp});return;
+    }
+    var arr=D[r.tbl]||[],it=arr.find(function(x){return x.id===r.id;});
+    if(arr.some(function(x){return x.id===nuevo;})){D[r.tbl]=arr.filter(function(x){return x!==it;});}
+    else if(it)it.id=nuevo;
+    out.push({tbl:r.tbl,id:nuevo});
+  });
+  // Lo nuevo puede apuntarse entre sí (movimiento ↔ material, nota ↔ comentario)
+  ['comentarios','notas','economia','tareas','materiales','matIngresos','checklists','mensajesColab'].forEach(function(t){(D[t]||[]).forEach(cambiar);});
+  try{_revivir(out.map(function(r){return r.id;}));}catch(_){}
+  return out;
+}
+// ═══════ CONVERSAR SOBRE LO PENDIENTE (sin aceptarlo) ═══════
+// Lo que manda el cliente queda Pendiente. Se puede abrir, ver y conversar sin
+// que cambie de estado: solo «Aceptar» o «Rechazar» lo cambian. La charla
+// vive en un tema con pendId = <informe>~<ítem>; al aceptarlo queda atada
+// también al registro que se cargó (sigue siendo la misma conversación).
+function _pendInfo(pid){
+  var i=String(pid||'').indexOf('~');if(i<0)return null;
+  var sid=pid.slice(0,i),key=pid.slice(i+1);
+  var sub=(D.formulariosPendientes||[]).find(function(x){return x.id===sid;});if(!sub)return null;
+  var it=_itemsForm(sub).find(function(x){return x.key===key;})||null;
+  return {sub:sub,key:key,it:it};
+}
+function _pendEstado(sub,key){
+  if(!sub)return '';
+  if((sub.itemsInc||[]).indexOf(key)>=0)return 'a';
+  if((sub.itemsRech||[]).indexOf(key)>=0)return 'r';
+  return 'p';
+}
+var _PEND_LBL={p:['⏳ Pendiente','#fffbeb','#92400e'],a:['✓ Aceptado','#f0fdf4','#166534'],r:['✕ Rechazado','#fef2f2','#b91c1c']};
+function _pendTitulo(pi){
+  var it=pi&&pi.it;if(!it)return 'Envío';
+  var x=it.x||{};
+  if(it.sec==='mov')return '💰 '+(x.tipo==='ingreso'?'Aporte':'Pago')+': '+String(x.concepto||'$'+fmt$(x.monto)).slice(0,50);
+  if(it.sec==='mrec'||it.sec==='mex'||it.sec==='mpe')return '📦 Material: '+String(it.tit||'').slice(0,50);
+  return '💬 '+String(it.tit||'Comentario').slice(0,50);
+}
+function abrirPendChat(subId,key){
+  var sub=(D.formulariosPendientes||[]).find(function(x){return x.id===subId;});
+  if(!sub||!sub.token){toast('Ese envío ya no está','var(--orange)');return;}
+  abrirChat('formPend',subId+'~'+key,sub.token);
+}
+// Al aceptar: la charla del pendiente queda atada al registro cargado
+function _pendVincular(sub,key,refs){
+  var hs=(D.mensajesColab||[]).filter(function(m){return m.pendId===sub.id+'~'+key;});if(!hs.length)return;
+  var r=refs.find(function(x){return x.tbl==='economia';})||refs.find(function(x){return _esMatTbl(x.tbl);})||refs.find(function(x){return x.tbl==='notas';});
+  hs.forEach(function(m){
+    if(r){if(r.tbl==='economia')m.movimientoId=r.id;else if(_esMatTbl(r.tbl)){m.matId=r.id;m.matTbl=r.tbl;}else{m.notaId=r.id;m.comentarioId=r.id;}}
+    m.updatedAt=nw();
+  });
+}
+// Lo que mandó un colaborador o propietario, ítem por ítem (los informes de los últimos meses)
+function _pendEnviosDe(co){
+  var out=[];
+  (D.formulariosPendientes||[]).filter(function(f){return f.token===co.id&&f.mode!=='carpeta'&&f.estado!=='eliminado'&&f.estado!=='papelera'&&(!co.projectId||!_obraDeForm(f)||_obraDeForm(f)===co.projectId);})
+    .sort(function(a,b){return String(b.receivedAt||b.fecha||'').localeCompare(String(a.receivedAt||a.fecha||''));}).slice(0,40)
+    .forEach(function(f){_itemsForm(f).forEach(function(it){
+      if(['mov','mrec','mex','mpe','cmt','msg'].indexOf(it.sec)<0)return;
+      var x=it.x||{},pk=f.id+'~'+it.key;
+      out.push({sub:f,key:it.key,pk:pk,k:it.sec==='mov'?'d':(it.sec==='cmt'||it.sec==='msg')?'n':'m',
+        t:it.sec==='mov'?String(x.concepto||'Pago'):String(it.tit||'').slice(0,120),m:(it.sec==='mov'&&x.tipo!=='ingreso')?(parseFloat(x.monto)||0):0,
+        f:String(f.receivedAt||f.fecha||'').slice(0,10),e:_pendEstado(f,it.key),mid:'pend_'+_hashCorto(pk+'|'+co.id)});
+    });});
+  return out;
+}
+// El tema de un envío pasa a existir cuando alguien escribe en él
+function _pendMaterializar(mid,colabId){
+  var co=(D.colaboradores||[]).find(function(c){return c.id===colabId;});if(!co)return null;
+  var x=_pendEnviosDe(co).find(function(y){return y.mid===mid;});if(!x)return null;
+  var pi=_pendInfo(x.pk);
+  var m={id:mid,pendId:x.pk,proyectoId:_obraDeForm(x.sub)||co.projectId||S.proj,colabId:colabId,tipo:'nota',entidadId:null,urgencia:'media',titulo:_pendTitulo(pi),
+    nota:pi&&pi.it?String((pi.it.campos||[]).filter(function(f){return f[1];}).map(function(f){return f[0]+': '+f[1];}).join('\n')).slice(0,400):'',
+    fechaEnvio:nw(),updatedAt:nw(),estadoColab:'nuevo',respuesta:null,fechaRespuesta:null,chat:[]};
+  if(x.e==='a'){var refs=((x.sub.incRefs||{})[x.key]||[]);var r=refs.find(function(z){return z.tbl==='economia';})||refs.find(function(z){return _esMatTbl(z.tbl);})||refs.find(function(z){return z.tbl==='notas';});
+    if(r){if(r.tbl==='economia')m.movimientoId=r.id;else if(_esMatTbl(r.tbl)){m.matId=r.id;m.matTbl=r.tbl;}else{m.notaId=r.id;m.comentarioId=r.id;}}}
+  if(!D.mensajesColab)D.mensajesColab=[];
+  D.mensajesColab.push(m);
+  return m;
+}
+function _pendBarra(pi){
+  if(!pi)return '';
+  var e=_pendEstado(pi.sub,pi.key),l=_PEND_LBL[e];
+  var h='<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;background:'+l[1]+';border-radius:10px;padding:7px 10px;margin-bottom:8px">'
+    +'<span style="font-weight:800;color:'+l[2]+';font-size:13px">'+l[0]+'</span>'
+    +'<span class="txxs" style="color:'+l[2]+';flex:1;min-width:120px">'+(e==='p'?'Conversar no lo acepta: no entra a los totales hasta que toques Aceptar.':e==='a'?'Ya está cargado en la obra.':'No se cargó en la obra.')+'</span>';
+  if(e==='p')h+='<button onclick="_pendAccion(\'a\')" style="border:none;background:#16a34a;color:#fff;border-radius:8px;padding:7px 12px;font-weight:800;cursor:pointer">✓ Aceptar</button>'
+    +'<button onclick="_pendAccion(\'r\')" style="border:1.5px solid #dc2626;background:#fff;color:#dc2626;border-radius:8px;padding:6px 10px;font-weight:800;cursor:pointer">✕ Rechazar</button>';
+  return h+'</div>';
+}
+function _pendAccion(q){
+  var c=window._chatCtx;if(!c||c.tbl!=='formPend')return;
+  var pi=_pendInfo(c.entId);if(!pi)return;
+  if(q==='a'){
+    if(String(pi.key).indexOf('mov_')===0&&!_colabEsCliente(pi.sub.token)){incItem(pi.sub.id,pi.key);return;}
+    _propAcep(pi.sub.id,pi.key);
+  }else _propRech(pi.sub.id,pi.key);
+  var m=_chatMsgActual();if(m){m.updatedAt=nw();sv();try{_publicarBandejaColab(m.colabId,m.proyectoId||S.proj);}catch(_){}}
+  _chatPintar();
 }
 // Ítem resuelto = incorporado o rechazado
 function _resueltoForm(sub,k){return (sub.itemsInc||[]).indexOf(k)>=0||(sub.itemsRech||[]).indexOf(k)>=0;}
@@ -20116,6 +20398,7 @@ function _chatHuerfanosUbicar(){
 function _msgDeLink(msgId,token){
   var m=_msgPorId(msgId);
   if(m){if(m.enPapelera&&m.ojo){delete m.enPapelera;m.updatedAt=nw();}return m;}
+  if(String(msgId).indexOf('pend_')===0&&token)return _pendMaterializar(msgId,token);
   if(String(msgId).indexOf('ojo_')!==0||!token)return null;
   return _ojoMaterializar(msgId,token);
 }
@@ -20212,6 +20495,9 @@ function _miObraArmar(co){
   (D.formulariosPendientes||[]).filter(function(f){return f.token===co.id&&f.mode!=='carpeta'&&f.estado!=='eliminado'&&f.estado!=='papelera';})
     .sort(function(a,b){return String(b.receivedAt||b.fecha||'').localeCompare(String(a.receivedAt||a.fecha||''));}).slice(0,40)
     .forEach(function(f){r.env[f.id]=f.estado==='pendiente'?'p':((f.itemsInc||[]).length?'a':'r');});
+  // Sus envíos ítem por ítem, con su estado: los ve desde cualquier teléfono
+  // (antes solo quedaban en el que los mandó) y puede conversar sobre cada uno
+  r.envios=_pendEnviosDe(co).slice(0,60).map(function(x){return {id:x.sub.id,key:x.key,k:x.k,t:x.t,m:x.m,f:x.f,e:x.e,mid:x.mid};});
   // Biblioteca de fotos: las de lo compartido y las que mandó el propietario y se aceptaron
   var fl=[];
   (r.notas||[]).forEach(function(n){(n.fo||[]).forEach(function(x){fl.push({u:x.u,c:x.c||n.ti||'',f:n.f,o:'e'});});});
@@ -20300,7 +20586,8 @@ function _msgsColabEnriquecidos(colabId,pid){
     // Aviso de carpeta: viajan los archivos (links de Drive), no sólo los nombres
     if(_esAvisoCarpeta(m))return Object.assign({},m,{_archivos:(m.archivoIds||[]).map(function(id){return porId[id];}).filter(Boolean)});
     if(m.notaId){var _nt=(D.notas||[]).find(function(n){return n.id===m.notaId;});if(_nt&&_nt.tipo)m=Object.assign({},m,{_tp:_nt.tipo});}
-    if((m.chat||[]).length||m.tipo==='tarea'||m.comentarioId||m.movimientoId||m.matId||m.ojo){
+    if(m.pendId){var _pi=_pendInfo(m.pendId);m=Object.assign({},m,{pe:_pi?_pendEstado(_pi.sub,_pi.key):'',ojo:true});}
+    if((m.chat||[]).length||m.tipo==='tarea'||m.comentarioId||m.movimientoId||m.matId||m.ojo||m.pendId){
       m=Object.assign({},m,{chatCerrado:_chatCerrado(m),chat:(m.chat||[]).map(function(c){
         return Object.assign({},c,{fotos:(c.fotos||[]).map(function(u){return (typeof u==='string'&&u.indexOf('[foto:')===0)?(_chatMini[u]||null):(typeof u==='string'&&u.indexOf('data:')===0?null:u);}).filter(function(u){return u&&u.indexOf('[')!==0;}),archivos:(c.archivos||[]).filter(function(a){return a&&a.n&&typeof a.u==='string'&&a.u.indexOf('http')===0;})});
       })});
@@ -20325,7 +20612,11 @@ function _msgsColabEnriquecidos(colabId,pid){
   // muestra como pendiente: el servidor la guarda tal cual, sin cambios.
   lista.push({id:'_biblioteca',tipo:'biblioteca',titulo:'Biblioteca',archivos:bib,fechaEnvio:nw()});
   var _coMo=(D.colaboradores||[]).find(function(c){return c.id===colabId;});
-  if(_esPropietario(_coMo)){var _coP=Object.assign({},_coMo,{projectId:pid});try{lista=lista.concat(_ojoVirtuales(_coP));}catch(_){}lista.push(_miObraMsg(_coP));}
+  if(_esPropietario(_coMo)){var _coP=Object.assign({},_coMo,{projectId:pid});try{lista=lista.concat(_ojoVirtuales(_coP));}catch(_){}
+    // Sus envíos: un tema vacío por cada uno, para que pueda preguntar o aclarar
+    try{var _ya={};lista.forEach(function(x){_ya[x.id]=1;});
+      _pendEnviosDe(_coP).slice(0,60).forEach(function(x){if(_ya[x.mid])return;var _pi=_pendInfo(x.pk);
+        lista.push({id:x.mid,pendId:x.pk,pe:x.e,ojo:true,tipo:'nota',entidadId:null,estadoColab:'nuevo',chat:[],titulo:_pendTitulo(_pi),fechaEnvio:x.f});});}catch(_){}lista.push(_miObraMsg(_coP));}
   return lista;
 }
 // Republica la biblioteca de cada colaborador cuando cambió (por ejemplo, al
