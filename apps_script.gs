@@ -630,7 +630,20 @@ function _completarZipObra(obra, props) {
 //  la app (botón "Autorizar a DOT") en SISTEMA_GESTION_OBRAS. Anularlo en la
 //  app corta el acceso enseguida.
 // ═══════════════════════════════════════════════════════════════
-var DOT_TABLAS = ['notas', 'economia', 'materiales', 'matIngresos', 'visitas', 'checklists', 'comentarios', 'alertas', 'documentos', 'enlaces'];
+// Tablas que DOT puede leer y editar: todas las de las obras, también las que
+// se sumen más adelante, salvo las que no son datos de la obra o dan acceso a
+// otras personas (links de colaboradores, charla con el propietario, Bandeja).
+var DOT_TABLAS_BASE = ['notas', 'economia', 'materiales', 'matIngresos', 'alquileres', 'tareas', 'visitas', 'checklists', 'comentarios', 'alertas', 'documentos', 'enlaces', 'cuadernosNotas'];
+var DOT_NO = ['projects', 'colaboradores', 'mensajesColab', 'formulariosPendientes', 'carpetas', 'tombstones', 'auditLog', 'dotLog', 'papeleraDrive', 'eliminadosPend', 'conflictos', 'conflictosHistorico'];
+function _dotTablas(d) {
+  var out = DOT_TABLAS_BASE.slice();
+  Object.keys(d || {}).forEach(function (k) {
+    var v = d[k];
+    if (k.charAt(0) === '_' || DOT_NO.indexOf(k) >= 0 || out.indexOf(k) >= 0 || !Array.isArray(v) || !v.length) return;
+    if (v.every(function (r) { return r && typeof r === 'object'; }) && v.some(function (r) { return r.projectId; })) out.push(k);
+  });
+  return out;
+}
 var DOT_MAX_OPS = 50;
 
 function _dotSistema() {
@@ -676,9 +689,9 @@ function _dotGet(p) {
   if (a === 'dot_leer') {
     var d = _dotDatos();
     if (!p.obra) {
-      return _json({ ok: true, tablas: DOT_TABLAS, obras: (d.projects || []).map(function (o) { return { id: o.id, nombre: o.name, cerrada: !!o.cerrada }; }) });
+      return _json({ ok: true, tablas: _dotTablas(d), obras: (d.projects || []).map(function (o) { return { id: o.id, nombre: o.name, cerrada: !!o.cerrada }; }) });
     }
-    if (DOT_TABLAS.indexOf(p.tabla) < 0) return _json({ ok: false, error: 'Tabla no permitida.' });
+    if (_dotTablas(d).indexOf(p.tabla) < 0) return _json({ ok: false, error: 'Tabla no permitida.' });
     var regs = (d[p.tabla] || []).filter(function (r) { return r && r.projectId === p.obra; });
     return _json({ ok: true, obra: p.obra, tabla: p.tabla, datosDe: d.lastSync || '', registros: regs });
   }
@@ -703,7 +716,7 @@ function _dotPost(b) {
     for (var i = 0; i < ops.length; i++) {
       var o = ops[i] || {};
       if (['crear', 'modificar', 'eliminar', 'foto'].indexOf(o.op) < 0) return _json({ ok: false, error: 'Operación ' + (i + 1) + ': op inválida.' });
-      if (DOT_TABLAS.indexOf(o.tabla) < 0) return _json({ ok: false, error: 'Operación ' + (i + 1) + ': tabla no permitida.' });
+      if (!/^[A-Za-z]\w*$/.test(String(o.tabla || '')) || DOT_NO.indexOf(o.tabla) >= 0) return _json({ ok: false, error: 'Operación ' + (i + 1) + ': tabla no permitida.' });
       if (o.op === 'crear' && !o.obra) return _json({ ok: false, error: 'Operación ' + (i + 1) + ': falta la obra.' });
       if (o.op !== 'crear' && !o.id) return _json({ ok: false, error: 'Operación ' + (i + 1) + ': falta el id.' });
       if (o.op === 'foto' && (!o.b64 || !/^image\//.test(String(o.mime || '')))) return _json({ ok: false, error: 'Operación ' + (i + 1) + ': falta la imagen.' });
@@ -733,11 +746,11 @@ function _dotPost(b) {
 
 // ─── Aplicar lo de DOT en los datos ───────────────────────────────
 var DOT_FIJOS = ['id', 'projectId', 'tombstones', '_revs'];
-var DOT_CARPETAS = { notas: '📝 Notas', economia: '💰 Economia', materiales: '🧱 Materiales', matIngresos: '🧱 Materiales', visitas: '📋 Visitas', checklists: '☑️ Checklist', documentos: '📁 Documentos', comentarios: '💬 Comentarios', alertas: '🔔 Alertas' };
+var DOT_CARPETAS = { notas: '📝 Notas', economia: '💰 Economia', materiales: '🧱 Materiales', matIngresos: '🧱 Materiales', alquileres: '🧱 Materiales', tareas: '✅ Tareas', visitas: '📋 Visitas', checklists: '☑️ Checklist', documentos: '📁 Documentos', comentarios: '💬 Comentarios', alertas: '🔔 Alertas' };
 
 function _dotAhora() { return new Date().toISOString(); }
 function _dotHoy() { return Utilities.formatDate(new Date(), 'America/Argentina/Buenos_Aires', 'yyyy-MM-dd'); }
-function _dotTitulo(r) { return String((r && (r.titulo || r.concepto || r.matNombre || r.name || r.title || r.text || r.texto || r.message)) || '').slice(0, 70); }
+function _dotTitulo(r) { return String((r && (r.titulo || r.concepto || r.matNombre || r.que || r.name || r.title || r.text || r.texto || r.message)) || '').slice(0, 70); }
 function _dotTieneBase64(o) {
   if (typeof o === 'string') return o.indexOf('data:') === 0;
   if (o && typeof o === 'object') return Object.keys(o).some(function (k) { return _dotTieneBase64(o[k]); });
@@ -751,6 +764,7 @@ function _dotValidar(t, d) {
   if (t === 'notas' && !d.texto && !d.titulo) return 'falta el texto';
   if (t === 'matIngresos' && !d.matNombre) return 'falta matNombre';
   if (t === 'materiales' && !d.name) return 'falta name';
+  if (t === 'alquileres' && !d.que) return 'falta que';
   return '';
 }
 function _dotCarpetaObra(d, projectId, modulo) {
@@ -779,7 +793,7 @@ function _dotOp(d, o, lote, i) {
   var t = o.tabla, ahora = _dotAhora();
   var l = { id: opId, ts: ahora, updatedAt: ahora, op: o.op, tabla: t, lote: lote, obra: o.obra || '', ok: false };
   var falla = function (m) { l.error = m; l.titulo = _dotTitulo(o.datos) || String(o.id || ''); d.dotLog.push(l); return { n: i + 1, ok: false, error: m }; };
-  if (DOT_TABLAS.indexOf(t) < 0) return falla('tabla no permitida');
+  if (_dotTablas(d).indexOf(t) < 0) return falla('tabla no permitida');
   if (!Array.isArray(d[t])) d[t] = [];
   var dat = (o.datos && typeof o.datos === 'object') ? o.datos : {};
   if (_dotTieneBase64(dat)) return falla('las imágenes van con la opción de adjuntar foto');
