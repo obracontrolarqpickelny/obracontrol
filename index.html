@@ -12515,7 +12515,7 @@ function _chatMsgActual(){
 // Mantener apretado un mensaje (o clic derecho) abre la barrita de reacciones y
 // «Responder». La respuesta lleva la cita del mensaje original (resp) y al tocar
 // la cita se salta a ese mensaje. Doble toque sigue siendo 👍.
-var _REAC=['👍','❤️','😂','😮','🙏','👏'];
+var _REAC=['👍','❤️','😂','😮','🙏','👏','✅','👌','🔥','💪','🤝','😢'];
 function _chatReacs(c){
   var a=c.reacArq||(c.likeArq?'👍':''),b=c.reacCol||(c.likeCol?'👍':'');
   if(a&&a===b)return a+'2';
@@ -12556,7 +12556,7 @@ function _chatMenu(cid){
   var prev=String(c.texto||((c.fotos||[]).length?'📷 Foto':(c.archivos||[]).length?'📎 '+c.archivos[0].n:'')).slice(0,140);
   d.innerHTML='<div style="background:var(--surface,#fff);border-radius:18px;padding:12px;max-width:360px;width:100%;box-shadow:0 10px 30px #0004">'
     +'<div class="txs" style="color:var(--text2);margin-bottom:10px;max-height:60px;overflow:hidden;white-space:pre-wrap">'+esc(prev)+'</div>'
-    +'<div style="display:flex;justify-content:space-between;background:var(--gray-ll);border-radius:24px;padding:4px 6px;margin-bottom:10px">'
+    +'<div style="display:grid;grid-template-columns:repeat(6,1fr);justify-items:center;gap:2px;background:var(--gray-ll);border-radius:20px;padding:4px 6px;margin-bottom:10px">'
     +_REAC.map(function(e){var on=mia===e;return '<button onclick="document.getElementById(\'reacM\').remove();_chatReaccionar(\''+cid+'\',\''+e+'\')" style="border:none;background:'+(on?'#c7d2fe':'transparent')+';border-radius:50%;width:44px;height:44px;font-size:25px;cursor:pointer;padding:0">'+e+'</button>';}).join('')
     +'</div>'
     +'<button onclick="document.getElementById(\'reacM\').remove();_chatResponder(\''+cid+'\')" style="width:100%;border:none;background:#0d9488;color:#fff;border-radius:12px;padding:11px;font-size:15px;font-weight:800;cursor:pointer;margin-bottom:6px">↩ Responder a este mensaje</button>'
@@ -18619,31 +18619,31 @@ function _bdjTocaHtml(q){
       :'<div style="border:2px dashed #86efac;border-radius:14px;padding:26px 12px;text-align:center;margin:4px 0 12px"><div style="font-size:36px">🎉</div><div style="font-size:17px;font-weight:800;color:#166534;margin-top:4px">Estás al día con todos</div><div class="txs tc3" style="margin-top:3px">No te toca responder nada</div></div>';
   }
   act.forEach(function(p){
-    var cc=_colabColor(p.id),nom=String(p.co.name||'Colaborador').split(' ')[0],n=p.toca.length+(p.nArch?1:0);
-    h+='<div class="card" style="padding:0;margin-bottom:10px;overflow:hidden">';
-    // Fila de la persona
-    h+='<div onclick="openPerfilColab(\''+p.id+'\')" style="display:flex;align-items:center;gap:11px;padding:12px;cursor:pointer">'+_avatar(p.co.name,cc,42)
-      +'<div style="flex:1;min-width:0"><div style="display:flex;justify-content:space-between;gap:6px;align-items:baseline"><span style="font-size:15px;font-weight:800;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+esc(p.co.name||'Colaborador')+(p.co.role?'<span class="txxs tc3" style="font-weight:500"> · '+esc(p.co.role)+'</span>':'')+'</span><span class="txxs tc3" style="flex-shrink:0">'+esc(_bdjCuando(p.ult))+'</span></div>'
-      +'<div style="display:flex;justify-content:space-between;gap:6px;align-items:center;margin-top:2px"><span class="txs" style="color:var(--text2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0">'+(p.frase?esc(p.frase.de==='arq'?'Vos: ':'')+'«'+esc(p.frase.texto)+'»':'👋🏻 Te toca')+'</span>'
-      +'<span style="flex-shrink:0;min-width:22px;height:22px;border-radius:11px;background:#dc2626;color:#fff;font-size:12px;font-weight:800;display:inline-flex;align-items:center;justify-content:center;padding:0 6px">'+n+'</span></div></div></div>';
-    // Sus temas que te tocan
-    h+='<div style="border-top:1px solid var(--gray-ll);margin-left:64px">';
+    var cc=_colabColor(p.id),nom=String(p.co.name||'Colaborador').split(' ')[0];
+    // Un renglón por tema: el título arriba con sus idas y vueltas, y abajo lo último que te dijo
+    var filas=[];
     p.toca.forEach(function(e){
       var k=e.k,id=e.id,dice=k==='msg'&&e.m.estadoColab==='completado';
-      // Lo que manda el propietario: un renglón por cosa, con la charla a mano
-      if(k==='form'&&e.f&&_colabEsCliente(p.id)&&e.f.mode!=='carpeta'){var _pp=_propPendHtml(e.f);if(_pp){h+=_pp;return;}}
-      h+='<div onclick="_temaAbrir(\''+k+'\',\''+id+'\')" style="display:flex;align-items:center;gap:8px;padding:9px 12px 9px 0;border-bottom:1px solid var(--gray-ll);cursor:pointer">'
-        +'<span style="font-size:15px">'+(_TEMA_ICO[e.tipo]||'📌')+'</span>'
-        +'<span class="ts" style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600">'+esc(_temaTitulo(e))+'</span>'
-        +(dice?'<span class="txxs fw7" style="color:#92400e;background:#fef3c7;border-radius:8px;padding:1px 7px;white-space:nowrap">✋ hecho</span>':k==='form'?'<span class="txxs fw7" style="color:#9a3412;background:#ffedd5;border-radius:8px;padding:1px 7px;white-space:nowrap">📥 nuevo</span>':'')
-        +((e.nChat||e.nl)?'<span style="background:'+(e.nl?'#16a34a':'var(--gray-ll)')+';color:'+(e.nl?'#fff':'var(--text2)')+';border-radius:11px;padding:1px 7px;font-size:12px;font-weight:800;white-space:nowrap">💬 '+(e.nl||e.nChat)+'</span>':'')
-        +'<span style="color:var(--text3);font-size:16px">›</span></div>';
+      if(k==='form'&&e.f&&_colabEsCliente(p.id)&&e.f.mode!=='carpeta'){var _pf=_propPendFilas(e.f);if(_pf.length){filas=filas.concat(_pf);return;}}
+      var ult=null;for(var i=e.seq.length-1;i>0;i--){if(e.seq[i].texto){ult=e.seq[i];break;}}
+      var sub=dice?'<span class="fw7" style="color:#92400e">✋ '+esc(nom)+' dice que está hecho</span>'
+        :ult?esc(ult.de==='arq'?'Vos: ':'')+'«'+esc(ult.texto)+'»'
+        :k==='form'?'<span class="fw7" style="color:#9a3412">📥 Nuevo · '+(e.f.mode==='carpeta'?esc(_resumenEnvioCarpeta(e.f)):'tocalo para ver el detalle')+'</span>':'';
+      filas.push({on:"_temaAbrir('"+k+"','"+id+"')",ico:_TEMA_ICO[e.tipo]||'📌',tit:_temaTitulo(e),n:e.nChat||0,nl:e.nl||0,sub:sub});
     });
-    if(p.nArch)h+='<div onclick="openPerfilColab(\''+p.id+'\',\'carpeta\')" style="display:flex;align-items:center;gap:8px;padding:9px 12px 9px 0;cursor:pointer"><span style="font-size:15px">📁</span><span class="ts" style="flex:1;font-weight:600">Subió '+p.nArch+' archivo'+(p.nArch>1?'s':'')+' nuevo'+(p.nArch>1?'s':'')+'</span><span style="color:var(--text3);font-size:16px">›</span></div>';
+    if(p.nArch)filas.push({on:"openPerfilColab('"+p.id+"','carpeta')",ico:'📁',tit:'Subió '+p.nArch+' archivo'+(p.nArch>1?'s':'')+' nuevo'+(p.nArch>1?'s':''),n:0,nl:0,sub:''});
+    var uno=filas.length===1;
+    var cab='<div style="display:flex;align-items:center;gap:8px">'+_avatar(p.co.name,cc,28)
+      +'<span style="flex:1;min-width:0;font-size:14px;font-weight:800;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+esc(p.co.name||'Colaborador')+'</span>'
+      +'<span class="txxs tc3" style="flex-shrink:0">'+esc(_bdjCuando(p.ult))+'</span></div>';
+    // Con un solo tema, toda la tarjeta es un único botón que abre esa charla
+    h+='<div class="card" style="padding:0;margin-bottom:10px;overflow:hidden'+(uno?';cursor:pointer" onclick="'+filas[0].on+'"':'"')+'>';
+    h+='<div style="padding:11px 12px '+(uno?'2px':'9px')+(uno?'':';cursor:pointer" onclick="openPerfilColab(\''+p.id+'\')')+'">'+cab+'</div>';
+    filas.forEach(function(f){h+=_bdjFila(f,uno);});
     // Fotos y archivos de un colaborador (no del propietario): todo visto de un toque
     var _nCarp=p.toca.filter(function(x){return x.k==='form'&&x.f&&x.f.mode==='carpeta';}).length+(p.nArch?1:0);
-    if(_nCarp>1&&!_colabEsCliente(p.id))h+='<div style="padding:8px 12px 10px 0;text-align:right"><button onclick="event.stopPropagation();_bdjArchVistos(\''+p.id+'\')" style="border:1.5px solid #16a34a;background:#fff;color:#16a34a;border-radius:8px;padding:5px 12px;font-size:12px;font-weight:800;cursor:pointer">✓ Marcar fotos y archivos como vistos</button></div>';
-    h+='</div></div>';
+    if(_nCarp>1&&!_colabEsCliente(p.id))h+='<div style="padding:0 12px 10px;text-align:right"><button onclick="event.stopPropagation();_bdjArchVistos(\''+p.id+'\')" style="border:1.5px solid #16a34a;background:#fff;color:#16a34a;border-radius:8px;padding:5px 12px;font-size:12px;font-weight:800;cursor:pointer">✓ Marcar fotos y archivos como vistos</button></div>';
+    h+='</div>';
   });
   if(esp.length){
     h+='<div class="txxs fw7 tc3" style="margin:14px 0 6px">⏳ Esperando respuesta de ellos</div>';
@@ -18656,6 +18656,32 @@ function _bdjTocaHtml(q){
   return h;
 }
 // Historial: todo lo que ya no te toca (esperando o hecho), del más nuevo al más viejo
+function _bdjFila(f,uno){
+  return '<div'+(uno?'':' onclick="'+f.on+'"')+' style="padding:'+(uno?'4px 12px 11px':'9px 12px')+';'+(uno?'':'border-top:1px solid var(--gray-ll);cursor:pointer')+'">'
+    +'<div style="display:flex;align-items:center;gap:8px"><span style="font-size:15px;flex-shrink:0">'+f.ico+'</span>'
+    +'<span class="ts" style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:800">'+esc(f.tit)+'</span>'
+    +(f.n?'<span title="'+f.n+' mensajes'+(f.nl?', '+f.nl+' sin leer':'')+'" style="flex-shrink:0;background:'+(f.nl?'#16a34a':'var(--gray-ll)')+';color:'+(f.nl?'#fff':'var(--text2)')+';border-radius:11px;padding:1px 8px;font-size:12px;font-weight:800;white-space:nowrap">💬 '+f.n+'</span>':'')
+    +(f.der||'')+'</div>'
+    +(f.sub?'<div class="txs" style="margin:3px 0 0 23px;color:var(--text2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+f.sub+'</div>':'')
+    +'</div>';
+}
+function _propPendFilas(f){
+  if(!_colabEsCliente(f.token)||f.estado!=='pendiente'||f.mode==='carpeta')return [];
+  var ico={cmt:'💬',msg:'💬',mov:'💰',mrec:'📦',mex:'📦',mpe:'📦',tar:'📋',chk:'✅'};
+  return _itemsForm(f).filter(function(it){return !_resueltoForm(f,it.key);}).map(function(it){
+    var x=it.x||{},pk=f.id+'~'+it.key,acepta=['mov','mrec','mex','mpe'].indexOf(it.sec)>=0;
+    var hs=(D.mensajesColab||[]).filter(function(m){return m.pendId===pk&&!m.enPapelera;});
+    var cs=[];hs.forEach(function(m){(m.chat||[]).forEach(function(c){cs.push(c);});});
+    cs.sort(function(a,b){return String(a.ts||'').localeCompare(String(b.ts||''));});
+    var nl=hs.reduce(function(a,m){return a+(m.chatNoLeidoArq||0);},0),ult=null;
+    for(var i=cs.length-1;i>=0;i--){if(cs[i].texto){ult=cs[i];break;}}
+    var tit=it.sec==='mov'?(x.tipo==='ingreso'?'+ ':'− ')+'$'+fmt$(x.monto)+' · '+(x.concepto||'Pago'):String(it.tit||'');
+    var der=acepta?'<button onclick="event.stopPropagation();_propAcep(\''+f.id+'\',\''+it.key+'\')" title="Aceptar: se carga en la obra" style="flex-shrink:0;border:1.5px solid #16a34a;background:#fff;color:#16a34a;border-radius:8px;padding:3px 8px;font-size:13px;font-weight:800;cursor:pointer">✓</button>'
+      +'<button onclick="event.stopPropagation();_propRech(\''+f.id+'\',\''+it.key+'\')" title="No cargarlo" style="flex-shrink:0;border:1.5px solid #dc2626;background:#fff;color:#dc2626;border-radius:8px;padding:3px 8px;font-size:13px;font-weight:800;cursor:pointer">✕</button>':'';
+    return {on:"abrirPendChat('"+f.id+"','"+it.key+"')",ico:ico[it.sec]||'•',tit:tit,n:cs.length,nl:nl,der:der,
+      sub:ult?esc(ult.de==='arq'?'Vos: ':'')+'«'+esc(ult.texto)+'»':''};
+  });
+}
 function _bdjHistHtml(q){
   window._temaFv=[];
   var lista=[];
@@ -19314,7 +19340,7 @@ function _temaSeq(e){
   var s=[{de:e.rec?'col':'arq',texto:''}],rest=[];
   var add=function(m){
     if(m.respuesta)rest.push({de:'col',texto:m.respuesta,t:String(m.fechaRespuesta||'')});
-    (m.chat||[]).forEach(function(c){rest.push({de:c.de==='arq'?'arq':'col',texto:c.texto||((c.fotos||[]).length?'📷 Foto':(c.archivos||[]).length?'📎 '+c.archivos[0].n:''),t:String(c.ts||'')});});
+    (m.chat||[]).forEach(function(c){rest.push({de:c.de==='arq'?'arq':'col',texto:c.texto||((c.fotos||[]).length?'📷 Foto':(c.archivos||[]).length?'📎 '+c.archivos[0].n:''),t:String(c.ts||''),r:c.de!=='arq'&&!!(c.reacArq||c.likeArq)});});
   };
   if(e.k==='msg')add(e.m);
   else if(e.k==='form'&&e.f.mode!=='carpeta')_chatsDeForm(e.f).forEach(add);
@@ -19328,8 +19354,9 @@ function _temaTurno(e){
   if(m.estadoColab==='completado')return 'toca';
   if(_chatCerrado(m))return 'hecho';
   if((m.chatNoLeidoArq||0)>0)return 'toca';
-  var s=e.seq||_temaSeq(e);
-  return s[s.length-1].de==='col'?'toca':'espera';
+  var s=e.seq||_temaSeq(e),u=s[s.length-1];
+  // Si reaccionaste a su último mensaje, ya lo viste: deja de tocarte
+  return u.de==='col'&&!u.r?'toca':'espera';
 }
 function _temaFotos(e){
   var u=[];
