@@ -11260,7 +11260,7 @@ function _notaMenu(id){
   var f=function(ico,txt,js,col){return '<button onclick="_notaMenuCerrar();'+js+'"'+(col?' style="color:'+col+'"':'')+'><span>'+ico+'</span><span>'+txt+'</span></button>';};
   var d=document.createElement('div');d.className='mo open';d.id='notaMenuM';d.onclick=function(e){if(e.target===d)_notaMenuCerrar();};
   d.innerHTML='<div class="mo-c" style="max-width:420px"><div class="mo-h"><h3 style="font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+esc(_notaTituloCorto(n))+'</h3><button class="tbtn" onclick="_notaMenuCerrar()">'+I.x+'</button></div><div class="nota-menu">'
-    +f(I.edit,'Editar',"abrirNota('"+id+"')")
+
     +f('📌',n.fijada?'Desfijar':'Fijar arriba',"fijarNota('"+id+"')")
     +f('🚨',n.alerta?'Quitar la alerta':'Marcar como alerta',"toggleAlerta('notas','"+id+"')",n.alerta?'var(--red)':'')
     +f('👤',n.responsable?'Cambiar responsable ('+esc(n.responsable)+')':'Asignar responsable',"asignarResponsableNota('"+id+"')")
@@ -11322,7 +11322,8 @@ function _notaCard(n,conFecha){
     +'<div class="nota-acc">'
     +(n.personas&&!(n.tipo==='pendiente'&&_mismoResp(n.personas,n.responsable))?'<span title="Con quién se vio o se habló esto" style="flex:1;width:auto;height:auto;display:block;align-self:center;font-size:12px;font-weight:500;color:var(--text3);font-style:italic;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;border-radius:0">Visto con '+esc(n.personas)+'</span>':'')
     +'<button class="btn btn-s" title="'+(hecha?'Volver a pendiente':'Marcar como hecha')+'" onclick="toggleNotaHecha(\''+n.id+'\')" style="'+(hecha?'background:var(--green);color:#fff':'background:var(--gray-ll)!important;color:#334155')+'">✓</button>'
-    +'<button class="btn btn-s nota-mas" title="Más: editar, fijar, alerta, responsable, visita, calendario, compartir, eliminar" onclick="_notaMenu(\''+n.id+'\')">⋯</button>'
+    +'<button class="btn btn-s" title="Editar la nota" onclick="abrirNota(\''+n.id+'\')" style="background:var(--gray-ll)!important;color:#334155">✏️</button>'
+    +'<button class="btn btn-s nota-mas" title="Más: fijar, alerta, responsable, visita, calendario, compartir, eliminar" onclick="_notaMenu(\''+n.id+'\')">⋯</button>'
     +'</div></div>';
 }
 // Ícono de compartir con colaborador (nodos), en el tamaño que haga falta
@@ -11642,8 +11643,11 @@ function abrirDibujoNota(destino){
     // Dos capas: abajo el fondo (blanco, cuadrícula o foto), arriba lo dibujado.
     // La goma sólo borra la capa de arriba: la foto no se toca.
     +'<div id="dib_box" style="position:relative;width:100%;flex:1 1 auto;min-height:0;border:1px solid var(--brd);border-radius:8px;overflow:hidden;background:#fff">'
+    +'<div id="dib_zl" style="position:absolute;inset:0;transform-origin:0 0">'
     +'<canvas id="dib_bg" style="position:absolute;inset:0;width:100%;height:100%;display:block"></canvas>'
-    +'<canvas id="dib_cv" style="position:absolute;inset:0;width:100%;height:100%;touch-action:none;display:block"></canvas>'
+    +'<img id="dib_hi" alt="" style="display:none;position:absolute;pointer-events:none">'
+    +'<canvas id="dib_cv" style="position:absolute;inset:0;width:100%;height:100%;touch-action:none;display:block"></canvas></div>'
+    +'<button id="dib_zr" onclick="_dibZoomReset()" style="display:none;position:absolute;top:6px;left:50%;transform:translateX(-50%);z-index:5;border:none;border-radius:14px;padding:5px 12px;background:rgba(0,0,0,.6);color:#fff;font-size:13px;font-weight:700;cursor:pointer"></button>'
     // Emojis: flotan sobre el pie de la foto (no la empujan hacia abajo), con 4 grupos y se desliza de costado
     +'<div id="dib_emo" style="display:none;position:absolute;left:4px;right:4px;bottom:4px;z-index:4;background:rgba(255,255,255,.96);border-radius:10px;box-shadow:0 2px 10px #0004;padding:4px">'
     +'<div style="display:flex;gap:4px;margin-bottom:2px">'+_DIB_EMOS.map(function(g,i){return '<button class="dib-emo-g" onclick="_dibEmoGrupo('+i+')" style="flex:1;border:none;border-radius:8px;padding:3px 0;font-size:12px;font-weight:700;cursor:pointer;background:'+(i===0?'#fde68a':'#f1f5f9')+'">'+g.t+'</button>';}).join('')+'</div>'
@@ -11653,26 +11657,76 @@ function abrirDibujoNota(destino){
       +'<button class="btn btn-sec btn-s" title="Dictar el comentario" style="font-size:17px" onclick="dictarNota(\'dib_cap\',this)">🎤</button></div>'
       +(destino.reemplazo==null?'<div class="flex gap-6 mt-8"><button class="btn btn-sec" style="flex:2;justify-content:center" onclick="_dibSacarOtra()" title="Guarda esta y abre la cámara de nuevo">📷 Guardar y sacar otra</button>'
         +'<button class="btn btn-sec" style="flex:1;justify-content:center" onclick="_dibAgregarVarias()" title="Sumar varias fotos de la galería de una vez">🖼️ Varias</button></div>':'')
-      +'<div class="flex gap-6 mt-6"><button class="btn btn-sec" style="flex:1" onclick="_dibDescartarNueva()">'+(destino.reemplazo!=null?'Cancelar':'Descartar')+'</button>'
-      +'<button class="btn" id="dib_guardar_btn" style="flex:2;background:'+MC.notas+';color:#fff" onclick="_dibGuardar()">'+I.save+' Guardar'+(destino.i+1<destino.cola.length?' y seguir':'')+'</button></div>':'')
+      +'<div class="flex gap-6 mt-8" style="margin-bottom:10px"><button class="btn btn-sec" style="flex:1;min-height:52px;justify-content:center;font-size:15px" onclick="_dibDescartarNueva()">'+(destino.reemplazo!=null?'Cancelar':'Descartar')+'</button>'
+      +'<button class="btn" id="dib_guardar_btn" style="flex:2;min-height:52px;justify-content:center;font-size:17px;font-weight:800;background:'+MC.notas+';color:#fff" onclick="_dibGuardar()">'+I.save+' Guardar'+(destino.i+1<destino.cola.length?' y seguir':'')+'</button></div>':'')
     +'</div>';
   document.body.appendChild(d);
   var cv=document.getElementById('dib_cv'),bg=document.getElementById('dib_bg');
-  window._dib={cv:cv,ctx:cv.getContext('2d'),bg:bg,bx:bg.getContext('2d'),w:0,h:0,color:cols[0],ancho:4,goma:false,hist:[],fondo:null};
+  window._dib={cv:cv,ctx:cv.getContext('2d'),bg:bg,bx:bg.getContext('2d'),w:0,h:0,color:cols[0],ancho:4,goma:false,hist:[],fondo:null,zoom:{z:1,tx:0,ty:0}};
   _dibAjustar();
   // La ventana tarda un instante en aparecer: se vuelve a medir cuando ya se ve
   requestAnimationFrame(function(){_dibAjustar();});setTimeout(_dibAjustar,250);
   window.onresize=function(){if(document.getElementById('dib_cv'))_dibAjustar();};
-  var dib=false,ult=null;
-  var pos=function(ev){var b=cv.getBoundingClientRect();return {x:ev.clientX-b.left,y:ev.clientY-b.top};};
+  // Con dos dedos se agranda y se mueve la foto (no dibuja); con uno se marca.
+  // Si el primer dedo ya había empezado una raya, se borra al apoyar el segundo.
+  var dib=false,ult=null,ptrs={},gest=null,box=document.getElementById('dib_box');
+  var pos=function(ev){var b=box.getBoundingClientRect(),Z=window._dib.zoom;return {x:(ev.clientX-b.left-Z.tx)/Z.z,y:(ev.clientY-b.top-Z.ty)/Z.z};};
   var modo=function(ctx){ctx.globalCompositeOperation=window._dib.goma?'destination-out':'source-over';};
-  cv.onpointerdown=function(ev){ev.preventDefault();_dibAjustar();
+  cv.onpointerdown=function(ev){ev.preventDefault();
+    ptrs[ev.pointerId]={x:ev.clientX,y:ev.clientY};
+    if(Object.keys(ptrs).length>=2){
+      var D4=window._dib;
+      if(D4.emoArr){D4.ctx.putImageData(D4.emoArr.base,0,0);D4.emoArr=null;D4.hist.pop();}
+      else if(dib){var im=D4.hist.pop();if(im)D4.ctx.putImageData(im.ink,0,0);}
+      dib=false;D4.ctx.globalCompositeOperation='source-over';
+      try{cv.setPointerCapture(ev.pointerId);}catch(_){}
+      gest=_dibGestIni(ptrs);return;
+    }
+    if(gest)return;
+    _dibAjustar();
     // Emoji: aparece donde se toca y, sin soltar, se arrastra hasta su lugar
     if(window._dib.emoji){var D3=window._dib;try{cv.setPointerCapture(ev.pointerId);}catch(_){}_dibSnap();D3.emoArr={base:D3.ctx.getImageData(0,0,cv.width,cv.height)};_dibEmoPintar(pos(ev));D3.trazos=true;return;}
-    try{cv.setPointerCapture(ev.pointerId);}catch(_){}_dibSnap();dib=true;window._dib.trazos=true;ult=pos(ev);var D2=window._dib,ctx=D2.ctx;modo(ctx);ctx.beginPath();ctx.fillStyle=D2.goma?'#000':D2.color;ctx.arc(ult.x,ult.y,(D2.goma?D2.ancho*3:D2.ancho)/2,0,Math.PI*2);ctx.fill();};
-  cv.onpointermove=function(ev){if(window._dib.emoArr){_dibEmoPintar(pos(ev));return;}if(!dib)return;var p=pos(ev),D2=window._dib,ctx=D2.ctx;modo(ctx);ctx.strokeStyle=D2.goma?'#000':D2.color;ctx.lineWidth=D2.goma?D2.ancho*3:D2.ancho*(ev.pressure&&ev.pointerType==='pen'?(0.5+ev.pressure):1);ctx.beginPath();ctx.moveTo(ult.x,ult.y);ctx.lineTo(p.x,p.y);ctx.stroke();ult=p;};
-  cv.onpointerup=cv.onpointercancel=function(){dib=false;if(window._dib)window._dib.emoArr=null;var c=window._dib&&window._dib.ctx;if(c)c.globalCompositeOperation='source-over';};
+    try{cv.setPointerCapture(ev.pointerId);}catch(_){}_dibSnap();dib=true;window._dib.trazos=true;ult=pos(ev);var D2=window._dib,ctx=D2.ctx;modo(ctx);ctx.beginPath();ctx.fillStyle=D2.goma?'#000':D2.color;ctx.arc(ult.x,ult.y,(D2.goma?D2.ancho*3:D2.ancho)/2/D2.zoom.z,0,Math.PI*2);ctx.fill();};
+  cv.onpointermove=function(ev){
+    if(ptrs[ev.pointerId])ptrs[ev.pointerId]={x:ev.clientX,y:ev.clientY};
+    if(gest){_dibGestMover(gest,ptrs);return;}
+    if(window._dib.emoArr){_dibEmoPintar(pos(ev));return;}if(!dib)return;var p=pos(ev),D2=window._dib,ctx=D2.ctx;modo(ctx);ctx.strokeStyle=D2.goma?'#000':D2.color;ctx.lineWidth=(D2.goma?D2.ancho*3:D2.ancho*(ev.pressure&&ev.pointerType==='pen'?(0.5+ev.pressure):1))/D2.zoom.z;ctx.beginPath();ctx.moveTo(ult.x,ult.y);ctx.lineTo(p.x,p.y);ctx.stroke();ult=p;};
+  cv.onpointerup=cv.onpointercancel=function(ev){
+    delete ptrs[ev.pointerId];
+    if(gest){if(!Object.keys(ptrs).length)gest=null;return;}
+    dib=false;if(window._dib)window._dib.emoArr=null;var c=window._dib&&window._dib.ctx;if(c)c.globalCompositeOperation='source-over';};
 }
+// ── Zoom del editor: pellizcar para agrandar, arrastrar con dos dedos ──
+// Al agrandar, encima del fondo se pone la foto original (más nítida que el lienzo)
+function _dibGestIni(ptrs){
+  var p=Object.values(ptrs),Z=window._dib.zoom,b=document.getElementById('dib_box').getBoundingClientRect();
+  return {d:Math.hypot(p[0].x-p[1].x,p[0].y-p[1].y)||1,mx:(p[0].x+p[1].x)/2-b.left,my:(p[0].y+p[1].y)/2-b.top,z:Z.z,tx:Z.tx,ty:Z.ty};
+}
+function _dibGestMover(g,ptrs){
+  var p=Object.values(ptrs);if(p.length<2)return;
+  var b=document.getElementById('dib_box').getBoundingClientRect();
+  var mx=(p[0].x+p[1].x)/2-b.left,my=(p[0].y+p[1].y)/2-b.top;
+  var nz=Math.max(1,Math.min(6,g.z*Math.hypot(p[0].x-p[1].x,p[0].y-p[1].y)/g.d));
+  var lx=(g.mx-g.tx)/g.z,ly=(g.my-g.ty)/g.z;
+  _dibZoomPoner(nz,mx-lx*nz,my-ly*nz);
+}
+function _dibZoomPoner(z,tx,ty){
+  var D2=window._dib;if(!D2||!D2.zoom)return;var Z=D2.zoom;
+  if(z<=1.02){z=1;tx=0;ty=0;}
+  tx=Math.min(0,Math.max(D2.w-D2.w*z,tx));ty=Math.min(0,Math.max(D2.h-D2.h*z,ty));
+  Z.z=z;Z.tx=tx;Z.ty=ty;
+  var l=document.getElementById('dib_zl');if(l)l.style.transform=z>1?'translate('+tx+'px,'+ty+'px) scale('+z+')':'';
+  var r=document.getElementById('dib_zr');if(r){r.style.display=z>1?'':'none';r.textContent='🔍 '+(Math.round(z*10)/10).toString().replace('.',',')+'× · volver a ver entera';}
+  _dibHiRes();
+}
+function _dibHiRes(){
+  var D2=window._dib,im=document.getElementById('dib_hi');if(!D2||!im)return;
+  if(D2.zoom&&D2.zoom.z>1.2&&D2.foto&&D2.fotoImg){
+    if(im.getAttribute('src')!==D2.fotoImg.src)im.src=D2.fotoImg.src;
+    var f=D2.foto;im.style.cssText='position:absolute;pointer-events:none;display:block;left:'+f.x+'px;top:'+f.y+'px;width:'+f.w+'px;height:'+f.h+'px';
+  }else im.style.display='none';
+}
+function _dibZoomReset(){if(window._dib&&window._dib.zoom)_dibZoomPoner(1,0,0);}
 // ── Girar, recortar, emojis y tamaño (como en la galería del teléfono) ──
 // Girar y recortar «hornean» lo dibujado en la foto; Deshacer vuelve atrás.
 var _DIB_EMOS=[
@@ -11718,7 +11772,7 @@ function _dibNuevaFoto(canvas){
   img.onload=function(){D2.fotoImg=img;D2.ctx.clearRect(0,0,D2.w,D2.h);_dibPintarFondo(null,false,true);D2.trazos=true;};
   img.src=canvas.toDataURL('image/jpeg',0.92);
 }
-function _dibGirar(){
+function _dibGirar(){_dibZoomReset();
   if(!_dibHayFoto())return;_dibCropCerrar();
   _dibGeoSnap();
   var k=_dibLienzo(),r=document.createElement('canvas');r.width=k.height;r.height=k.width;
@@ -11726,7 +11780,7 @@ function _dibGirar(){
   _dibNuevaFoto(r);
 }
 // Recortar: un recuadro con 4 esquinas que se arrastran; adentro se mueve entero
-function _dibRecortar(){
+function _dibRecortar(){_dibZoomReset();
   if(!_dibHayFoto())return;
   var D2=window._dib,f=D2.foto,box=document.getElementById('dib_box');if(!box)return;
   _dibCropCerrar();_dibSet({emoji:null});
@@ -11774,6 +11828,7 @@ function _dibAjustar(){
   var cv=D2.cv,w=cv.clientWidth,h=cv.clientHeight;
   if(w<50||h<50){w=Math.min(window.innerWidth*0.92,880);h=window.innerHeight*0.62;}
   if(Math.abs(w-D2.w)<2&&Math.abs(h-D2.h)<2)return;
+  _dibZoomReset();
   var dpr=Math.min(window.devicePixelRatio||1,2);
   var copia=function(c){if(!D2.w)return null;var k=document.createElement('canvas');k.width=c.width;k.height=c.height;k.getContext('2d').drawImage(c,0,0);return k;};
   var pInk=copia(cv),pBg=copia(D2.bg);
@@ -11924,10 +11979,11 @@ function _camZoomPoner(z){
   _camZoomPintar();
 }
 // Lo que muestra el botón: con lente gran angular elegida, se cuenta como 0,5×
-function _camZoomVisto(){return _raf.lente==='ultra'?0.5*_raf.z:_raf.z;}
+function _camZoomVisto(){return _raf.lente==='ultra'?((_raf.lentes&&_raf.lentes.ultraVer)||0.5)*_raf.z:_raf.z;}
 function _camChips(){
+  var L=_raf.lentes||{},dos=!!(L.ultra&&L.normal);
+  if(dos)return [{l:'ultra',z:1,ver:L.ultraVer||0.5},{l:'normal',z:1},{l:'normal',z:2},{l:'normal',z:3}];
   if(_raf.hw){var a=[];if(_raf.hw.min<0.95)a.push({z:_raf.hw.min});[1,2,3].forEach(function(z){if(z>=_raf.hw.min-0.01&&z<=_raf.hw.max+0.01)a.push({z:z});});return a;}
-  if(_raf.lentes&&_raf.lentes.ultra&&_raf.lentes.normal)return [{l:'ultra',z:1,ver:0.5},{l:'normal',z:1},{l:'normal',z:2},{l:'normal',z:3}];
   return [{z:1},{z:2},{z:3}];
 }
 function _camFmt(x){return (Math.round(x*10)/10).toString().replace('.',',')+'×';}
@@ -11945,6 +12001,12 @@ function _camZoomPintar(){
 }
 async function _camChip(i){
   if(!_raf)return;var c=_camChips()[i];if(!c)return;
+  var L=_raf.lentes||{};
+  // Android no dice cuál es la gran angular: si la que se probó no era, otro toque prueba la siguiente
+  if(c.l==='ultra'&&_raf.lente==='ultra'&&L.adivina&&L.otras.length>1){
+    L.otraI=((L.otraI||0)+1)%L.otras.length;L.ultra=L.otras[L.otraI];await _camLente('ultra');
+    toast('Otra lente ('+(L.otraI+1)+' de '+L.otras.length+')','#2563eb',1500);return;
+  }
   if(c.l&&c.l!==_raf.lente){await _camLente(c.l);}
   _camZoomPoner(c.z);
 }
@@ -11957,20 +12019,27 @@ function _camPellizco(){
 }
 // Lentes traseras que el navegador muestra por nombre (iPhone: "ultra gran angular"
 // y la común). Se arranca en la común, que no deforma.
+// En Android las lentes se llaman "camera2 0, facing back", "camera2 2, …": la 0
+// es la principal y la gran angular es otra de las traseras (se prueba con 0,6×).
 async function _camLentes(){
-  if(!_raf||_raf.hw)return;
+  if(!_raf)return;
   try{
+    var tr=_raf.st.getVideoTracks()[0]||{},act=tr.label||'',actId=(tr.getSettings&&tr.getSettings().deviceId)||'';
     var ds=(await navigator.mediaDevices.enumerateDevices()).filter(function(d){return d.kind==='videoinput'&&/back|rear|tras|posterior|environment/i.test(d.label||'');});
-    var L={};
+    var L={otras:[]};
     ds.forEach(function(d){var n=d.label||'';
-      if(/ultra/i.test(n)){if(!L.ultra)L.ultra=d.deviceId;}
+      if(/ultra/i.test(n)){if(!L.ultra){L.ultra=d.deviceId;L.ultraVer=0.5;}}
       else if(/tele|dual|triple|doble/i.test(n)){}
-      else if(!L.normal)L.normal=d.deviceId;});
+      else if(!L.normal&&(/camera2? 0\b/i.test(n)||!/camera2? \d/i.test(n)))L.normal=d.deviceId;
+      else L.otras.push(d.deviceId);});
+    if(!L.normal&&actId&&!/ultra|dual|triple|doble/i.test(act))L.normal=actId;
+    L.otras=L.otras.filter(function(id){return id!==L.normal;});
+    if(!L.ultra&&L.normal&&L.otras.length){L.ultra=L.otras[0];L.ultraVer=0.6;L.adivina=true;L.otraI=0;}
     if(!_raf)return;
     _raf.lentes=L;
-    var actual=(_raf.st.getVideoTracks()[0]||{}).label||'';
-    _raf.lente=/ultra/i.test(actual)?'ultra':'normal';
-    if(L.ultra&&L.normal&&/ultra|dual|triple|doble/i.test(actual))await _camLente('normal');
+    _raf.lente=(L.ultra&&actId===L.ultra)||/ultra/i.test(act)?'ultra':'normal';
+    // Se arranca en la principal, que no deforma
+    if(L.ultra&&L.normal&&actId!==L.normal)await _camLente('normal');
   }catch(_){}
   _camZoomPintar();
 }
@@ -11986,9 +12055,9 @@ async function _camLente(cual){
   }
   if(!_raf){if(nuevo)nuevo.getTracks().forEach(function(t){t.stop();});return;}
   if(!nuevo)return;
-  _raf.st=nuevo;_raf.lente=cual;_raf.z=1;
+  _raf.st=nuevo;_raf.lente=cual;
   var v=document.getElementById('raf_v');if(v){v.srcObject=nuevo;try{await v.play();}catch(_){}}
-  _camZoomPintar();
+  _camZoomIni();
 }
 function _rafSacar(){
   if(!_raf)return;
