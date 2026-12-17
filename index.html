@@ -17395,7 +17395,7 @@ function _rendirPdfHtml(pid){
 // Economía: un solo renglón "Pendientes" (a rendir, a favor del propietario,
 // a reintegrar). Tocándolo se abre el detalle de siempre, con sus botones.
 function _ecoPendientes(){
-  var det=_anticipoResumen()+_reintegroResumen();
+  var det=_reintegroResumen()+_anticipoResumen();
   var eco=pf('economia');
   var nRend=eco.filter(function(e){return e.rendir&&e.rendir.estado!=='rendido';}).length;
   var ants=eco.filter(function(e){return e.tipo==='ingreso'&&e.anticipo&&e.anticipoEstado!=='cerrado';}).map(function(a){return _anticipoCuenta(a).dif;});
@@ -17427,9 +17427,8 @@ function _ecoPendientes(){
   return '<div class="card mb-12" id="eco_pend_card" style="padding:9px 12px;overflow:hidden">'
     +'<div class="flex justify-between items-center gap-8"'+(tog?' onclick="'+tog+'" style="cursor:pointer;user-select:none"':'')+'>'
     +'<div class="txxs fw7 tc3" style="text-transform:uppercase;letter-spacing:.06em">⏳ Pendientes</div>'
-    +'<div class="flex items-center gap-8" style="flex:none"><button onclick="event.stopPropagation();nuevoSaldoFav()" title="El propietario te entregó plata por adelantado" style="border:1px solid '+_ANT.bd+';background:'+_ANT.fondo+';color:'+_ANT.col+';border-radius:9px;padding:3px 8px;font-size:12px;font-weight:800;cursor:pointer;white-space:nowrap">＋ Saldo a favor</button>'
-    +(det?'<span class="txxs tc3">'+(ab?'▲':'▼')+'</span>':'')+'</div></div>'
-    +'<div'+(tog?' onclick="'+tog+'" style="cursor:pointer;margin-top:5px"':' style="margin-top:5px"')+'><div class="flex gap-6 wrap">'+(chips.length?chips.join(''):'<span class="txxs tc3">Nada pendiente</span>')+'</div>'+desgHtml+'</div>'
+    +'<span class="txxs tc3">'+(ab?'▲':'▼')+'</span></div>'
+    +'<div'+(tog?' onclick="'+tog+'" style="cursor:pointer;margin-top:5px"':' style="margin-top:5px"')+'><div class="flex gap-6 wrap">'+(chips.length?chips.join(''):'<span class="txxs tc3">Nada pendiente · tocá para cargar un saldo a favor</span>')+'</div></div>'
     +neto
     +(ab&&det?'<div style="margin-top:10px">'+det.replace(/class="card mb-12"/g,'class="card mb-8"')+'</div>':'')
     +'</div>';
@@ -17687,11 +17686,26 @@ function diferenciaDevuelta(id){
   _devolverDif(e,pd);sv();render();
   toast('Anotado: diferencia devuelta','var(--green)',2500);
 }
+function _saldoFavCaja(){
+  var l=_saldoFavAbiertos().map(function(a){return {a:a,c:_anticipoCuenta(a)};}).filter(function(x){return x.c.dif>=0.01;});
+  var tot=l.reduce(function(s,x){return s+x.c.dif;},0);
+  return '<div class="card mb-12" style="border-left:5px solid #3b82f6;background:#eff6ff;padding:10px 12px">'
+    +'<div class="flex justify-between items-center gap-8" style="flex-wrap:wrap">'
+    +'<div style="min-width:0;flex:1"><div class="txxs fw7" style="color:#1d4ed8;text-transform:uppercase;letter-spacing:.8px">Saldo a favor</div>'
+    +'<div class="fw8" style="font-size:18px;color:#1d4ed8">$'+tot.toLocaleString('es-AR',{minimumFractionDigits:2,maximumFractionDigits:2})+'</div>'
+    +'<div class="txxs tc3">'+(l.length?l.length+' entrega'+(l.length>1?'s':'')+' del propietario, se descuenta con cada compra marcada PAGADO':'Plata que te entregó el propietario por adelantado')+'</div>'
+    +l.map(function(x){var para=String(x.a.concepto||'').replace(/^(Pago adelantado|Saldo a favor) — /,'');
+      return '<div onclick="event.stopPropagation();abrirAnticipo(\''+x.a.id+'\')" class="txxs" style="cursor:pointer;color:var(--text2);margin-top:3px">• '+_pesos2(x.c.rec)+(para?' para '+esc(para):'')+(x.a.detalle?' · '+esc(x.a.detalle):'')+(x.c.gast>=0.01?' · pagado '+_pesos2(x.c.gast)+' · <b style="color:#1d4ed8">quedan '+_pesos2(x.c.dif)+'</b>':'')+'</div>';}).join('')
+    +'</div>'
+    +'<button class="btn btn-s" style="background:#3b82f6;color:#fff;white-space:nowrap" onclick="event.stopPropagation();nuevoSaldoFav()">💵 Cargar saldo</button>'
+    +'</div></div>';
+}
 function _anticipoResumen(){
   var l=pf('economia').filter(function(e){return e.tipo==='ingreso'&&e.anticipo&&e.anticipoEstado!=='cerrado';});
   var rd=pf('economia').filter(function(e){return e.rendir&&e.rendir.estado==='rendido'&&Math.abs(_rendirPend(e))>=0.01;});
-  var ab=_rendirResumenAbiertos();
-  if(!l.length&&!rd.length)return ab;
+  var ab=_rendirResumenAbiertos()+_saldoFavCaja();
+  l=[];
+  if(!rd.length)return ab;
   var filas=l.map(function(a){return {a:a,c:_anticipoCuenta(a)};});
   var favor=filas.reduce(function(s,f){return s+Math.max(0,f.c.dif);},0)+rd.reduce(function(s,e){return s+Math.max(0,_rendirPend(e));},0);
   var deMas=filas.reduce(function(s,f){return s+Math.max(0,-f.c.dif);},0)+rd.reduce(function(s,e){return s+Math.max(0,-_rendirPend(e));},0);
