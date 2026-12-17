@@ -5386,6 +5386,7 @@ function render(){
   if(!D.user){renderAuth();return;}
   try{_indexarRegistros();}catch(_){}
   try{if(_propComentariosAuto())setTimeout(sv,0);}catch(_){}
+  _iconoGlobito();
   // Los avisos de cambios simultáneos que quedaron abiertos: queda lo de la app (lo más nuevo)
   if((D.conflictos||[]).some(function(c){return c&&c.estado==='nuevo';})){D.conflictos.forEach(function(c){if(c&&c.estado==='nuevo')c.estado='auto';});setTimeout(sv,0);}
   if(!S.proj){renderProjects();return;}
@@ -12045,7 +12046,8 @@ async function _camLentes(){
 }
 async function _camLente(cual){
   if(!_raf||!_raf.lentes||!_raf.lentes[cual])return;
-  var nuevo=null;
+  if(_raf.cambiando)return;_raf.cambiando=true;
+  var nuevo=null,frz=_camCongelar();
   try{
     try{_raf.st.getTracks().forEach(function(t){t.stop();});}catch(_){}
     nuevo=await navigator.mediaDevices.getUserMedia({audio:false,video:_camPide({deviceId:{exact:_raf.lentes[cual]}})});
@@ -12054,10 +12056,25 @@ async function _camLente(cual){
     toast('No pude cambiar de lente','var(--orange)',2500);
   }
   if(!_raf){if(nuevo)nuevo.getTracks().forEach(function(t){t.stop();});return;}
-  if(!nuevo)return;
+  _raf.cambiando=false;
+  if(!nuevo){if(frz)frz.remove();return;}
   _raf.st=nuevo;_raf.lente=cual;
   var v=document.getElementById('raf_v');if(v){v.srcObject=nuevo;try{await v.play();}catch(_){}}
   _camZoomIni();
+  // Se saca la imagen congelada recién cuando llega la primera imagen nueva
+  if(frz){var fuera=function(){frz.style.transition='opacity .15s';frz.style.opacity='0';setTimeout(function(){frz.remove();},160);};
+    if(v&&v.requestVideoFrameCallback)v.requestVideoFrameCallback(fuera);else setTimeout(fuera,120);setTimeout(fuera,1500);}
+}
+function _camCongelar(){
+  var v=document.getElementById('raf_v'),caja=document.getElementById('raf_caja');
+  if(!v||!caja||!v.videoWidth)return null;
+  try{
+    var c=document.createElement('canvas');c.width=v.videoWidth;c.height=v.videoHeight;
+    c.getContext('2d').drawImage(v,0,0);
+    c.style.cssText='position:absolute;inset:0;width:100%;height:100%;object-fit:cover;pointer-events:none;filter:blur(2px) brightness(.85);transform:'+(v.style.transform||'none')+';transform-origin:50% 50%';
+    var fl=document.getElementById('raf_flash');caja.insertBefore(c,fl||null);
+    return c;
+  }catch(_){return null;}
 }
 function _rafSacar(){
   if(!_raf)return;
@@ -18603,6 +18620,19 @@ function _bdjCuando(t){
   var ay=new Date();ay.setDate(ay.getDate()-1);
   if(dia===ay.getFullYear()+'-'+String(ay.getMonth()+1).padStart(2,'0')+'-'+String(ay.getDate()).padStart(2,'0'))return 'ayer';
   return fmts(t)||'';
+}
+// Número en el ícono de la app: lo que te toca en la Bandeja, sumando todas las obras
+var _globT=null,_globN=-1;
+function _iconoGlobito(){
+  if(!('setAppBadge' in navigator))return;
+  clearTimeout(_globT);
+  _globT=setTimeout(function(){
+    var n=0,ant=S.proj;
+    try{(D.projects||[]).forEach(function(p){S.proj=p.id;n+=_bdjTocaN();});}catch(_){}
+    finally{S.proj=ant;}
+    if(n===_globN)return;_globN=n;
+    try{if(n)navigator.setAppBadge(n).catch(function(){});else navigator.clearAppBadge().catch(function(){});}catch(_){}
+  },1500);
 }
 function _bdjTocaN(){
   var n=0;try{_bdjPersonas('').forEach(function(p){n+=p.toca.length+(p.nArch?1:0);});}catch(_){}
