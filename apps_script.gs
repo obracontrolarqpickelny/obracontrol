@@ -924,7 +924,7 @@ var SYNC_MODULOS = {
   visitas: '📋 Visitas', tareas: '✅ Tareas', materiales: '🧱 Materiales', alertas: '🔔 Alertas',
   checklist: '☑️ Checklist', documentos: '📁 Documentos', comentarios: '💬 Comentarios',
   colaboradores: '👥 Colaboradores', economia: '💰 Economia', imagenes: '🖼️ Imagenes',
-  notas: '📝 Notas', fotos: '📷 Fotos WhatsApp'
+  notas: '📝 Notas', fotos: '📷 Fotos WhatsApp', eliminados: '🗑️ Eliminado en la app'
 };
 
 function _syncHuella(k) {
@@ -974,6 +974,8 @@ function _syncPost(b) {
   if (!eq) return _json({ ok: false, sinPermiso: true, error: 'Este equipo no está vinculado.' });
   if (b.accion === 'sync_escribir') return _syncEscribir(b, eq);
   if (b.accion === 'sync_foto') return _syncFoto(b);
+  // Foto que se sacó y después se quitó: va a «Eliminado en la app» de su obra
+  if (b.accion === 'sync_foto_elim') { b.modulo = 'eliminados'; b.carpetaId = ''; return _syncFoto(b); }
   try {
     if (b.accion === 'sync_fw_listar') return _syncFwListar(b);
     if (b.accion === 'sync_fw_subir') return _syncFwSubir(b);

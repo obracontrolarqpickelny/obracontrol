@@ -1238,11 +1238,11 @@ async function _oaRevisarCambios(){
   }catch(e){console.warn('Revisión de Drive:',e);}
   finally{GD._oaMirando=false;}
 }
-async function _subirFotoScript(base64Data,fileName,folderId,pid,modulo){
-  if(!pid||!base64Data)return null;
+async function _subirFotoScript(base64Data,fileName,folderId,pid,modulo,accion){
+  if(!pid||!base64Data){GD._errFoto='obra';return null;}
   var m=String(base64Data).match(/^data:([^;,]+)/);
-  var j=await _eqApi('sync_foto',{pid:pid,carpetaId:folderId||'',modulo:modulo||'imagenes',nombre:fileName||('img_'+uid()+'.jpg'),mime:m?m[1]:'image/jpeg',b64:String(base64Data).replace(/^data:[^,]*,/,'')},120000);
-  if(!j||!j.ok||!j.driveId){console.warn('Foto por el script:',j&&j.error);return null;}
+  var j=await _eqApi(accion||'sync_foto',{pid:pid,carpetaId:folderId||'',modulo:modulo||'imagenes',nombre:fileName||('img_'+uid()+'.jpg'),mime:m?m[1]:'image/jpeg',b64:String(base64Data).replace(/^data:[^,]*,/,'')},120000);
+  if(!j||!j.ok||!j.driveId){console.warn('Foto por el script:',j&&j.error);GD._errFoto='script:'+((j&&j.error)||'sin respuesta');return null;}
   return {driveId:j.driveId,url:j.url,viewUrl:j.viewUrl,permisoOk:j.permisoOk!==false};
 }
 // Archivos sueltos en la raíz de SISTEMA_GESTION_OBRAS (necesitan Google)
@@ -2327,11 +2327,12 @@ function _fotoUsada(id){
   })||(S.notaAdj||[]).some(function(u){return String((u&&u.url)||u)===marca;});
 }
 async function uploadImageToDrive(base64Data, fileName, folderId, pid, modulo) {
+  GD._errFoto = '';
   const ok = await ensureAuth();
   if (!ok) {
-    if (!_eqOk()) return null;
+    if (!_eqOk()) { GD._errFoto = 'conexion'; return null; }
     try { return await _subirFotoScript(base64Data, fileName, folderId, pid, modulo); }
-    catch (e) { console.warn('Foto por el script:', e); return null; }
+    catch (e) { console.warn('Foto por el script:', e); GD._errFoto = 'script:' + ((e && e.message) || e); return null; }
   }
   try {
     let targetFolder = folderId || null;
@@ -2351,13 +2352,24 @@ async function uploadImageToDrive(base64Data, fileName, folderId, pid, modulo) {
     form.append('metadata', new Blob([JSON.stringify(meta)], { type: 'application/json' }));
     form.append('file', imgBlob);
 
+    // Una foto grande con mala señal tarda: 20 segundos no alcanzaban y se cortaba siempre
     const res = await fetchWithTimeout('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart', {
       method: 'POST',
       headers: { 'Authorization': 'Bearer ' + GD.accessToken },
       body: form,
-    });
-    const file = await res.json();
-    if (!file.id) return null;
+    }, 120000);
+    const file = await res.json().catch(function(){ return {}; });
+    if (!file.id) {
+      // La carpeta guardada ya no existe en Drive (se borró o se movió): se
+      // olvida y en la pasada siguiente se vuelve a buscar o crear
+      if (res.status === 404 && pid) {
+        delete GD.obraFolders[pid];
+        Object.keys(GD.moduleFolders).forEach(function(k){ if (k.indexOf(pid + '_') === 0) delete GD.moduleFolders[k]; });
+        if (!GD._reintCarp) { GD._reintCarp = true; GD._repetirSubida = true; }
+      }
+      GD._errFoto = 'drive:' + res.status + ' ' + ((file.error && file.error.message) || '');
+      return null;
+    }
 
     // Compartir como "cualquiera con el link". ESTO ES CRÍTICO: la URL de
     // thumbnail que se guarda abajo funciona igual para el dueño mientras esté
@@ -2376,6 +2388,7 @@ async function uploadImageToDrive(base64Data, fileName, folderId, pid, modulo) {
     };
   } catch(e) {
     console.error('Image upload failed:', e);
+    GD._errFoto = 'drive:' + ((e && e.message) || e);
     return null;
   }
 }
@@ -2399,33 +2412,58 @@ async function _processPendingImagesImpl() {
   const imagePending = pending.filter(p => p.type === 'image');
   if (!imagePending.length) return;
 
-  var _up=0,_fail=0,_sinObra=0;
+  var _up=0,_fail=0,_sinObra=0,_arregl=0;
+  // Cada foto que no sube queda con su motivo anotado (se ve en «Fotos sin subir»)
+  var _falla=async function(it,cod){it.err=String(cod||'error').slice(0,200);it.errT=nw();it.n=(it.n||0)+1;try{await idbPut('pending',it);}catch(_){}};
   for(var _i=0;_i<imagePending.length;_i++){
     var item=imagePending[_i];
     try{
       var imgRec=await idbGet('images',item.imageId);
-      if(!imgRec||imgRec.uploaded){await idbDelete('pending',item.id).catch(function(){});continue;}
+      if(!imgRec){await idbDelete('pending',item.id).catch(function(){});continue;}
+      if(imgRec.uploaded){
+        // Ya estaba en Drive pero el registro seguía con la marca: se completa
+        if(imgRec.driveUrl&&_fotoUsada(item.imageId)){try{replaceImageRef(D,item.imageId,imgRec.driveUrl);_registrarFotoDrive(item.imageId,imgRec.driveUrl,imgRec.driveId);_arregl++;}catch(_){}}
+        await idbDelete('pending',item.id).catch(function(){});continue;
+      }
       // La obra sale de la foto; si no la trae, de la nota o registro que la usa
       var _pidImg=imgRec.projectId||item.projectId||_obraDeFoto(item.imageId)||'';
       if(_pidImg&&!imgRec.projectId){imgRec.projectId=_pidImg;await idbPut('images',imgRec).catch(function(){});}
       // Foto que ya nadie usa (se quitó antes de guardar): igual se sube, a
       // "Eliminado en la app", así no queda colgada ni se pierde.
       var _usada=_fotoUsada(item.imageId);
+      // Recién sacada y todavía en un borrador (un chat sin enviar, un gasto sin
+      // guardar): se espera media hora antes de darla por quitada
+      if(!_usada&&item.ts&&Date.now()-new Date(item.ts).getTime()<1800000){await _falla(item,'huerfana');continue;}
       if(!_pidImg&&!_usada){
-        try{await ensureFolders('');imgRec.folderId=await findOrCreateFolder('🗑️ Eliminado en la app',GD.rootId);}catch(_){}
-        if(!imgRec.folderId){_sinObra++;continue;}
-      } else if(!_pidImg){_sinObra++;continue;}
+        imgRec.folderId=null;
+        if(GD.accessToken){try{await ensureFolders('');imgRec.folderId=await findOrCreateFolder('🗑️ Eliminado en la app',GD.rootId);}catch(_){}}
+        if(!imgRec.folderId){await _falla(item,'huerfana');continue;}
+      } else if(!_pidImg){_sinObra++;await _falla(item,'obra');continue;}
       else if(!_usada){if(GD.accessToken)try{imgRec.folderId=await carpetaObra(_pidImg,'eliminados');}catch(_){}}
-      else if(!imgRec.folderId){
-        // Cada foto a la carpeta de su módulo (las de Notas iban a Imagenes)
+      else if(!imgRec.folderId||(GD.accessToken&&!_carpetaEsDeObra(imgRec.folderId,_pidImg))){
+        // Cada foto a la carpeta de su módulo (las de Notas iban a Imagenes). También
+        // cuando la carpeta que tenía anotada ya no es de la obra (se borró o cambió)
         var _tb=_tblDeFoto(item.imageId),_md={notas:'notas',visitas:'visitas',economia:'economia',materiales:'materiales',matIngresos:'materiales',checklists:'checklist',documentos:'documentos',mensajesColab:'colaboradores'}[_tb];
         if(_md&&GD.accessToken){try{imgRec.folderId=await carpetaObra(_pidImg,_md);}catch(_){}}
       }
-      // Sin Google, la que ya nadie usa espera: va a "Eliminado en la app", que necesita Google
-      if(!_usada&&!GD.accessToken)continue;
       var _modFoto={notas:'notas',visitas:'visitas',economia:'economia',materiales:'materiales',matIngresos:'materiales',checklists:'checklist',documentos:'documentos',mensajesColab:'colaboradores'}[_tblDeFoto(item.imageId)]||'imagenes';
-      var result=await uploadImageToDrive(imgRec.data,imgRec.fileName,imgRec.folderId||null,_pidImg||null,_modFoto);
-      if(result){
+      var result=null;
+      if(!_usada&&!GD.accessToken){
+        // La que ya nadie usa (se sacó y después se quitó) va a «Eliminado en la app»
+        // de su obra. Sin Google sale por el script; si no se puede, espera sin
+        // contar como pendiente: antes dejaba el aviso de «faltan fotos» para siempre.
+        if(_eqOk()){try{result=await _subirFotoScript(imgRec.data,imgRec.fileName,null,_pidImg,'eliminados','sync_foto_elim');}catch(_){result=null;}}
+        if(!result){await _falla(item,'huerfana');continue;}
+      }
+      else result=await uploadImageToDrive(imgRec.data,imgRec.fileName,imgRec.folderId||null,_pidImg||null,_modFoto);
+      if(result&&!_usada){
+        imgRec.uploaded=true;imgRec.driveId=result.driveId;imgRec.driveUrl=result.url;
+        try{IMG_CACHE[item.imageId]=result.url;}catch(_){}
+        // Queda en el índice: si después aparece en algún registro, toma su link solo
+        try{_registrarFotoDrive(item.imageId,result.url,result.driveId);}catch(_){}
+        await idbPut('images',imgRec);await idbDelete('pending',item.id);
+      }
+      else if(result){
         // Un PDF u otro documento se guarda con el link al archivo (antes quedaba
         // el de la miniatura, y al descargar bajaba una imagen en vez del archivo)
         if(typeof imgRec.data==='string'&&imgRec.data.indexOf('data:image')!==0&&result.viewUrl)result.url=result.viewUrl;
@@ -2461,9 +2499,10 @@ async function _processPendingImagesImpl() {
         try{IMG_CACHE[item.imageId]=_newUrl;}catch(_){} // liberar el base64 de memoria
         imgRec.uploaded=true;imgRec.driveId=result.driveId;imgRec.driveUrl=_newUrl;
         await idbPut('images',imgRec);await idbDelete('pending',item.id);_up++;
-      } else _fail++;
-    }catch(e){console.warn('pending upload failed:',item.imageId,e);_fail++;}
+      } else {_fail++;await _falla(item,GD._errFoto||'error');}
+    }catch(e){console.warn('pending upload failed:',item.imageId,e);_fail++;await _falla(item,'error:'+((e&&e.message)||e));}
   }
+  if(_arregl>0&&!_up){try{sv();}catch(_){}}
   if(_up>0){saveToDrive();toast(_up+' foto(s) subidas a Drive ✓','var(--green)',2500);}
   if(_sinObra>0&&!GD._avisoSinObra){GD._avisoSinObra=true;toast(_sinObra+' foto(s) sin obra asignada: quedan guardadas en este dispositivo, no se subieron para no mandarlas a una carpeta equivocada','var(--orange)',7000);}
   updatePendingBadge().catch(function(){});
@@ -2777,7 +2816,7 @@ async function updatePendingBadge() {
   if (!GD.idbReady) return;
   try {
     const pending = await idbGetAll('pending');
-    const imgPending = (pending || []).filter(p => p.type === 'image').length;
+    const imgPending = (pending || []).filter(p => p.type === 'image' && p.err !== 'huerfana').length;
     if ((GD._fotosPend || 0) !== imgPending) {
       GD._fotosPend = imgPending;
       if (GD._syncEst === 'ok' || GD._syncEst === 'fotos') { updateSyncIndicator('ok'); return; }
@@ -5122,8 +5161,69 @@ function verFotosEnEspera(){
     h+='<div class="ts fw7 mt-12">En otro equipo ('+otro.length+')</div><div class="txxs mb-6" style="color:#92400e">No se pueden ver desde acá: quedaron en '+esc(Object.keys(eq).map(function(k){return k+' ('+eq[k]+')';}).join(', '))+'. Se suben solas cuando se abre la app en ese equipo con internet.</div>'
       +otro.map(function(f){return '<div style="display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid var(--gray-ll)"><span style="font-size:18px">📷</span><div class="txxs flex-1">'+origen(f)+'</div><button class="btn btn-g btn-s" style="color:var(--red)" onclick="_feDescartar(\''+esc(f.fotoId)+'\')">✕ Descartar</button></div>';}).join('');
   }
-  d.innerHTML=h+'</div>';
+  d.innerHTML=h+'<div id="fe_motivos"></div></div>';
   document.body.appendChild(d);
+  _feMotivos();
+}
+// Por qué no subió cada foto de la cola de este equipo (todas las obras), en palabras simples
+function _feMotivoTxt(err){
+  var e=String(err||'');
+  if(e==='huerfana')return 'quit';
+  if(!e)return 'Todavía no se intentó subir. Tocá «Reintentar ahora».';
+  if(e==='conexion')return 'Este equipo no está conectado a Drive. Tocá «Conectar con Google y subir».';
+  if(e==='obra')return 'No se sabe de qué obra son. Quedan guardadas en este equipo.';
+  if(/no tiene carpeta/i.test(e))return 'La obra todavía no tiene su carpeta en Drive. Tocá «Conectar con Google y subir» una vez y se crea sola.';
+  if(/timeout|tiempo|abort/i.test(e))return 'La conexión se cortó antes de terminar (señal débil). Se reintenta sola; con wifi sube más rápido.';
+  if(/quota|storage|almacenamiento/i.test(e))return 'Drive no tiene más espacio. Hay que liberar lugar en Google Drive.';
+  if(/no está vinculado|sin vincular|sinPermiso/i.test(e))return 'Este equipo dejó de estar vinculado. Tocá «Conectar con Google y subir».';
+  if(/Failed to fetch|NetworkError|Load failed/i.test(e))return 'No había internet en ese momento. Se reintenta sola.';
+  return 'Drive respondió: '+e.replace(/^(script|drive|error):/,'').trim().slice(0,140);
+}
+async function _feMotivos(){
+  var c=document.getElementById('fe_motivos');if(!c||!GD.idbReady)return;
+  var pend=[];try{pend=((await idbGetAll('pending'))||[]).filter(function(p){return p.type==='image';});}catch(_){}
+  c=document.getElementById('fe_motivos');if(!c)return;
+  if(!pend.length){c.innerHTML='';return;}
+  var quit=pend.filter(function(p){return p.err==='huerfana';}),resto=pend.filter(function(p){return p.err!=='huerfana';});
+  var h='<div style="border-top:1px solid var(--gray-ll);margin-top:14px;padding-top:12px"><div class="ts fw7 mb-6">En la cola de este equipo: '+pend.length+' (todas las obras)</div>';
+  if(resto.length){
+    var gr={};resto.forEach(function(p){var t=_feMotivoTxt(p.err);(gr[t]=gr[t]||[]).push(p);});
+    Object.keys(gr).forEach(function(t){
+      var obras={};gr[t].forEach(function(p){var n=_nombreObra(p.projectId||_obraDeFoto(p.imageId));obras[n]=(obras[n]||0)+1;});
+      h+='<div style="background:#fffbeb;border:1px solid #fcd34d;border-radius:10px;padding:9px 11px;margin-bottom:8px"><div class="ts fw7" style="color:#92400e">'+gr[t].length+' foto'+(gr[t].length>1?'s':'')+' sin subir</div>'
+        +'<div class="txs" style="color:#78350f;margin-top:2px;line-height:1.4">'+esc(t)+'</div>'
+        +'<div class="txxs tc3" style="margin-top:3px">'+esc(Object.keys(obras).map(function(n){return n+' ('+obras[n]+')';}).join(' · '))+'</div></div>';
+    });
+    h+='<button class="btn btn-w mb-6" style="min-height:46px;font-size:15px;font-weight:800;background:var(--green);color:#fff;justify-content:center" onclick="_feReintentar()">↻ Reintentar ahora</button>'
+      +'<button class="btn btn-w btn-sec mb-8" style="justify-content:center" onclick="_feReintentar(true)">Conectar con Google y subir</button>';
+  }
+  if(quit.length){
+    h+='<div style="background:var(--gray-ll);border-radius:10px;padding:9px 11px;margin-bottom:8px"><div class="ts fw7">'+quit.length+' foto'+(quit.length>1?'s':'')+' que sacaste y después quitaste</div>'
+      +'<div class="txs tc3" style="margin-top:2px;line-height:1.4">No están en ninguna nota ni registro, así que no falta nada en la obra. Se guardan solas en «Eliminado en la app» cuando haya conexión con Google. No cuentan como pendientes.</div>'
+      +'<button class="btn btn-g btn-s mt-6" style="color:var(--red)" onclick="_feSoltarQuitadas()">Sacarlas de la cola</button></div>';
+  }
+  c.innerHTML=h+'</div>';
+}
+async function _feReintentar(conGoogle){
+  if(conGoogle&&!await _eqConGoogle()){toast('No pude conectarme con Drive','var(--red)',3500);return;}
+  toast('Subiendo fotos…','var(--pri)',2500);
+  GD._reintCarp=false;
+  try{await processPendingImages();}catch(_){}
+  await updatePendingBadge().catch(function(){});
+  render();
+  if(document.getElementById('fotosEspM'))verFotosEnEspera();
+  var n=GD._fotosPend||0;
+  toast(n?'Quedan '+n+' sin subir: abajo dice por qué':'Fotos subidas ✓',n?'var(--orange)':'var(--green)',3500);
+}
+// Las que ya no usa ningún registro salen de la cola (la imagen queda guardada en el equipo)
+async function _feSoltarQuitadas(){
+  if(!confirm('¿Sacarlas de la cola? No se van a subir a Drive. No afecta a ninguna nota ni registro.'))return;
+  try{var pend=((await idbGetAll('pending'))||[]).filter(function(p){return p.type==='image'&&p.err==='huerfana';});
+    for(var i=0;i<pend.length;i++){if(!_fotoUsada(pend[i].imageId))await idbDelete('pending',pend[i].id).catch(function(){});}
+  }catch(_){}
+  await updatePendingBadge().catch(function(){});
+  if(document.getElementById('fotosEspM'))verFotosEnEspera();
+  toast('Listo ✓','var(--green)',1800);
 }
 function _feGrande(id){
   var u=IMG_CACHE[id];if(!u)return;
@@ -6039,6 +6139,7 @@ function showDrivePanel() {
     '<div style="font-size:12px;color:'+stColor+';font-weight:600;margin-bottom:3px">'+stLabel+'</div>' +
     '<div style="font-size:10px;color:var(--text3);margin-bottom:4px">'+ts+'</div>' +
     '<div onclick="abrirRespaldos()" style="cursor:pointer;font-size:11px;background:#f0fdf4;border:1px solid #bbf7d0;color:#166534;border-radius:8px;padding:7px 9px;margin:6px 0 10px;display:flex;align-items:center;gap:6px"><span id="respUlt" style="flex:1">💾 Buscando la última copia…</span><span style="font-weight:600">Ver ›</span></div>' +
+    ((GD._fotosPend||0) ? '<button class="btn btn-s" style="width:100%;margin-bottom:10px;background:#fffbeb;color:#92400e;border:1px solid #fcd34d;white-space:normal;line-height:1.3" onclick="document.getElementById(\'drvPanel\').remove();verFotosEnEspera()">📸 Ver por qué faltan ' + GD._fotosPend + ' foto(s) y subirlas</button>' : '') +
     _cfBtn + _eqTarjetaHtml() + (GD.accessToken ? '<button class="btn btn-s" style="width:100%;margin-bottom:6px;background:#ecfdf5;color:#047857;border:1px solid #a7f3d0" onclick="verificarSincronizacion()">🔍 Verificar que todo esté en Drive</button>' : '') + saveBtn +
 
     '<button class="btn btn-s btn-sec" style="width:100%;font-size:11px;margin-bottom:10px" onclick="configureSyncOAuth()">' + (GD.accessToken ? '✓ Google conectado · reconectar' : 'Conectar con Google') + '</button>' +
