@@ -18634,6 +18634,48 @@ function _iconoGlobito(){
     try{if(n)navigator.setAppBadge(n).catch(function(){});else navigator.clearAppBadge().catch(function(){});}catch(_){}
   },1500);
 }
+// ── Avisos para el arquitecto con la app cerrada ──
+// Se anota este teléfono en el servidor (token '_arq'). Cuando un colaborador
+// o el propietario manda algo, llega un aviso: en Android prende el punto del
+// ícono; en iPhone y la compu, además, el número.
+var _pushArqHecho=false;
+function _avisosArqHtml(){
+  try{
+    if(!SYNC.apiUrl||!SYNC.apiSecret||!('Notification' in window)||!('PushManager' in window))return '';
+    if(Notification.permission!=='default'||localStorage.getItem('oc_avisos_arq_no'))return '';
+    var b='border:none;border-radius:8px;padding:7px 12px;font-size:13px;font-weight:800;cursor:pointer;';
+    return '<div style="background:#eff6ff;border:1px solid #bfdbfe;border-radius:12px;padding:10px 12px;margin-bottom:10px;font-size:14px;line-height:1.45">🔔 ¿Querés que el ícono te avise cuando te escriben, aunque la app esté cerrada?'
+      +'<div style="display:flex;justify-content:flex-end;gap:6px;margin-top:6px"><button onclick="localStorage.setItem(\'oc_avisos_arq_no\',\'1\');render()" style="'+b+'background:none;color:#64748b">Ahora no</button>'
+      +'<button onclick="_avisosArqActivar()" style="'+b+'background:#2563eb;color:#fff">Activar avisos</button></div></div>';
+  }catch(_){return '';}
+}
+function _avisosArqActivar(){
+  try{Notification.requestPermission().then(function(p){render();if(p==='granted'){_pushArqHecho=false;_pushArqSuscribir(true);}else toast('Los avisos quedaron bloqueados en este teléfono','var(--orange)',3000);});}catch(_){}
+}
+async function _pushArqSuscribir(aviso){
+  try{
+    if(_pushArqHecho||!SYNC.apiUrl||!SYNC.apiSecret||!('serviceWorker' in navigator)||!('PushManager' in window)||!('Notification' in window)||Notification.permission!=='granted')return;
+    _pushArqHecho=true;
+    var db=await _foDB();
+    await new Promise(function(ok){try{var tx=db.transaction('meta','readwrite');tx.objectStore('meta').put({url:location.href.split('?')[0].split('#')[0]},'pushArq');tx.oncomplete=function(){db.close();ok();};tx.onerror=function(){ok();};}catch(_){ok();}});
+    var reg=await navigator.serviceWorker.ready;
+    var sub=await reg.pushManager.getSubscription();
+    var api=SYNC.apiUrl;
+    if(!sub){
+      var j=await (await fetch(api+(api.indexOf('?')>=0?'&':'?')+'action=push_clave&secreto='+encodeURIComponent(SYNC.apiSecret))).json();
+      if(!j||!j.ok||!j.clave){_pushArqHecho=false;return;}
+      var t=String(j.clave).replace(/-/g,'+').replace(/_/g,'/');while(t.length%4)t+='=';
+      var bs=atob(t),u=new Uint8Array(bs.length);for(var i=0;i<bs.length;i++)u[i]=bs.charCodeAt(i);
+      sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:u});
+    }
+    var r=await (await fetch(api,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({secreto:SYNC.apiSecret,accion:'push_alta',token:'_arq',sub:sub.toJSON()})})).json();
+    if(aviso)toast(r&&r.ok?'🔔 Listo: te va a avisar cuando te escriban':'No pude activar los avisos','var(--green)',3000);
+  }catch(e){_pushArqHecho=false;if(aviso)toast('No pude activar los avisos','var(--orange)',3000);}
+}
+// Al abrir la app se borran los avisos ya mostrados (el número lo pone la app)
+function _avisosArqLimpiar(){
+  try{navigator.serviceWorker.ready.then(function(reg){return reg.getNotifications({tag:'oc-arq'});}).then(function(ns){(ns||[]).forEach(function(n){n.close();});}).catch(function(){});}catch(_){}
+}
 function _bdjTocaN(){
   var n=0;try{_bdjPersonas('').forEach(function(p){n+=p.toca.length+(p.nArch?1:0);});}catch(_){}
   return n;
@@ -18813,7 +18855,7 @@ function rBandeja(mc,p){
   var searchBox=(tab==='toca'||tab==='historial'||tab==='papelera')
     ?'<div class="flex gap-6 mb-10 items-center"><input class="fi" style="margin:0;flex:1" placeholder="🔎 Buscar en las conversaciones…" value="'+esc(S.bandejaSearch)+'" oninput="bandejaSearchInput(this.value)">'+(q?'<button class="btn btn-g btn-s" onclick="S.bandejaSearch=\'\';render()">✕</button>':'')+'</div>'
     :'';
-  mc.innerHTML=modHeader('bandeja','Bandeja',(SYNC.apiUrl&&SYNC.apiSecret)?'<button class="btn btn-s bt" style="--c:#0d9488" onclick="revisarServidor(true)">'+IB.bandeja+' Buscar informes</button>':'')
+  mc.innerHTML=_avisosArqHtml()+modHeader('bandeja','Bandeja',(SYNC.apiUrl&&SYNC.apiSecret)?'<button class="btn btn-s bt" style="--c:#0d9488" onclick="revisarServidor(true)">'+IB.bandeja+' Buscar informes</button>':'')
     +'<div style="display:flex;gap:6px;margin-bottom:12px">'
     +(function(){var _nt=_bdjTocaN(),on=tab==='toca';
       var b=function(id,txt,act,col,flex){return '<button onclick="S.bandejaTab=\''+id+'\';saveUIState();render()" style="flex:'+flex+';min-width:0;border:none;border-radius:10px;padding:9px 6px;font-size:14px;font-weight:800;cursor:pointer;white-space:nowrap;'+(act?'background:'+col+';color:#fff':'background:var(--gray-ll);color:var(--text2)')+'">'+txt+'</button>';};
@@ -22891,7 +22933,7 @@ async function _foAplicarUbicacion(){
 }
 window.addEventListener('beforeinstallprompt',function(e){e.preventDefault();_foInstalar=e;if(S.proj&&S.mod==='fotos')render();});
 (function(){
-  if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'||location.hostname==='127.0.0.1'))navigator.serviceWorker.register('sw.js').catch(function(e){console.warn('sw',e);});
+  if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'||location.hostname==='127.0.0.1'))navigator.serviceWorker.register('sw.js').then(function(){setTimeout(function(){_pushArqSuscribir();_avisosArqLimpiar();},4000);}).catch(function(e){console.warn('sw',e);});
   var qs=new URLSearchParams(location.search),vino=qs.get('compartido');
   if(vino!==null){
     window._foVinoDeCompartir=true;

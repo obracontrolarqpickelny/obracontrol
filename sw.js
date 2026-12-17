@@ -66,7 +66,8 @@ self.addEventListener('notificationclick', (e) => {
   const url = (e.notification.data && e.notification.data.url) || new URL('./form.html?app=1', self.location.href).href;
   e.waitUntil((async () => {
     const vs = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
-    const v = vs.find((c) => c.url.indexOf('form.html') >= 0);
+    const esArq = !!(e.notification.data && e.notification.data.arq);
+    const v = vs.find((c) => esArq ? c.url.indexOf('form.html') < 0 : c.url.indexOf('form.html') >= 0);
     if (v) { await v.focus(); return; }
     await self.clients.openWindow(url);
   })());
@@ -99,6 +100,16 @@ self.addEventListener('push', (e) => {
   try { d = e.data ? e.data.json() : {}; } catch (_) { d = {}; }
   e.waitUntil((async () => {
     let n = parseInt(d.n, 10) || 0;
+    // Teléfono del arquitecto: aviso de que alguien le escribió (la app pone el número exacto al abrirse)
+    const arq = await metaLeer('pushArq');
+    if (arq && arq.url) {
+      try { if (self.navigator && self.navigator.setAppBadge) await self.navigator.setAppBadge(); } catch (_) {}
+      await self.registration.showNotification(d.t || 'ObraControl', {
+        body: d.b || 'Tenés novedades en la Bandeja', tag: 'oc-arq', renotify: true,
+        icon: 'icono-192.png', badge: 'icono-192.png', data: { url: arq.url, arq: true },
+      });
+      return;
+    }
     const cfg = await metaLeer('push');
     if (!n && cfg && cfg.api) {
       try {

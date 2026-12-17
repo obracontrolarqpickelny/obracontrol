@@ -177,6 +177,9 @@ function doPost(e) {
       console.error('archivado: ' + err);
     }
 
+    // 4. Aviso al teléfono del arquitecto (punto o número en el ícono)
+    if (payload.mode !== 'visto') { try { _pushAvisarArq(); } catch (err) { console.warn('aviso arq: ' + err); } }
+
     return _json({ ok: true, id: id, fotosGuardadas: guardadas, recibido: meta.recibido });
 
   } catch (err) {
@@ -381,6 +384,25 @@ function _pushAvisar(tk, mensajes) {
   return n;
 }
 
+// Cuando un colaborador o el propietario manda algo, le llega un aviso al
+// teléfono del arquitecto (se anota desde su app con el token '_arq').
+function _pushAvisarArq() {
+  var subs = _pushSubs('_arq'); if (!subs.length) return 0;
+  var k = _pushClaves(), quedan = [], n = 0;
+  subs.forEach(function (s) {
+    try {
+      var u = String(s.endpoint || ''); var aud = u.match(/^https:\/\/[^\/]+/); if (!aud) return;
+      var r = UrlFetchApp.fetch(u, { method: 'post', muteHttpExceptions: true, payload: '',
+        headers: { TTL: '86400', Urgency: 'normal', Authorization: 'vapid t=' + _pushJwt(aud[0], k) + ', k=' + k.pub } });
+      var c = r.getResponseCode();
+      if (c === 404 || c === 410) return;
+      quedan.push(s); if (c >= 200 && c < 300) n++;
+    } catch (e) { quedan.push(s); }
+  });
+  _pushGuardarSubs('_arq', quedan);
+  return n;
+}
+
 // ─── CONSULTA (lo que hace tu app) ────────────────────────────────
 
 function doGet(e) {
