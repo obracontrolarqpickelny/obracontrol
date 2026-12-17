@@ -17265,10 +17265,22 @@ function _pdfPastillaColab(e){
 // Gastos que pagó el profesional (o la caja chica) y que el propietario tiene que
 // devolver. Se marcan con la franja vertical del costado: A REINTEGRAR → REINTEGRADO.
 // "Registrar pago" asienta el ingreso por el total y los marca como reintegrados.
-function _reintPad(it){return it&&(it.tipo==='egreso'||(it.tipo==='ingreso'&&it.anticipo))?'position:relative;padding-right:36px;':'';}
+function _reintPad(it){
+  if(it&&it.tipo==='egreso'&&!it.reintegro&&!(it.anticipoId&&_anticipoDe(it))&&!it.rendir)return 'position:relative;padding-right:60px;';
+  return it&&(it.tipo==='egreso'||(it.tipo==='ingreso'&&it.anticipo))?'position:relative;padding-right:36px;':'';
+}
+// Franja vertical del costado (misma forma para el naranja y el azul)
+function _franja(fn,tit,t,col,bg,bd,op,der){
+  return '<div onclick="event.stopPropagation();'+fn+'" title="'+tit+'" style="position:absolute;top:0;right:'+(der||0)+'px;bottom:0;width:24px;cursor:pointer;display:flex;align-items:center;justify-content:center;background:'+bg+';border-left:1px solid '+bd+';'+(der?'':'border-radius:0 var(--r,10px) var(--r,10px) 0;')+'opacity:'+op+'">'
+    +'<span style="writing-mode:vertical-rl;transform:rotate(180deg);font-size:9px;font-weight:800;letter-spacing:1.2px;color:'+col+';white-space:nowrap;user-select:none">'+t+'</span></div>';
+}
 function _reintegroStrip(it){
   if(it&&it.tipo==='ingreso')return it.anticipo?_anticipoStrip(it):'';
-  if(it&&it.tipo==='egreso'&&it.anticipoId&&_anticipoDe(it))return _anticipoStripGasto(it);
+  if(it&&it.tipo==='egreso'&&it.anticipoId&&_anticipoDe(it))return _franja("_saldoFavQuitar('"+it.id+"')",'Saldado con el saldo a favor. Tocá para quitar la marca','SALDADO','#1d4ed8','#dbeafe','#93c5fd',1);
+  // Sin marca: dos franjas, REINTEGRO (naranja) y SALDADO (azul, con el saldo a favor)
+  if(it&&it.tipo==='egreso'&&!it.reintegro&&!it.rendir)
+    return _franja("toggleReintegro('"+it.id+"')",'Lo pagaste vos: marcarlo A REINTEGRAR','REINTEGRO','#cbd5e1','transparent','var(--gray-ll)',.7,24)
+      +_franja("_saldoFavMarcar('"+it.id+"')",'Se pagó con el saldo a favor del propietario: marcarlo SALDADO','SALDADO','#cbd5e1','transparent','var(--gray-ll)',.7);
   if(it&&it.tipo==='egreso'&&it.rendir)return _rendirStrip(it);
   if(!it||it.tipo!=='egreso')return '';
   var st=it.reintegro||'';
@@ -17288,7 +17300,7 @@ function _anticipoGastos(a){return (D.economia||[]).filter(function(e){return e.
 // SALDO A FAVOR = lo que el propietario entregó por adelantado (por ejemplo, para
 // materiales). Funciona como los reintegros, al revés: no va en la planilla ni
 // suma como ingreso; queda arriba, en «Pendientes», en azul, con su nota, y se
-// descuenta con cada gasto marcado PAGADO (con esa plata). Los gastos siguen en la
+// descuenta con cada gasto marcado SALDADO (con esa plata). Los gastos siguen en la
 // planilla como egresos: son plata que el propietario puso.
 function _esSaldoFav(e){return !!(e&&e.tipo==='ingreso'&&e.anticipo);}
 function _saldoFavCob(){
@@ -17324,7 +17336,7 @@ function _anticipoStripGasto(it){
 function marcarAnticipo(id){
   var e=(D.economia||[]).find(function(x){return x.id===id;});if(!e)return;
   e.anticipo=true;e.anticipoEstado='abierto';e.updatedAt=nw();sv();render();
-  toast('Pasó arriba, a Pendientes: saldo a favor del propietario. Ya no figura en la planilla; baja con cada gasto que marques PAGADO','#1d4ed8',4500);
+  toast('Pasó arriba, a Pendientes: saldo a favor del propietario. Ya no figura en la planilla; baja con cada gasto que marques SALDADO','#1d4ed8',4500);
   setTimeout(function(){abrirAnticipo(id);},200);
 }
 // ── Plata A RENDIR (te la da el propietario para una compra) ──
@@ -17352,7 +17364,7 @@ function _rendirStrip(it){
 }
 // ── En los PDF: lo que está a rendir y lo que queda a favor del propietario ──
 function _rendirPdfPastilla(e){
-  if(e&&e.tipo==='egreso'&&e.anticipoId&&_anticipoDe(e))return ' <span style="display:inline-block;white-space:nowrap;vertical-align:middle;font-size:6.5pt;background:#dbeafe;border:1px solid #93c5fd;border-radius:8px;padding:0 5px;color:#1d4ed8;font-weight:700">PAGADO CON SALDO A FAVOR</span>';
+  if(e&&e.tipo==='egreso'&&e.anticipoId&&_anticipoDe(e))return ' <span style="display:inline-block;white-space:nowrap;vertical-align:middle;font-size:6.5pt;background:#dbeafe;border:1px solid #93c5fd;border-radius:8px;padding:0 5px;color:#1d4ed8;font-weight:700">SALDADO CON SALDO A FAVOR</span>';
   if(!e||!e.rendir)return '';
   var ab=e.rendir.estado!=='rendido',pd=_rendirPend(e);
   var t=ab?'A RENDIR':Math.abs(pd)>=0.01?(pd>0?'RENDIDO · A FAVOR PROP. $'+(+pd).toLocaleString('es-AR'):'RENDIDO · TE DEBEN $'+(-pd).toLocaleString('es-AR')):'RENDIDO';
@@ -17539,7 +17551,7 @@ function _renMod(id,titulo,cuerpo){
 }
 function nuevoSaldoFav(){
   _renMod('','🔵 Saldo a favor del propietario',
-    '<div class="txxs tc3 mb-8">Lo que el propietario te entregó por adelantado, por ejemplo para comprar materiales. No va a la planilla: queda arriba, en Pendientes, en azul, y baja con cada gasto que marques PAGADO con esa plata.</div>'
+    '<div class="txxs tc3 mb-8">Lo que el propietario te entregó por adelantado, por ejemplo para comprar materiales. No va a la planilla: queda arriba, en Pendientes, en azul, y baja con cada gasto que marques SALDADO con esa plata.</div>'
     +'<div class="fg"><label class="fl">Para qué es</label><input class="fi" id="sf_para" placeholder="Compra de materiales eléctricos"></div>'
     +'<div class="fr"><div class="fg"><label class="fl">Monto</label><input class="fi" id="sf_m" type="number" inputmode="decimal" step="any" placeholder="300000"></div>'
     +'<div class="fg"><label class="fl">Fecha</label><input class="fi" id="sf_f" type="date" value="'+td()+'"></div></div>'
@@ -17693,9 +17705,9 @@ function _saldoFavCaja(){
     +'<div class="flex justify-between items-center gap-8" style="flex-wrap:wrap">'
     +'<div style="min-width:0;flex:1"><div class="txxs fw7" style="color:#1d4ed8;text-transform:uppercase;letter-spacing:.8px">Saldo a favor</div>'
     +'<div class="fw8" style="font-size:18px;color:#1d4ed8">$'+tot.toLocaleString('es-AR',{minimumFractionDigits:2,maximumFractionDigits:2})+'</div>'
-    +'<div class="txxs tc3">'+(l.length?l.length+' entrega'+(l.length>1?'s':'')+' del propietario, se descuenta con cada compra marcada PAGADO':'Plata que te entregó el propietario por adelantado')+'</div>'
+    +'<div class="txxs tc3">'+(l.length?l.length+' entrega'+(l.length>1?'s':'')+' del propietario, se descuenta con cada compra marcada SALDADO':'Plata que te entregó el propietario por adelantado')+'</div>'
     +l.map(function(x){var para=String(x.a.concepto||'').replace(/^(Pago adelantado|Saldo a favor) — /,'');
-      return '<div onclick="event.stopPropagation();abrirAnticipo(\''+x.a.id+'\')" class="txxs" style="cursor:pointer;color:var(--text2);margin-top:3px">• '+_pesos2(x.c.rec)+(para?' para '+esc(para):'')+(x.a.detalle?' · '+esc(x.a.detalle):'')+(x.c.gast>=0.01?' · pagado '+_pesos2(x.c.gast)+' · <b style="color:#1d4ed8">quedan '+_pesos2(x.c.dif)+'</b>':'')+'</div>';}).join('')
+      return '<div onclick="event.stopPropagation();abrirAnticipo(\''+x.a.id+'\')" class="txxs" style="cursor:pointer;color:var(--text2);margin-top:3px">• '+_pesos2(x.c.rec)+(para?' para '+esc(para):'')+(x.a.detalle?' · '+esc(x.a.detalle):'')+(x.c.gast>=0.01?' · saldado '+_pesos2(x.c.gast)+' · <b style="color:#1d4ed8">quedan '+_pesos2(x.c.dif)+'</b>':'')+'</div>';}).join('')
     +'</div>'
     +'<button class="btn btn-s" style="background:#3b82f6;color:#fff;white-space:nowrap" onclick="event.stopPropagation();nuevoSaldoFav()">💵 Cargar saldo</button>'
     +'</div></div>';
@@ -17814,24 +17826,32 @@ function _anticipoDesmarcar(id){
 function toggleReintegro(id,directo){
   var e=(D.economia||[]).find(function(x){return x.id===id;});if(!e)return;
   var st=e.reintegro||'';
-  var sf=_saldoFavAbiertos();
-  if(!st&&!directo&&sf.length){
-    _hoja('¿Cómo se pagó este gasto?',[{ico:'🟠',t:'A reintegrar: lo pagaste vos',d:'El propietario te lo tiene que devolver',fn:function(){toggleReintegro(id,1);}}]
-      .concat(sf.map(function(a){var c=_anticipoCuenta(a);return {ico:'🔵',t:'Pagado con el saldo a favor',d:String(a.concepto||'Saldo a favor').replace(/^(Pago adelantado|Saldo a favor) — /,'')+' · quedan '+_pesos2(c.dif),fn:function(){_saldoFavUsar(id,a.id);}};})));
-    return;
-  }
+
   if(!st){e.reintegro='pendiente';e.reintegroAt=null;}
   else if(st==='pendiente'){e.reintegro='reintegrado';e.reintegroAt=nw();}
   else{e.reintegro='';e.reintegroAt=null;e.reintegroPagoId=null;}
   e.updatedAt=nw();sv();render();
   toast(e.reintegro==='pendiente'?'Marcado A REINTEGRAR':e.reintegro==='reintegrado'?'✓ Reintegrado':'Marca de reintegro quitada',e.reintegro==='pendiente'?'#c2410c':e.reintegro==='reintegrado'?'var(--green)':'var(--text3)',2000);
 }
+function _saldoFavMarcar(gid){
+  var sf=_saldoFavAbiertos().map(function(a){return {a:a,c:_anticipoCuenta(a)};});
+  var con=sf.filter(function(x){return x.c.dif>=0.01;});
+  if(!sf.length){toast('Primero cargá el saldo que te entregaron','#1d4ed8',3000);nuevoSaldoFav();return;}
+  var l=con.length?con:sf;
+  if(l.length===1){_saldoFavUsar(gid,l[0].a.id);return;}
+  _hoja('¿De qué saldo sale?',l.map(function(x){return {ico:'🔵',t:String(x.a.concepto||'Saldo a favor').replace(/^(Pago adelantado|Saldo a favor) — /,''),d:'Quedan '+_pesos2(x.c.dif),fn:function(){_saldoFavUsar(gid,x.a.id);}};}));
+}
+function _saldoFavQuitar(gid){
+  var e=(D.economia||[]).find(function(x){return x.id===gid;});if(!e)return;
+  delete e.anticipoId;e.updatedAt=nw();sv();render();
+  toast('Marca SALDADO quitada: vuelve a sumar al saldo a favor','var(--text3)',2500);
+}
 function _saldoFavUsar(gid,aid){
   var e=(D.economia||[]).find(function(x){return x.id===gid;});if(!e)return;
   e.anticipoId=aid;if(e.reintegro==='pendiente')e.reintegro='';e.updatedAt=nw();
   var a=(D.economia||[]).find(function(x){return x.id===aid;});
   sv();render();
-  toast('Pagado con el saldo a favor · quedan '+_pesos2(a?_anticipoCuenta(a).dif:0),'#1d4ed8',3000);
+  toast('SALDADO · al saldo a favor le quedan '+_pesos2(a?_anticipoCuenta(a).dif:0),'#1d4ed8',3000);
 }
 // Compensar: los gastos a reintegrar se pagan con el saldo a favor (si te dio 300
 // y te debe 200, en realidad le debés 100).
