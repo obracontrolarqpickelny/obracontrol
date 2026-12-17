@@ -2951,7 +2951,7 @@ const _UI_KEYS=[
   'ecoFilter','ecoTipoFilter','ecoSort','ecoMetrosOpen',
   'ecoVerPrivados','ecoSoloPriv','ecoSoloOjo','notasSoloOjo','matSoloOjo','ecoPresOpen','ecoDistribOpen','ecoAnalisisOpen','ecoPendOpen',
   // Pantalla Hoy
-  'hoyOculto','hoyMio','hoyAb_urgentes','hoyAb_proximos','hoyTodo_vencido','hoyTodo_hoy','hoyTodo_alertas','hoyTodo_bandeja','hoyTodo_urgentes','hoyTodo_proximos','hoyTodo_pres','avOpen','matCompMin','matAlqMin','infPara','infSecc','infDesde','infHasta','infFotos','notasVista','notasVerHechas','compFotos','compFormato','matFiltrosOpen','docBuscar','docFiltrosOpen','visBuscar','visEstado','visOrden','visFiltrosOpen','ecoMesesOpen','ecoFiltrosOpen','ecoRubroFilter','ecoItemFilter','ecoFechaDesde','ecoFechaHasta',
+  'hoyOculto','hoyMio','hoyTodo','hoyAb_urgentes','hoyAb_proximos','hoyTodo_vencido','hoyTodo_hoy','hoyTodo_alertas','hoyTodo_bandeja','hoyTodo_urgentes','hoyTodo_proximos','hoyTodo_pres','avOpen','matCompMin','matAlqMin','infPara','infSecc','infDesde','infHasta','infFotos','notasVista','notasVerHechas','compFotos','compFormato','matFiltrosOpen','docBuscar','docFiltrosOpen','visBuscar','visEstado','visOrden','visFiltrosOpen','ecoMesesOpen','ecoFiltrosOpen','ecoRubroFilter','ecoItemFilter','ecoFechaDesde','ecoFechaHasta',
   // Grupos de materiales plegados, alertas resueltas, obras cerradas del inicio
   'matGrupoCollapsed','alertResOpen','verCerradas','matPdfSinComp','matPdfHist','matPdfAPedir','matPdfPedidos',
   // Bandeja y carpeta de colaboradores
@@ -5606,40 +5606,67 @@ function _hoyFila(it,nom){
   if(b.mensajes)partes.push(b.mensajes+' chat'+(b.mensajes>1?'s':''));
   return fila(ico('📥'),b.total+(b.total>1?' novedades':' novedad')+' de colaboradores',partes.join(' · '),'abrirBandejaObra(\''+it.pid+'\',\'pendientes\')');
 }
+// Una sola lista: lo más atrasado arriba, 5 renglones y «Ver todo».
+// Cada renglón dice qué es, de qué obra y cuándo; sin grupos ni desplegables.
+// La Bandeja no va acá: tiene su propia franja verde arriba.
+function _hoyLista(){
+  var r=_hoyDatos(),g=r.g,out=[];
+  g.vencido.forEach(function(it){out.push(it);});
+  g.hoy.forEach(function(it){out.push(it);});
+  g.alertas.forEach(function(it){out.push(it);});
+  g.pres.forEach(function(it){out.push(it);});
+  g.proximos.forEach(function(it){out.push(it);});
+  g.urgentes.forEach(function(it){out.push(it);});
+  return {lista:out,nom:r.nom};
+}
+function _hoyCuando(it){
+  var chip=function(t,bg,fg){return '<span style="flex:none;font-size:12px;font-weight:800;border-radius:9px;padding:2px 9px;white-space:nowrap;background:'+bg+';color:'+fg+'">'+t+'</span>';};
+  if(it.k==='visita')return chip('visita hoy','#ffedd5','#c2410c');
+  if(it.k==='pres')return chip('💸 '+Math.round(it.f.pct)+'%','#ffe4e6','#9f1239');
+  if(it.k==='alerta')return chip('🚨','#fee2e2','#b91c1c');
+  var n=it.n;
+  if(n.vence){
+    var d=Math.round((new Date(String(n.vence).slice(0,10)+'T12:00')-new Date(td()+'T12:00'))/864e5);
+    if(d<0)return chip(d===-1?'venció ayer':'venció hace '+(-d)+' d','#fee2e2','#b91c1c');
+    if(d===0)return chip('hoy','#ffedd5','#c2410c');
+    if(d===1)return chip('mañana','#fef3c7','#92400e');
+    return chip(new Date(String(n.vence).slice(0,10)+'T12:00').toLocaleDateString('es-AR',{weekday:'short',day:'numeric'}),'var(--gray-ll)','var(--text2)');
+  }
+  if(n.alerta)return chip('🚨','#fee2e2','#b91c1c');
+  return chip('⭐','#fef9c3','#a16207');
+}
+function _hoyRenglon(it,nom){
+  var obra=esc(nom[it.pid]||''),tit,sub=[obra],izq,click;
+  var caja='<span style="width:22px;flex:none"></span>';
+  if(it.k==='nota'){
+    var n=it.n;tit=esc(_tituloReg(n));
+    if(n.responsable&&!_hoyEsMio(n))sub.push('👤 '+esc(n.responsable));
+    izq='<button onclick="event.stopPropagation();toggleNotaHecha(\''+n.id+'\')" title="Marcar como hecha" style="width:22px;height:22px;border:2px solid var(--gray-l);border-radius:6px;background:#fff;cursor:pointer;flex:none;padding:0"></button>';
+    click="S.proj='"+it.pid+"';irANota('"+n.id+"')";
+  }else if(it.k==='visita'){tit='Visita: '+esc(_tituloReg(it.v));izq=caja;click="S.proj='"+it.pid+"';S.mod='visitas';S.visitaDetail='"+it.v.id+"';render()";}
+  else if(it.k==='pres'){tit='Te pasaste en '+esc(it.f.item);sub.push(_presMoneda(it.f.gasto)+' de '+_presMoneda(it.f.pres));izq=caja;click="S.proj='"+it.pid+"';S.mod='economia';S.ecoPresOpen=true;render()";}
+  else {tit=esc(_tituloReg(it.a.prin.item));izq=caja;click="abrirBandejaObra('"+it.pid+"','alertas')";}
+  return '<div onclick="'+click+'" style="display:flex;gap:10px;align-items:center;padding:9px 0;border-top:1px solid var(--gray-ll);cursor:pointer">'+izq
+    +'<div style="flex:1;min-width:0"><div class="ts fw7" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+tit+'</div>'
+    +'<div class="txxs tc3" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+sub.join(' · ')+'</div></div>'
+    +_hoyCuando(it)+'</div>';
+}
 function _hoyHtml(){
   if(!(D.projects||[]).some(function(p){return !p.cerrada;}))return '';
-  var r=_hoyDatos(),g=r.g;
-  var urg=g.vencido.length+g.hoy.length+g.alertas.length+g.pres.length+g.bandeja.length+g.urgentes.length;
+  S.hoyMio=false;
+  var r=_hoyLista(),l=r.lista,n=l.length,MAX=5;
   var fecha=new Date().toLocaleDateString('es-AR',{weekday:'long',day:'numeric',month:'long'});fecha=fecha.charAt(0).toUpperCase()+fecha.slice(1);
   var h='<div class="card mb-16" style="padding:12px 14px;border-left:4px solid var(--pri)">'
-    +'<div class="flex justify-between items-center gap-8">'
-    +'<div onclick="S.hoyOculto=!S.hoyOculto;saveUIState();render()" style="cursor:pointer;flex:1;min-width:0"><div style="font-size:17px;font-weight:800">☀️ Hoy '+(urg?'<span style="font-size:12px;background:var(--pri);color:#fff;border-radius:9px;padding:1px 8px;vertical-align:middle">'+urg+'</span>':'')+'</div>'
+    +'<div onclick="S.hoyOculto=!S.hoyOculto;saveUIState();render()" style="display:flex;align-items:center;gap:8px;cursor:pointer">'
+    +'<div style="flex:1;min-width:0"><div style="font-size:17px;font-weight:800">☀️ Hoy'+(n?' <span style="font-size:12px;background:var(--pri);color:#fff;border-radius:9px;padding:1px 8px;vertical-align:middle">'+n+'</span>':'')+'</div>'
     +'<div class="txxs tc3">'+fecha+'</div></div>'
-    +'<button class="btn btn-s '+(S.hoyMio?'btn-p':'btn-sec')+'" onclick="S.hoyMio=!S.hoyMio;saveUIState();render()" title="Solo lo tuyo: sin responsable, Arquitecto o tu nombre">'+(S.hoyMio?'✓ ':'')+'👤 Solo lo mío</button>'
-    +'<button class="tbtn" onclick="S.hoyOculto=!S.hoyOculto;saveUIState();render()" title="'+(S.hoyOculto?'Desplegar':'Plegar')+'" style="font-size:14px">'+(S.hoyOculto?'▾':'▴')+'</button>'
-    +'</div>';
+    +'<span style="color:var(--text3);font-size:14px">'+(S.hoyOculto?'▾':'▴')+'</span></div>';
   if(S.hoyOculto)return h+'</div>';
-  if(S.hoyMio)h+='<div class="txxs" style="margin-top:6px;color:var(--pri);font-weight:700">Mostrando solo lo tuyo: sin responsable, "Arquitecto" o a tu nombre.</div>';
-  var MAX=6;
-  var grupo=function(clave,titulo,color,lista,plegado){
-    if(!lista.length)return '';
-    var abierto=!plegado||S['hoyAb_'+clave],todo=S['hoyTodo_'+clave],ver=abierto?(todo?lista:lista.slice(0,MAX)):[];
-    // Título como franja de color suave: se distingue de un vistazo
-    var out='<div style="margin-top:12px"><div onclick="'+(plegado?"S['hoyAb_"+clave+"']=!S['hoyAb_"+clave+"'];saveUIState();render()":'')+'" style="display:flex;justify-content:space-between;align-items:center;font-size:13.5px;font-weight:800;color:'+color+';background:'+color+'14;border-radius:8px;padding:7px 10px;margin-bottom:2px;'+(plegado?'cursor:pointer;':'')+'"><span>'+titulo+'</span><span style="background:'+color+';color:#fff;border-radius:9px;padding:0 8px;font-size:11px">'+lista.length+(plegado?(abierto?' ▴':' ▾'):'')+'</span></div>';
-    out+=ver.map(function(it){return _hoyFila(it,r.nom);}).join('');
-    if(abierto&&lista.length>MAX)out+='<button class="link-tag" style="font-size:11px;margin-top:4px" onclick="S[\'hoyTodo_'+clave+'\']='+(todo?'false':'true')+';saveUIState();render()">'+(todo?'Ver menos':'Ver las '+lista.length)+'</button>';
-    return out+'</div>';
-  };
-  var cuerpo=grupo('vencido','🔴 Vencido','#dc2626',g.vencido)
-    +grupo('hoy','🟠 Para hoy','#c2410c',g.hoy)
-    +grupo('alertas','🚨 Alertas','#dc2626',g.alertas)
-    +grupo('pres','💸 Presupuesto excedido','#9f1239',g.pres)
-    +grupo('bandeja','📥 Sin revisar','#0d9488',g.bandeja)
-    +grupo('urgentes','🔥 Urgentes y prioridad alta, sin fecha','#b45309',g.urgentes,true)
-    +grupo('proximos','📅 Próximos 7 días','#475569',g.proximos,true);
-  if(!urg)cuerpo='<div class="ts fw7" style="color:var(--green);margin-top:10px">✓ Nada urgente hoy</div>'+cuerpo;
-  if(r.resto)cuerpo+='<div class="txxs tc3" style="margin-top:10px">Y '+r.resto+' tarea'+(r.resto>1?'s':'')+' más sin fecha ni urgencia, en Notas de cada obra.</div>';
-  return h+cuerpo+'</div>';
+  if(!n)return h+'<div class="ts fw7" style="color:var(--green);margin-top:10px">✓ Nada pendiente para hoy</div></div>';
+  var ver=S.hoyTodo?l:l.slice(0,MAX);
+  h+='<div style="margin-top:8px">'+ver.map(function(it){return _hoyRenglon(it,r.nom);}).join('')+'</div>';
+  if(n>MAX)h+='<button onclick="S.hoyTodo=!S.hoyTodo;saveUIState();render()" style="width:100%;margin-top:6px;border:none;background:var(--gray-ll);border-radius:9px;padding:8px;font-size:13px;font-weight:800;color:var(--text2);cursor:pointer">'+(S.hoyTodo?'Ver menos':'Ver todo ('+n+')')+'</button>';
+  return h+'</div>';
 }
 function renderProjects(){const pjs=D.projects.filter(p=>!p.cerrada);const _cerr=D.projects.filter(p=>p.cerrada);let h='';if(!pjs.length){h=`<div class="empty">${I.building}<div style="font-size:14px;margin:16px 0">${_cerr.length?'No hay obras activas':'No hay obras'}</div><button class="btn btn-p" onclick="openM('newProjM')">${I.plus} Crear obra</button></div>`;}else{h=pjs.map(p=>{const v=D.visitas.filter(x=>x.projectId===p.id);const t=D.tareas.filter(x=>x.projectId===p.id);const pe=t.filter(x=>x.status!=='completada'&&x.status!=='cancelada').length;return `<div class="card card-click" onclick="S.proj='${p.id}';S.mod='dashboard';S.visitaDetail=null;S.matDetail=null;render();"><div class="flex justify-between items-center mb-6"><div class="fw7" style="font-size:15px">${p.name}</div>${colBadge(p.status,SC[p.status]||'#94a3b8',true)}</div><div class="flex gap-8 ts tc3 mb-8 wrap">${p.client?`<span>${I.user} ${p.client}</span>`:''}${p.location?`<span>${I.pin} ${p.location}</span>`:''}</div><div class="txxs tc3" style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px 8px;align-items:center"><span>${v.length} visitas</span><span>${t.length} tareas</span><span style="color:${pe?'var(--pri)':'var(--gray-l)'}">${pe} pend</span>${_chipsInicioObra(p.id)}<a href="https://obracontrolarqpickelny.github.io/obracontrol/obragestion_proasistente.html?obra=${encodeURIComponent(p.name)}&proj=${encodeURIComponent(p.id)}" target="_blank" onclick="event.stopPropagation()" style="justify-self:end;font-size:10px;color:#d97706;text-decoration:none;padding:2px 8px;border:1px solid #d9770644;border-radius:4px;background:#d977060d;font-weight:600;white-space:nowrap">🔗 ObraGestión ↗</a></div>${_avInicio(p)}</div>`;}).join('');}h+=_seccionObrasCerradas(_cerr);app.innerHTML=`<div style="min-height:100vh;padding:16px;background:var(--bg)"><div style="max-width:600px;margin:0 auto"><div class="flex items-center justify-between mb-16" style="padding-top:16px"><div class="flex items-center gap-12"><div style="width:46px;height:46px;border-radius:14px;background:linear-gradient(135deg,#D97706,#F59E0B);display:flex;align-items:center;justify-content:center;color:#fff;box-shadow:0 4px 14px #D9770630">${I.building}</div><div><div style="font-size:22px;font-weight:800">ObraControl</div><div class="ts tc3">Hola, ${D.user?.name||''}</div></div></div><div style="display:flex;gap:4px;align-items:center">${_syncDotHTML()}<button class="tbtn" onclick="showDrivePanel()" style="color:${SYNC.method?"var(--green)":"var(--pri)"}" title="Sincronización Drive">${I.cloud}</button><button class="tbtn" onclick="D.user=null;sv();render();" style="color:var(--gray-l)">${I.out}</button></div></div>${_hoyHtml()}<div class="flex justify-between items-center mb-12"><h2 style="font-size:16px;font-weight:700">Mis Obras</h2><div style="display:flex;gap:6px"><button class="btn btn-sec btn-s" onclick="document.getElementById('abrirObraF').click()" title="Abrir una obra desde su archivo de respaldo">📂 Abrir archivo</button><button class="btn btn-p btn-s" onclick="openM('newProjM')">${I.plus} Nueva</button></div><input type="file" id="abrirObraF" style="display:none" onchange="abrirArchivoObra(this)"></div>${h}</div></div><div class="mo" id="newProjM"><div class="mo-c"><div class="mo-h"><h3>Nueva Obra</h3><button class="tbtn" onclick="closeM('newProjM')">${I.x}</button></div><div class="fg"><label class="fl">Nombre *</label><input class="fi" id="pN" placeholder="Ej: Casa Gomez"></div><div class="fg"><label class="fl">Cliente</label><input class="fi" id="pCl"></div><div class="fg"><label class="fl">Ubicacion</label><input class="fi" id="pLoc"></div><div class="fr"><div class="fg"><label class="fl">Director</label><input class="fi" id="pDir"></div><div class="fg"><label class="fl">Capataz</label><input class="fi" id="pCap"></div></div><div class="fr"><div class="fg"><label class="fl">Inicio</label><input class="fi" id="pSt" type="date" value="${td()}"></div><div class="fg"><label class="fl">Fin</label><input class="fi" id="pEn" type="date"></div></div><div class="fg"><label class="fl">Estado</label><select class="fs" id="pSta"><option>En curso</option><option>Pausada</option><option>Finalizada</option><option>Por iniciar</option></select></div><button class="btn btn-p btn-w mt-8" onclick="createProj()">Crear Obra</button></div></div>`;}
 function createProj(){const n=$('pN').value.trim();if(!n){toast('Nombre obligatorio','var(--red)');return;}D.projects.push({id:uid(),name:n,client:$('pCl').value,location:$('pLoc').value,director:$('pDir').value,capataz:$('pCap').value,startDate:$('pSt').value,endDate:$('pEn').value,status:$('pSta').value,createdAt:td(),updatedAt:nw()});sv();S.proj=D.projects[D.projects.length-1].id;S.mod='dashboard';render();toast('Obra creada');}
@@ -10843,11 +10870,20 @@ function _notaCamposTarea(px,v,rapido){
   // El responsable se elige con el mismo listado del botón 👤 (el desplegable
   // del navegador no se abre en el celular)
   return '<div class="flex gap-6 mb-8" style="flex-wrap:wrap">'
-    +'<select class="fs" id="'+px+'_pri" style="margin:0;flex:1 1 110px;min-width:0" title="Prioridad"'+onc('notaPriNueva')+'>'+Object.keys(NOTA_PRI).map(function(k){return '<option value="'+k+'"'+(k===pri?' selected':'')+'>'+NOTA_PRI[k][0]+'</option>';}).join('')+'</select>'
+    +'<input type="hidden" id="'+px+'_pri" value="'+esc(pri)+'">'
+    +'<button type="button" class="fs" id="'+px+'_pri_b" data-rapido="'+(rapido?1:0)+'" onclick="_notaImpToggle(\''+px+'\')" title="Marcar como importante" style="margin:0;flex:1 1 110px;min-width:0;cursor:pointer;text-align:left;'+(_notaEsImp(pri)?'color:#a16207;font-weight:800':'color:var(--text3)')+'">'+(_notaEsImp(pri)?'⭐ Importante':'☆ Importante')+'</button>'
     +'<div style="flex:1 1 130px;min-width:0" title="Vencimiento"><input class="fi" type="date" id="'+px+'_ven" style="margin:0" value="'+esc(v.vence||'')+'"'+onc('notaVenNueva')+'></div>'
     +'<input type="hidden" id="'+px+'_resp" value="'+esc(r)+'">'
     +'<button type="button" class="fs" id="'+px+'_resp_b" data-rapido="'+(rapido?1:0)+'" onclick="_elegirRespCampo(\''+px+'\')" style="margin:0;flex:1 1 140px;min-width:0;text-align:left;cursor:pointer;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;'+(r?'color:#0369a1;font-weight:700':'color:var(--text3)')+'">👤 '+esc(r||'Responsable')+'</button>'
     +'</div>';
+}
+// Importante = lo que antes era Alta o Urgente (se conserva cuál era)
+function _notaEsImp(p){return p==='alta'||p==='urgente';}
+function _notaImpToggle(px){
+  var h=document.getElementById(px+'_pri'),b=document.getElementById(px+'_pri_b');if(!h||!b)return;
+  var on=!_notaEsImp(h.value);h.value=on?'alta':'media';
+  b.textContent=on?'⭐ Importante':'☆ Importante';b.style.color=on?'#a16207':'var(--text3)';b.style.fontWeight=on?'800':'';
+  if(b.getAttribute('data-rapido')==='1'){S.notaPriNueva=h.value;saveUIState();}
 }
 function _valCampo(id){var x=document.getElementById(id);return x?String(x.value||'').trim():'';}
 // Listado de responsables (colaboradores de la obra y los ya usados): se elige
@@ -10965,7 +11001,7 @@ function _imgDibujar(ctx,notas,fotos,obra,rangos){
     var lT=lineas(tit,"650 17px "+F,iw),lC=cuerpo.trim()?lineas(cuerpo,"400 14.5px "+F,iw):[];
     var chips=[];
     if(n.tipo==='pendiente'){
-      if(n.prioridad&&NOTA_PRI[n.prioridad])chips.push([NOTA_PRI[n.prioridad][0],NOTA_PRI[n.prioridad][1],NOTA_PRI[n.prioridad][2]]);
+      if(_notaEsImp(n.prioridad))chips.push(['⭐ Importante','#a16207','#fef9c3']);
       if(n.vence)chips.push(['⏰ Vence '+fmt(n.vence),'#9a3412','#ffedd5']);
       if(n.responsable)chips.push(['👤 '+n.responsable,'#1d4ed8','#dbeafe']);
       chips.push(hecha?['✓ Hecha','#15803d','#dcfce7']:['Pendiente','#6b7586','#f1f5f9']);
@@ -11261,7 +11297,7 @@ function rNotas(mc){
     var fij=lista.filter(function(n){return n.fijada;});
     if(fij.length){h+='<div class="txs fw7 mb-6" style="color:'+c+'">📌 Fijadas</div>'+fij.map(function(n){return _notaCard(n,true);}).join('');}
     var _oe=_notasOrdenEf(),dia='',sinDias=_oe==='pri'||_oe==='venc';
-    if(sinDias)h+='<div class="txs fw7 mt-12 mb-6" style="color:var(--text2);border-bottom:2px solid '+c+'33;padding-bottom:3px">'+(_oe==='pri'?'⚡ Por prioridad':'⏰ Por vencimiento')+'</div>';
+    if(sinDias)h+='<div class="txs fw7 mt-12 mb-6" style="color:var(--text2);border-bottom:2px solid '+c+'33;padding-bottom:3px">'+(_oe==='pri'?'⭐ Importantes primero':'⏰ Por vencimiento')+'</div>';
     lista.forEach(function(n){
       if(n.fijada)return;
       if(sinDias){h+=_notaCard(n,true);return;}
@@ -11278,7 +11314,7 @@ function rNotas(mc){
 }
 // Renglón con los filtros puestos: cada uno se saca con su ✕
 function _notasResumenFiltros(){
-  var it=[],ord={asc:'📅 Más antiguas',pri:'🚦 Por prioridad',venc:'⏰ Por vencimiento'};
+  var it=[],ord={asc:'📅 Más antiguas',pri:'⭐ Importantes primero',venc:'⏰ Por vencimiento'};
   if(S.notasVista)it.push([S.notasVista==='tareas'?'☑️ Tareas':'📝 Registro',"_notasVer('')"]);
   if(S.notasCuaderno)it.push(['📒 '+S.notasCuaderno,"_notaFiltrarCuad('')"]);
   if(S.notasEstado)it.push([S.notasEstado==='vig'?'⏳ Vigentes':'✅ Realizadas',"S.notasEstado='';saveUIState();render()"]);
@@ -11306,7 +11342,7 @@ function _notasPanelFiltros(cuads){
     +_fSec('Tipo',sel("S.notasTipo=this.value;saveUIState();render()",op('','🏷️ Todos los tipos',!S.notasTipo)+Object.keys(NOTA_TIPOS).filter(function(k){return S.notasVista==='registro'?k!=='pendiente':S.notasVista==='tareas'?k==='pendiente':true;}).map(function(k){return op(k,NOTA_TIPOS[k],S.notasTipo===k);}).join('')))
     +_fSec('Estado',sel("S.notasEstado=this.value;saveUIState();render()",op('','📋 Vigentes y hechas',!S.notasEstado)+op('vig','⏳ Vigentes',S.notasEstado==='vig')+op('hechas','✅ Realizadas',S.notasEstado==='hechas')))
     +_fSec('Responsable',sel("S.notasResp=this.value;saveUIState();render()",op('','👤 Todos',!S.notasResp)+rs.map(function(r){var k=pendResp.filter(function(n){return _mismoResp(n.responsable,r);}).length;return op(r,'👤 '+esc(r)+' ('+k+')',_mismoResp(S.notasResp,r));}).join('')+op('__sin','🚫 Sin responsable ('+pendResp.filter(function(n){return !String(n.responsable||'').trim();}).length+')',S.notasResp==='__sin')))
-    +_fSec('Orden',sel("S.notasOrden=this.value;saveUIState();render()",op('desc','📅 Más recientes',['asc','pri','venc'].indexOf(_notasOrdenEf())<0)+op('asc','📅 Más antiguas',_notasOrdenEf()==='asc')+op('pri','🚦 Por prioridad',_notasOrdenEf()==='pri')+op('venc','⏰ Por vencimiento',_notasOrdenEf()==='venc')))
+    +_fSec('Orden',sel("S.notasOrden=this.value;saveUIState();render()",op('desc','📅 Más recientes',['asc','pri','venc'].indexOf(_notasOrdenEf())<0)+op('asc','📅 Más antiguas',_notasOrdenEf()==='asc')+op('pri','⭐ Importantes primero',_notasOrdenEf()==='pri')+op('venc','⏰ Por vencimiento',_notasOrdenEf()==='venc')))
     +_fSec('Solo las que tienen',tilde(S.notasAlerta,'🚨 Alerta',"S.notasAlerta=this.checked;saveUIState();render()")+tilde(S.notasChat,'🗨️ Conversación',"S.notasChat=this.checked;saveUIState();render()"))
     +'<div class="flex gap-6 mt-4">'+(_notasFiltrosN()?_fLimpiar("S.notasVista='';S.notasCuaderno='';S.notasOrden='desc';S.notasTipo='';S.notasEstado='';S.notasResp='';S.notasAlerta=false;S.notasChat=false;saveUIState();render()"):'')
     +'<button class="btn btn-sec btn-s" style="margin-left:auto" onclick="S.notasFiltros=false;saveUIState();render()">Listo</button></div>'
@@ -11390,7 +11426,7 @@ function _notaCard(n,conFecha){
     +'<div class="nota-fila" style="align-items:flex-start">'
     +(S.notasSelMode?'<input type="checkbox" '+((S.notasSel||{})[n.id]?'checked':'')+' onclick="_notaSelToggle(\''+n.id+'\')" title="Incluir en el PDF" style="width:22px;height:22px;accent-color:#ca8a04;flex-shrink:0;margin-right:2px">':'')
     +(S.notasVista==='tareas'&&n.tipo==='pendiente'?'':pill(_notaTipoLabel(n.tipo||'registro'),tc.b,'#fff'))
-    +((n.tipo==='pendiente'||n.prioridad)&&NOTA_PRI[n.prioridad||'media']?pill(NOTA_PRI[n.prioridad||'media'][0],NOTA_PRI[n.prioridad||'media'][2],NOTA_PRI[n.prioridad||'media'][1]):'')
+    +(_notaEsImp(n.prioridad)?pill('⭐ Importante','#fef9c3','#a16207'):'')
     +_alertTag(n)
     +'<span style="margin-left:auto;display:flex;flex-direction:column;align-items:flex-end;gap:4px"><span style="display:flex;align-items:center;gap:4px"><span style="font-size:11px!important;font-weight:700;color:var(--text2);white-space:nowrap">'+(conFecha?esc(_notaDiaCorto(n.fecha))+(n.hora?' · '+esc(n.hora):''):esc(n.hora||''))+'</span>'
     +(function(){var nl=_chatSinLeer('notas',n.id);return nl?'<span title="'+nl+' mensaje'+(nl>1?'s':'')+' nuevo'+(nl>1?'s':'')+' del colaborador" style="min-width:20px;height:20px;padding:0 6px;box-sizing:border-box;border-radius:10px;background:#0d9488;color:#fff;font-size:11px;font-weight:800;line-height:1;display:inline-flex;align-items:center;justify-content:center;font-variant-numeric:tabular-nums lining-nums">'+nl+'</span>':'';})()
