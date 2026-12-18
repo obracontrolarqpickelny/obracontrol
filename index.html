@@ -22792,7 +22792,7 @@ async function _foSubir(url,metodo,meta,blob,mime,alAvanzar){
     var fin=Math.min(o+FO_TROZO,blob.size),r=null,ultimo=null;
     for(var i=0;i<4;i++){
       try{
-        r=await fetchWithTimeout(sesion,{method:'PUT',headers:{'Content-Range':'bytes '+o+'-'+(fin-1)+'/'+blob.size},body:blob.slice(o,fin)},180000);
+        r=await _foPut(sesion,{'Content-Range':'bytes '+o+'-'+(fin-1)+'/'+blob.size},blob.slice(o,fin),180000,alAvanzar?(function(o0){return function(b){alAvanzar((o0+b)/blob.size);};})(o):null);
         if(r.status===308||r.ok)break;
         ultimo=new Error('Drive '+r.status+' al subir');r=null;
       }catch(e){ultimo=e;r=null;}
@@ -22804,6 +22804,28 @@ async function _foSubir(url,metodo,meta,blob,mime,alAvanzar){
     if(alAvanzar)alAvanzar(o/blob.size);
   }
 }
+// Un trozo de la subida a Drive con XMLHttpRequest: a diferencia de fetch,
+// avisa cuántos bytes van saliendo, y así la barra avanza de verdad.
+function _foPut(url,headers,body,ms,alSalir){
+  return new Promise(function(ok,mal){
+    var x=new XMLHttpRequest();x.open('PUT',url,true);x.timeout=ms||180000;
+    Object.keys(headers||{}).forEach(function(k){x.setRequestHeader(k,headers[k]);});
+    if(alSalir&&x.upload)x.upload.onprogress=function(e){if(e.lengthComputable)alSalir(e.loaded);};
+    x.onload=function(){var t=x.responseText;ok({status:x.status,ok:x.status>=200&&x.status<300,json:function(){return Promise.resolve(JSON.parse(t||'{}'));}});};
+    x.onerror=function(){mal(new Error('Se cortó la conexión'));};
+    x.ontimeout=function(){mal(new Error('Tardó demasiado'));};
+    x.send(body);
+  });
+}
+// Avance estimado mientras se espera algo que no informa cuánto lleva (el envío
+// por el script de Google va de una sola vez): sube rápido al principio y cada
+// vez más despacio, sin llegar nunca a «hasta» hasta que termina de verdad.
+var _foGoteo=null;
+function _foGotear(desde,hasta,seg){
+  _foParar();var t0=Date.now();
+  _foGoteo=setInterval(function(){var t=(Date.now()-t0)/1000;_foAvance(desde+(hasta-desde)*(1-Math.exp(-t/seg)));},300);
+}
+function _foParar(){if(_foGoteo){clearInterval(_foGoteo);_foGoteo=null;}}
 async function _foListar(pid,forzar){
   var c=_foCache[pid];
   if(c&&!forzar&&Date.now()-c.ts<1800000)return c;
@@ -22831,7 +22853,9 @@ function _foNombreObra(p){return String(p.name||'OBRA').toUpperCase().replace(/[
 async function _foSubirItem(it){
   var p=(D.projects||[]).find(function(x){return x.id===it.pid;});
   if(!p)throw new Error('La obra ya no existe');
-  var lista=await _foListar(it.pid,false);
+  _foAvance(0.02);_foGotear(0.02,0.09,2.5);
+  try{var lista=await _foListar(it.pid,false);}finally{_foParar();}
+  _foAvance(0.09);
   var huella=await _foHuella(it.archivo);
   if(lista.some(function(f){return (f.appProperties||{}).ocHash===huella;}))return 'repetida';
   var num=_foProximoNumero(lista,it.fecha),m=_foMomento(it.fecha,it.hora,num);
@@ -22842,11 +22866,17 @@ async function _foSubirItem(it){
   var f;
   if(_foScript()){
     if(cuerpo.size>30*1048576)throw new Error('Es muy pesado para subir sin Google: tocá «Conectar y subir»');
-    _foAvance(0.15);
-    var js=await _eqApi('sync_fw_subir',{pid:it.pid,meta:meta,mime:mime,b64:await _foB64(cuerpo)},360000);
+    var b64=await _foB64(cuerpo);_foAvance(0.12);
+    // ~3 s por MB con datos móviles comunes; se ajusta solo: nunca llega a 97 % antes de terminar
+    _foGotear(0.12,0.97,Math.max(3,cuerpo.size/1048576*3));
+    try{var js=await _eqApi('sync_fw_subir',{pid:it.pid,meta:meta,mime:mime,b64:b64},360000);}finally{_foParar();}
     if(!js||!js.ok||!js.file)throw new Error((js&&js.error)||'no se pudo subir');
     f=js.file;_foAvance(1);_foMarcarScriptViejo(false);
-  } else f=await _foSubir(FO_UP+'?uploadType=resumable&fields='+encodeURIComponent(FO_CAMPOS),'POST',meta,cuerpo,mime,function(fr){_foAvance(fr);});
+  } else {
+    _foAvance(0.12);
+    f=await _foSubir(FO_UP+'?uploadType=resumable&fields='+encodeURIComponent(FO_CAMPOS),'POST',meta,cuerpo,mime,function(fr){_foAvance(0.12+0.86*fr);});
+    _foAvance(1);
+  }
   lista.unshift(f);
   await _foGuardarMini(f.id,it.archivo,mime);
   return 'ok';
@@ -23024,7 +23054,7 @@ function _foProcesar(){if(_foProc)return _foProc;if(GD._cedida)return Promise.re
   // Una sola ventana a la vez sube la cola de fotos compartidas (nunca dos veces la misma)
   _foProc=(navigator.locks?navigator.locks.request('oc-fotos-cola',function(){return _foProcesarImpl();}):_foProcesarImpl()).finally(function(){_foProc=null;setTimeout(_foMirarCola,300);});return _foProc;}
 var _foIdx=0,_foTotal=0;
-function _foAvance(fr){var bi=document.getElementById('foB'+_foIdx),si=document.getElementById('foS'+_foIdx);if(bi){var pc=Math.max(3,Math.round((fr||0)*100));bi.style.width=pc+'%';if(si)si.textContent=pc+'%';}var b=$('foBarra');if(b&&_foTotal)b.style.width=Math.round(((_foIdx+(fr||0))/_foTotal)*100)+'%';var t=$('foTxt');if(t)t.textContent='Guardando '+(_foIdx+1)+' de '+_foTotal+'…';}
+function _foAvance(fr){var bi=document.getElementById('foB'+_foIdx),si=document.getElementById('foS'+_foIdx);if(bi){var pc=Math.max(3,Math.round((fr||0)*100));bi.style.width=pc+'%';if(si)si.textContent=pc+'%';}var b=$('foBarra');if(b&&_foTotal)b.style.width=Math.round(((_foIdx+(fr||0))/_foTotal)*100)+'%';var t=$('foTxt');if(t)t.textContent='Guardando '+(_foIdx+1)+' de '+_foTotal+'… '+Math.max(3,Math.round((fr||0)*100))+'%';}
 async function _foProcesarImpl(){
   var items=(await _foCola()).filter(function(x){return x.pid;});
   items.sort(function(a,b){return (a.fecha<b.fecha?-1:a.fecha>b.fecha?1:0)||(_foSecuencia(a.nombre)-_foSecuencia(b.nombre))||(a.orden-b.orden);});
@@ -23041,7 +23071,17 @@ async function _foProcesarImpl(){
   for(var i=0;i<items.length;i++){
     _foIdx=i;_foAvance(0);
     try{
-      var r=await _foSubirItem(items[i]);
+      var r;
+      try{r=await _foSubirItem(items[i]);}
+      catch(e1){
+        var m1=e1&&e1.message||'';
+        if(!navigator.onLine||_foEsScriptViejo(m1)||_foEsPermiso(m1)||/muy pesado|ya no existe/i.test(m1))throw e1;
+        console.warn('Reintento',items[i].nombre,e1);
+        var t=$('foTxt');if(t)t.textContent='Se cortó: reintentando '+(i+1)+' de '+_foTotal+'…';
+        await new Promise(function(ok){setTimeout(ok,3000);});
+        delete _foCache[items[i].pid]; // se vuelve a mirar Drive: si llegó, queda como «ya estaba»
+        _foAvance(0);r=await _foSubirItem(items[i]);
+      }
       await _foSacarCola(items[i].id);
       if(r==='repetida'){rep++;marcar(i,'var(--gray-l)','ya estaba');}else{ok++;marcar(i,'var(--green)','✓');}
     }catch(e){
