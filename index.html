@@ -1584,7 +1584,7 @@ function buildLogContent(){
   // Notas, agrupadas por tipo (las tareas ahora son notas "Tareas / pendientes")
   const nts=pf('notas').slice().sort(function(a,b){return String(b.fecha||'').localeCompare(String(a.fecha||''));});
   c+='NOTAS ('+nts.length+')'+NL+sep+NL;
-  Object.keys(NOTA_TIPOS).forEach(function(tp){
+  NOTA_TIPOS_TODOS.forEach(function(tp){
     var g=nts.filter(function(n){return (n.tipo||'registro')===tp;});if(!g.length)return;
     c+=_notaTipoLabel(tp).replace(/^\S+\s/,'').toUpperCase()+' ('+g.length+')'+NL;
     g.forEach(function(n){
@@ -10509,7 +10509,13 @@ function saveEditEnl(id){
 // Registro del día a día: texto, dictado, fotos y dibujos a mano alzada, en
 // cuadernos. Cada nota se puede pasar a tarea, checklist, movimiento o
 // comentario. DOT las lee y escribe en D.notas (ver DOT_NOTAS.md).
-var NOTA_TIPOS={registro:'📝 Registro',reunion:'🤝 Reunión / acuerdo',cliente:'🗣️ Comentarios del cliente',economico:'🗃️ Datos/ info de interés',pendiente:'☑️ Tareas / pendientes',idea:'💡 Idea'};
+var NOTA_TIPOS={registro:'📝 Registro',reunion:'🤝 Reunión / acuerdo',cliente:'🗣️ Comentarios del cliente',adicional:'➕ Adicionales de obra',economico:'🗃️ Datos/ info de interés',pendiente:'☑️ Tareas / pendientes',personal:'🔒 Personal'};
+// «Idea» ya no se ofrece para notas nuevas; las que existen se siguen viendo
+var NOTA_TIPOS_TODOS=Object.keys(NOTA_TIPOS).concat(['idea']);
+// Lo personal va a un libro aparte, que no se mezcla con el libro de obra
+// ni se comparte: sólo se ve entrando al «Diario personal».
+var NOTA_DIARIO='🔒 Diario personal';
+function _notaEsPersonal(n){return !!n&&(n.tipo==='personal'||n.cuaderno===NOTA_DIARIO);}
 // ── Tareas / pendientes: notas de tipo "pendiente" con prioridad, vencimiento y responsable ──
 var NOTA_PRI={baja:['🟢 Baja','#16a34a','#dcfce7'],media:['🟡 Media','#a16207','#fef9c3'],alta:['🟠 Alta','#ea580c','#ffedd5'],urgente:['🔴 Urgente','#dc2626','#fee2e2']};
 var NOTA_PRI_ORD={urgente:0,alta:1,media:2,baja:3};
@@ -10555,7 +10561,7 @@ function _quitarNotaDeVisita(id){
   toast('Quitada de la visita','var(--green)',2000);
 }
 function _notasVisitaOrdenadas(vid){
-  var ord=Object.keys(NOTA_TIPOS);
+  var ord=NOTA_TIPOS_TODOS;
   return _tareasDeVisita(vid).sort(function(a,b){
     var ia=ord.indexOf(_tipoVis(a)),ib=ord.indexOf(_tipoVis(b));ia=ia<0?99:ia;ib=ib<0?99:ib;
     return ia-ib||String(a.date||'').localeCompare(String(b.date||''));
@@ -10713,7 +10719,7 @@ function _migrarTareasANotas(){
   return ts.length;
 }
 // Tipos que ya no se ofrecen (por si una nota vieja o de DOT lo trae)
-function _notaTipoLabel(t){return NOTA_TIPOS[t]||({llamada:'📞 Llamada'})[t]||t||NOTA_TIPOS.registro;}
+function _notaTipoLabel(t){return NOTA_TIPOS[t]||({llamada:'📞 Llamada',idea:'💡 Idea'})[t]||t||NOTA_TIPOS.registro;}
 // Colaborador registrado como cliente o propietario: lo que manda entra como "Comentarios del cliente"
 function _colabEsCliente(id){var co=(D.colaboradores||[]).find(function(c){return c.id===id;});return !!(co&&/^(cliente|propietario)$/i.test(String(co.role||'').trim()));}
 // "Llamada" se quitó: las notas que lo tenían pasan a Reunión / acuerdo
@@ -10804,6 +10810,7 @@ function _notasFiltradas(){
   return pf('notas').filter(function(n){
     if(S.notasSoloOjo&&!n.alPropietario)return false;
     if(S.notasCuaderno&&(n.cuaderno||NOTA_CUADERNO_DEF)!==S.notasCuaderno)return false;
+    if(!S.notasCuaderno&&S.notasTipo!=='personal'&&_notaEsPersonal(n))return false;
     if(S.notasVista==='registro'&&n.tipo==='pendiente')return false;
     if(S.notasVista==='tareas'&&n.tipo!=='pendiente')return false;
     // En Tareas, las hechas quedan aparte (se ven con "Ver hechas")
@@ -10898,6 +10905,10 @@ function _notaVenRapida(px,cual,rapido){
   try{el.dispatchEvent(new Event('input',{bubbles:true}));el.dispatchEvent(new Event('change',{bubbles:true}));}catch(_){}
   if(rapido){S.notaVenNueva=v;saveUIState();}
   toast(v?'Vence '+(cual===0||cual==='0'?'hoy':cual==='1'?'mañana':fmts(v)):'Sin fecha','var(--pri)',1200);
+}
+function _notaTipoCuad(t){
+  if(t==='personal'){S.notaCuadernoNuevo=_crearCuaderno(NOTA_DIARIO);toast('🔒 Va al Diario personal: no se mezcla con el libro de obra ni se comparte','#475569',3500);}
+  else if(S.notaCuadernoNuevo===NOTA_DIARIO)S.notaCuadernoNuevo=NOTA_CUADERNO_DEF;
 }
 function _notaEsImp(p){return p==='alta'||p==='urgente';}
 function _notaImpToggle(px){
@@ -11244,6 +11255,7 @@ function _compDescargar(){
 function _avisoElegirNotas(){toast('Tildá las notas y tocá 🖼️ Imagen','var(--pri)',3000);}
 function compartirNotaColab(id){
   var n=(D.notas||[]).find(function(x){return x.id===id;});if(!n)return;
+  if(_notaEsPersonal(n)){toast('Es personal 🔒: no se manda a nadie','var(--red)',3000);return;}
   shareToInbox(n.tipo==='pendiente'?'tarea':'nota',id,'');
 }
 // Comentario cargado al sacar la foto → comentario de la foto (el mismo sistema
@@ -11266,7 +11278,7 @@ function rNotas(mc){
   var c=MC.notas;
   var cuads=_notaCuadernos();
   if(S.notasCuaderno&&cuads.indexOf(S.notasCuaderno)<0)S.notasCuaderno='';
-  var cuadNueva=_cuadSel();
+  var cuadNueva=S.notaTipoNueva==='personal'?NOTA_DIARIO:_cuadSel();
   var tipoNueva=S.notaTipoNueva||(S.notasVista==='tareas'?'pendiente':'registro');
   var adj=S.notaAdj||[];
   var lista=_notasFiltradas();
@@ -11277,11 +11289,11 @@ function rNotas(mc){
   // Asiento rápido
   h+='<div class="card mb-10" style="border-left:3px solid '+c+';padding:8px 10px">'
     +'<div class="flex gap-6 mb-6" style="flex-wrap:nowrap">'
-    +'<select class="fs" style="margin:0;flex:1;min-width:0;height:32px;padding:2px 8px;font-size:12.5px" onchange="S.notaTipoNueva=this.value;var _t=$(\'nota_q\');if(_t)S.notaBorrador=_t.value;saveUIState();render()">'+Object.keys(NOTA_TIPOS).map(function(k){return '<option value="'+k+'"'+(k===tipoNueva?' selected':'')+'>'+NOTA_TIPOS[k]+'</option>';}).join('')+'</select>'
-    +'<select class="fs" style="margin:0;flex:1;min-width:0;height:32px;padding:2px 8px;font-size:12.5px" onchange="if(this.value===\'__nuevo\'){nuevoCuadernoNota();}else{S.notaCuadernoNuevo=this.value;saveUIState();}" title="Cuaderno donde se asienta">'+cuads.map(function(k){return '<option value="'+esc(k)+'"'+(k===cuadNueva?' selected':'')+'>📒 '+esc(k)+'</option>';}).join('')+'<option value="__nuevo">➕ Nuevo cuaderno…</option></select>'
+    +'<select class="fs" style="margin:0;flex:1;min-width:0;height:32px;padding:2px 8px;font-size:12.5px" onchange="S.notaTipoNueva=this.value;_notaTipoCuad(this.value);var _t=$(\'nota_q\');if(_t)S.notaBorrador=_t.value;saveUIState();render()">'+Object.keys(NOTA_TIPOS).map(function(k){return '<option value="'+k+'"'+(k===tipoNueva?' selected':'')+'>'+NOTA_TIPOS[k]+'</option>';}).join('')+'</select>'
+    +'<select class="fs" style="margin:0;flex:1;min-width:0;height:32px;padding:2px 8px;font-size:12.5px" onchange="if(this.value===\'__nuevo\'){nuevoCuadernoNota();}else{S.notaCuadernoNuevo=this.value;if(this.value===NOTA_DIARIO)S.notaTipoNueva=\'personal\';else if(S.notaTipoNueva===\'personal\')S.notaTipoNueva=\'registro\';saveUIState();render();}" title="Cuaderno donde se asienta">'+cuads.map(function(k){return '<option value="'+esc(k)+'"'+(k===cuadNueva?' selected':'')+'>📒 '+esc(k)+'</option>';}).join('')+'<option value="__nuevo">➕ Nuevo cuaderno…</option></select>'
     +'</div>'
     +(tipoNueva==='pendiente'?_notaCamposTarea('nota',{prioridad:S.notaPriNueva,vence:S.notaVenNueva,responsable:S.notaRespNueva},true)+(S.notaChkAbierto?'<div class="mb-8"><label class="fl">☑️ Check list · un ítem por renglón <button type="button" class="link-tag" style="font-size:11px" onclick="var _c=$(\'nota_chk\');if(_c)S.notaChkBorrador=_c.value;S.notaChkAbierto=false;saveUIState();render()">Ocultar</button></label><textarea class="ft" id="nota_chk" rows="3" style="margin:0" placeholder="Verificar estribos&#10;Revisar recubrimiento&#10;Limpiar encofrado" onblur="S.notaChkBorrador=this.value;saveUIState()">'+esc(S.notaChkBorrador||'')+'</textarea></div>':'<button type="button" class="btn btn-sec btn-s mb-8" onclick="var _t=$(\'nota_q\');if(_t)S.notaBorrador=_t.value;S.notaChkAbierto=true;saveUIState();render();setTimeout(function(){var _c=$(\'nota_chk\');if(_c)_c.focus();},60)">☑️ Agregar check list</button>'):'')
-    +'<textarea class="ft" id="nota_q" rows="'+(S.notaBorrador?Math.min(6,Math.max(2,String(S.notaBorrador).split('\n').length+Math.floor(String(S.notaBorrador).length/45))):1)+'" style="margin:0;min-height:0;resize:none" placeholder="'+(tipoNueva==='economico'?'Dato para tener a mano: precio, proveedor, teléfono…':'¿Qué pasó hoy en la obra?')+'" onfocus="if(this.rows<3)this.rows=3" oninput="this.style.height=\'auto\';this.style.height=Math.min(this.scrollHeight+2,200)+\'px\'" onblur="S.notaBorrador=this.value;saveUIState()">'+esc(S.notaBorrador||'')+'</textarea>'
+    +'<textarea class="ft" id="nota_q" rows="'+(S.notaBorrador?Math.min(6,Math.max(2,String(S.notaBorrador).split('\n').length+Math.floor(String(S.notaBorrador).length/45))):1)+'" style="margin:0;min-height:0;resize:none" placeholder="'+(tipoNueva==='economico'?'Dato para tener a mano: precio, proveedor, teléfono…':tipoNueva==='personal'?'Sólo para vos: una deuda, un arreglo, un error para no repetir…':tipoNueva==='adicional'?'Adicional: qué se agregó, quién lo pidió, cuánto…':'¿Qué pasó hoy en la obra?')+'" onfocus="if(this.rows<3)this.rows=3" oninput="this.style.height=\'auto\';this.style.height=Math.min(this.scrollHeight+2,200)+\'px\'" onblur="S.notaBorrador=this.value;saveUIState()">'+esc(S.notaBorrador||'')+'</textarea>'
     +(adj.length?'<div id="nota_adj" class="flex gap-6 mt-6" style="flex-wrap:wrap">'+adj.map(function(u,i){var _cp=(u&&u.caption)||'';u=(u&&u.url)||u;return '<div style="position:relative"'+(_cp?' title="'+esc(_cp)+'"':'')+'>'+(_cp?_circuloCmts(1):'')+'<img src="'+esc(_resolveImg(u))+'" onclick="_editarFotoBorrador(\'adj\','+i+')" title="Tocá para marcar o comentar" style="width:64px;height:64px;object-fit:cover;border-radius:8px;border:1px solid var(--brd);cursor:pointer"><button title="Marcar o comentar" onclick="_editarFotoBorrador(\'adj\','+i+')" style="position:absolute;bottom:-6px;left:-6px;border:none;background:#ca8a04;color:#fff;border-radius:50%;width:22px;height:22px;font-size:11px;cursor:pointer">✏️</button><button onclick="S.notaAdj.splice('+i+',1);saveUIState();render()" style="position:absolute;top:-6px;right:-6px;border:none;background:var(--red);color:#fff;border-radius:50%;width:20px;height:20px;font-size:11px;cursor:pointer">✕</button></div>';}).join('')+'</div>':'')
     +'<div class="flex gap-4 mt-6 items-center" style="flex-wrap:nowrap">'
     +'<button class="btn btn-sec btn-s" id="nota_mic" title="Dictar" style="flex:1;height:34px;font-size:16px;padding:4px 4px;justify-content:center" onclick="var _t=$(\'nota_q\');if(_t&&_t.rows<3)_t.rows=3;dictarNota(\'nota_q\',this)">🎤</button>'
@@ -11311,7 +11323,7 @@ function rNotas(mc){
       +'<button class="btn btn-sec btn-s" onclick="_notasSelSalir()">✕</button></div>';}
   if(S.notasVencF){var _nv=_notasVenc(),_nvv=_nv.filter(function(x){return x.d<0;}).length;
     h+='<div class="flex items-center gap-6 mb-10" style="padding:6px 10px;border-radius:10px;background:'+(_nvv?'#fef2f2':'#fff7ed')+';border:1px solid '+(_nvv?'#fecaca':'#fed7aa')+'"><span class="txs fw7" style="flex:1;color:'+(_nvv?'#dc2626':'#c2410c')+'">⏰ Vencidas y por vencer ('+_nv.length+')</span><button class="btn btn-sec btn-s" onclick="S.notasVencF=false;S.notasOrden=\'desc\';saveUIState();render()">✕ Ver todas</button></div>';}
-  h+=_ojoFranja('notas','notas',pf('notas'));
+  if(S.notasCuaderno!==NOTA_DIARIO)h+=_ojoFranja('notas','notas',pf('notas').filter(function(n){return !_notaEsPersonal(n);}));
   if(!lista.length){
     h+='<div class="empty"><span style="color:'+c+'">'+I.edit+'</span><div class="ts mt-8">'+((S.notasBuscar||S.notasTipo||S.notasEstado||S.notasAlerta||S.notasChat||S.notasVencF)?'Sin notas con ese filtro':S.notasCuaderno?'El cuaderno «'+esc(S.notasCuaderno)+'» todavía no tiene notas':'Todavía no hay notas')+'</div><div class="txxs tc3 mt-4">Asentá lo que pasa en la obra: avances, acuerdos, llamadas, ideas.</div></div>';
   } else {
@@ -11386,6 +11398,8 @@ var NOTA_COL={
   pendiente:{b:'#C98A0C',f:'#FDF8EA',t:'#8A5A06',n:'Tareas'},
   reunion:{b:'#178F84',f:'#ECF8F6',t:'#0F6B63',n:'Reunión'},
   idea:{b:'#7C5CD6',f:'#F4F1FD',t:'#5B3FB8',n:'Ideas'},
+  adicional:{b:'#EA580C',f:'#FFF4EC',t:'#C2410C',n:'Adicionales'},
+  personal:{b:'#475569',f:'#F1F5F9',t:'#334155',n:'Personal'},
   registro:{b:'#94A3B8',f:'',t:'#475569',n:'Registro'}
 };
 function _notaCol(t){return NOTA_COL[t]||NOTA_COL.registro;}
@@ -11394,7 +11408,7 @@ function _notasChipsTipo(){
   var prev=S.notasTipo;S.notasTipo='';
   var base;try{base=_notasFiltradas();}finally{S.notasTipo=prev;}
   var cu={};base.forEach(function(n){var k=NOTA_COL[n.tipo]?n.tipo:'registro';cu[k]=(cu[k]||0)+1;});
-  var ks=['cliente','economico','pendiente','reunion','idea','registro'].filter(function(k){return cu[k]||prev===k;});
+  var ks=['cliente','adicional','economico','pendiente','reunion','idea','personal','registro'].filter(function(k){return cu[k]||prev===k;});
   if(ks.length<2&&!prev)return '';
   var b=function(k,txt,num,col,act){return '<button onclick="S.notasTipo=\''+k+'\';saveUIState();render()" style="'+(act?'background:'+col.b+';color:#fff':'background:'+(col.f||'var(--gray-ll)')+';color:'+col.t+';border-color:'+col.b+'55')+'">'+txt+'<b>'+num+'</b></button>';};
   return '<div class="nota-chips">'+b('','Todo',base.length,{b:'#334155',f:'',t:'#334155'},!prev)
@@ -11579,7 +11593,7 @@ function guardarNotaRapida(){
   var _ck=$('nota_chk');var _its=(S.notaTipoNueva==='pendiente'?String((_ck?_ck.value:S.notaChkBorrador)||''):'').split('\n').map(function(l){return l.trim();}).filter(Boolean).map(function(l){return {id:uid(),text:l,done:false};});
   if(!tx&&!adj.length&&!_its.length){toast('Escribí, dictá o agregá una foto','var(--orange)');return;}
   var n={id:uid(),projectId:S.proj,fecha:td(),hora:_notaHora(),tipo:S.notaTipoNueva||'registro',
-    cuaderno:_cuadSel(),titulo:'',texto:tx,personas:'',
+    cuaderno:S.notaTipoNueva==='personal'?_crearCuaderno(NOTA_DIARIO):_cuadSel(),titulo:'',texto:tx,personas:'',
     photos:adj.map(function(u){return mkPhoto((u&&u.url)||u,(u&&u.caption)||'');}),fijada:false,derivados:[],
     cargadoPor:(D.user&&D.user.name)||'',date:nw(),updatedAt:nw()};
   if(n.tipo==='pendiente'){
@@ -11605,7 +11619,7 @@ function abrirNota(id){
   d.innerHTML='<div class="mo-c" style="max-width:560px"><div class="mo-h"><h3 style="color:'+MC.notas+'">'+(n?'Editar nota':'Nueva nota')+'</h3><button class="tbtn" onclick="document.getElementById(\'notaM\').remove()">'+I.x+'</button></div>'
     +'<div class="fr"><div class="fg"><label class="fl">Fecha</label><input class="fi" type="date" id="nm_f" value="'+esc(n?n.fecha:td())+'"></div>'
     +'<div class="fg"><label class="fl">Hora</label><input class="fi" type="time" id="nm_h" value="'+esc(n?(n.hora||''):_notaHora())+'"></div></div>'
-    +'<div class="fr"><div class="fg"><label class="fl">Tipo</label><select class="fs" id="nm_t" onchange="var _b=document.getElementById(\'nm_tarea\');if(_b)_b.style.display=this.value===\'pendiente\'?\'\':\'none\'">'+Object.keys(NOTA_TIPOS).map(function(k){return '<option value="'+k+'"'+(k===((n&&n.tipo)||S.notaTipoNueva||'registro')?' selected':'')+'>'+NOTA_TIPOS[k]+'</option>';}).join('')+'</select></div>'
+    +'<div class="fr"><div class="fg"><label class="fl">Tipo</label><select class="fs" id="nm_t" onchange="var _b=document.getElementById(\'nm_tarea\');if(_b)_b.style.display=this.value===\'pendiente\'?\'\':\'none\';var _c=document.getElementById(\'nm_c\');if(_c&&this.value===\'personal\'){if(![].some.call(_c.options,function(o){return o.value===NOTA_DIARIO;})){var _o=document.createElement(\'option\');_o.text=\'📒 \'+NOTA_DIARIO;_o.value=NOTA_DIARIO;_c.insertBefore(_o,_c.lastElementChild);}_c.value=NOTA_DIARIO;}else if(_c&&_c.value===NOTA_DIARIO){_c.value=NOTA_CUADERNO_DEF;}">'+Object.keys(NOTA_TIPOS).map(function(k){return '<option value="'+k+'"'+(k===((n&&n.tipo)||S.notaTipoNueva||'registro')?' selected':'')+'>'+NOTA_TIPOS[k]+'</option>';}).join('')+'</select></div>'
     +'<div class="fg"><label class="fl">Cuaderno</label><select class="fs" id="nm_c" onchange="if(this.value===\'__nuevo\'){var _n=_crearCuaderno(prompt(\'Nombre del cuaderno nuevo:\'));if(_n){if(![].some.call(this.options,function(o){return o.value===_n;})){var _o=document.createElement(\'option\');_o.text=_n;_o.value=_n;this.insertBefore(_o,this.lastElementChild);}this.value=_n;}else{this.selectedIndex=0;}}">'+(cuads.indexOf(cu)<0?cuads.concat([cu]):cuads).map(function(k){return '<option value="'+esc(k)+'"'+(k===cu?' selected':'')+'>'+esc(k)+'</option>';}).join('')+'<option value="__nuevo">➕ Nuevo cuaderno…</option></select></div></div>'
     +'<div id="nm_tarea" style="display:'+((((n&&n.tipo)||S.notaTipoNueva)==='pendiente')?'':'none')+'"><label class="fl">Prioridad · vencimiento · responsable</label>'+_notaCamposTarea('nm',n||{prioridad:S.notaPriNueva},false)+'<label class="fl">☑️ Check list (opcional)</label><div id="nm_items"></div><div class="flex gap-4 mb-10"><textarea class="ft" id="nm_item_new" rows="1" placeholder="Agregar ítem (o pegá varios, uno por renglón)" style="margin:0;flex:1;min-height:38px" onkeydown="if(event.key===\'Enter\'&&!event.shiftKey){event.preventDefault();_notaEditAgregar();}"></textarea><button type="button" class="btn btn-s" style="background:var(--gray-ll);color:var(--text2)" onclick="_notaEditAgregar()">'+I.plus+' Ítem</button></div>'+'</div>'
     +'<div class="fg"><label class="fl">Título (opcional)</label><input class="fi" id="nm_ti" value="'+esc(n?(n.titulo||''):'')+'" placeholder="Ej: Hormigonado losa sector A"></div>'
@@ -11702,6 +11716,7 @@ function guardarNota(){
   if(!D.notas)D.notas=[];
   var n=e.id?D.notas.find(function(x){return x.id===e.id;}):null;
   var datos={fecha:v('nm_f')||td(),hora:v('nm_h'),tipo:v('nm_t')||'registro',cuaderno:v('nm_c')||NOTA_CUADERNO_DEF,titulo:ti,personas:v('nm_p'),texto:tx,photos:e.photos||[],items:its,updatedAt:nw()};
+  if(datos.tipo==='personal')datos.cuaderno=NOTA_DIARIO;
   if(document.getElementById('nm_chk'))datos.checklistId=v('nm_chk');
   if(!n&&window._notaVisitaNueva){datos.visitaId=window._notaVisitaNueva;}
   window._notaVisitaNueva=null;
@@ -12573,7 +12588,7 @@ function exportNotasPDF(soloElegidas){
   var p=D.projects.find(function(x){return x.id===S.proj;})||{};
   var filtros=[];
   if(S.notasCuaderno)filtros.push('Cuaderno: '+S.notasCuaderno);
-  if(S.notasTipo)filtros.push(NOTA_TIPOS[S.notasTipo]);
+  if(S.notasTipo)filtros.push(_notaTipoLabel(S.notasTipo));
   if(S.notasBuscar)filtros.push('"'+S.notasBuscar+'"');
   if(S.notasEstado)filtros.push(S.notasEstado==='vig'?'Vigentes':'Realizadas');
   if(S.notasAlerta&&S.notasChat)filtros.push('Con alerta o conversación');
@@ -12607,7 +12622,7 @@ function exportNotasPDF(soloElegidas){
   var h='<!DOCTYPE html><html><head><meta charset="UTF-8"><title>Libro de obra - '+esc(p.name||'')+'</title><style>@page{size:A4;margin:16mm}body{font-family:Arial,sans-serif;max-width:210mm;margin:0 auto;padding:16px;color:#1f2937}'
     +'h1{font-size:14pt;border-bottom:3px solid #ca8a04;padding-bottom:4px;margin:0 0 2px}.sub{font-size:8.5pt;color:#64748b;margin-bottom:12px}'
     +'h2{font-size:10pt;color:#a16207;border-bottom:1px solid #fde68a;padding-bottom:2px;margin:14px 0 6px;page-break-after:avoid}'
-    +'.nota{border-left:3px solid #fde68a;padding:4px 10px;margin-bottom:10px;page-break-inside:avoid}.nota.hecha{border-left-color:#86efac}'
+    +'.nota{border:1px solid #e5e7eb;border-left:4px solid #facc15;border-radius:8px;background:#fcfcfb;padding:7px 12px 8px;margin-bottom:12px;page-break-inside:avoid;-webkit-print-color-adjust:exact;print-color-adjust:exact}.nota.hecha{border-left-color:#22c55e}'
     +'.est{float:right;font-size:8pt;font-weight:800;border-radius:6px;padding:1px 7px;margin-left:8px}.est.ok{background:#dcfce7;color:#166534;border:1px solid #86efac}.est.no{background:#fff7ed;color:#c2410c;border:1px solid #fdba74}'
     +'.ini{font-size:8pt;color:#475569;margin-top:2px}'
     +'.charla{margin-top:6px;border-top:1px dashed #cbd5e1;padding-top:4px}.ch{font-size:7.5pt;font-weight:700;color:#0f766e;margin-bottom:2px}'
@@ -14255,12 +14270,12 @@ function _cierreInformeHtml(pid,opt,fotos){
     h+='</section>';
   }
   if(S_.notas){
-    var N=_cTbl('notas',pid).slice().sort(_cOrdenFecha);
+    var N=_cTbl('notas',pid).filter(function(n){return !_notaEsPersonal(n);}).sort(_cOrdenFecha);
     if(N.length){
       h+='<section><h2>Notas ('+N.length+')</h2>';
-      Object.keys(NOTA_TIPOS).forEach(function(tp){
+      NOTA_TIPOS_TODOS.forEach(function(tp){
         var g=N.filter(function(n){return (n.tipo||'registro')===tp;});if(!g.length)return;
-        h+='<h3>'+esc(NOTA_TIPOS[tp])+' ('+g.length+')</h3>';
+        h+='<h3>'+esc(_notaTipoLabel(tp))+' ('+g.length+')</h3>';
         g.forEach(function(n){
           var t1=n.titulo||String(n.texto||'').split('\n')[0].slice(0,90),resto=n.titulo?n.texto:(String(n.texto||'').length>t1.length?n.texto:'');
           var _nc=_notaCol(n.tipo);
@@ -21107,6 +21122,7 @@ function _esPropietario(co){return !!(co&&/^(cliente|propietario)$/i.test(String
 function _propietariosObra(pid){return (D.colaboradores||[]).filter(function(c){return c.projectId===pid&&_esPropietario(c)&&c.estado!=='revocado';});}
 function _ojo(tbl,it){
   if(!it||!it.id)return '';
+  if(tbl==='notas'&&_notaEsPersonal(it))return ' <span title="Personal: no se comparte" style="font-size:11px;color:#64748b">🔒</span>';
   if(tbl==='economia'&&it.interno)return '';
   var on=!!it.alPropietario;
   return ' <button onclick="event.stopPropagation();_ojoToggle(\''+tbl+'\',\''+it.id+'\')" title="'+(on?'Lo ve el propietario. Tocá para dejar de compartirlo':'Compartir con el propietario')+'" style="border:1.5px solid '+(on?'#2563eb':'var(--brd)')+';background:'+(on?'#2563eb':'transparent')+';border-radius:9px;padding:0 7px;font-size:12px;line-height:19px;cursor:pointer;vertical-align:middle;white-space:nowrap;'+(on?'box-shadow:0 0 0 2px #bfdbfe':'opacity:.5;filter:grayscale(1)')+'">'+(on?'<span style="filter:brightness(0) invert(1)">👁</span>':'👁')+'</button>'+(_esMatTbl(tbl)?_ojoChat(tbl,it):'');
@@ -21121,6 +21137,7 @@ function _ojoFranja(clave,tbl,lista){
 function _ojoToggle(tbl,id){
   var it=(D[tbl]||[]).find(function(x){return x.id===id;});if(!it)return;
   if(tbl==='economia'&&it.interno){toast('Es privado 🔒: nunca se comparte con el propietario','var(--red)',3000);return;}
+  if(tbl==='notas'&&_notaEsPersonal(it)){toast('Es personal 🔒: nunca se comparte','var(--red)',3000);return;}
   it.alPropietario=!it.alPropietario;it.alPropietarioAt=it.alPropietario?nw():null;it.updatedAt=nw();
   sv();render();
   var hay=_propietariosObra(it.projectId||S.proj).length;
@@ -21252,6 +21269,7 @@ function _ojoChat(tbl,it){
   try{
     if(_esMatTbl(tbl))h+=_chatBtns(tbl,it,true);
     if(tbl==='economia'&&it.interno)return h;
+    if(tbl==='notas'&&_notaEsPersonal(it))return h;
     var cs=_chatCandidatos(tbl,it);if(!cs.length)return h;
     var uno=cs.length===1?cs[0]:null;
     h+=' <button onclick="event.stopPropagation();'+(uno?'abrirChat(\''+tbl+'\',\''+it.id+'\',\''+uno.id+'\')':'_chatElegir(\''+tbl+'\',\''+it.id+'\')')+'" title="'+(uno?'Abrir una charla con '+esc(uno.name||'')+' sobre esto':'Abrir una charla sobre esto: elegí con quién')+'" style="border:1px dashed #5eead4;background:transparent;color:#0f766e;border-radius:9px;padding:0 6px;font-size:11px;line-height:18px;cursor:pointer;vertical-align:middle;white-space:nowrap">💬＋</button>';
