@@ -17457,7 +17457,7 @@ function _rendirPdfHtml(pid){
         return fila(e.concepto||'Compra','Para '+esc(r.para||'')+' · entregado '+p2(r.entregado)+' · gastado '+p2(r.gastado)
           +(ap.length?' · '+ap.map(function(a){return a.modo==='devuelto'?'devuelto '+p2(a.monto):'aplicado '+p2(a.monto)+' como «'+esc(a.concepto||'')+'»';}).join(' · '):'')
           +' · <b style="color:'+(pd>0?'#1d4ed8':'#c2410c')+'">'+(pd>0?'saldo a favor del propietario '+p2(pd):'gastado de más '+p2(-pd))+'</b>');}).join('')
-      +an.map(function(x){return fila(x.a.concepto||'Pago adelantado',(x.a.detalle?esc(x.a.detalle)+' · ':'')+'Pagado por adelantado '+p2(x.c.rec)+' · usado '+p2(x.c.gast)+' · <b style="color:'+(x.c.dif>0?'#1d4ed8':'#c2410c')+'">'+(x.c.dif>0?'saldo a favor del propietario '+p2(x.c.dif):'gastado de más '+p2(-x.c.dif))+'</b>');}).join('')
+      +an.map(function(x){return fila(String(x.a.concepto||'Pago adelantado').replace(/^(Pago adelantado|Saldo a favor) — /,''),(x.a.detalle?esc(x.a.detalle)+' · ':'')+'Pagado por adelantado '+p2(x.c.rec)+' · usado '+p2(x.c.gast)+(x.c.dif<0?' · <b style="color:#c2410c">gastado de más '+p2(-x.c.dif)+'</b>':''));}).join('')
       +'</div>';
   }
   return h;
