@@ -90,10 +90,32 @@ function contarNoLeidos(msgs, v) {
     if (!m || m.tipo === 'biblioteca' || m.tipo === 'miobra') return false;
     const chat = m.chat || [], arq = chat.filter((c) => c && c.de === 'arq');
     if (m.ojo && !chat.length && !m.chatCerrado) return !m.pendId && !seen[m.id];
-    const vis = seen[m.id] || '';
+    const vis = seen[m.id] === 'v' ? '' : (seen[m.id] || '');
     if (arq.some((c) => String(c.ts) > vis)) return true;
     return !arq.length && !seen[m.id] && !m.ojo && !m.chatCerrado && !res[m.id];
   }).length;
+}
+function metaGuardar(k, v) {
+  return abrirDB().then((db) => new Promise((ok) => {
+    const tx = db.transaction('meta', 'readwrite');
+    tx.objectStore('meta').put(v, k);
+    tx.oncomplete = () => { ok(); db.close(); };
+    tx.onerror = () => { ok(); db.close(); };
+  })).catch(() => null);
+}
+// Aviso de la mañana: el servidor dice el texto de hoy; cada teléfono lo muestra
+// una sola vez. Si no contesta, sale el aviso común de la Bandeja.
+async function avisoDelDia(arq) {
+  if (!arq.api || !arq.sec) return null;
+  try {
+    const corte = new AbortController(), reloj = setTimeout(() => corte.abort(), 20000);
+    const u = arq.api + (arq.api.indexOf('?') >= 0 ? '&' : '?') + 'action=aviso_hoy&secreto=' + encodeURIComponent(arq.sec);
+    const j = await (await fetch(u, { signal: corte.signal })).json();
+    clearTimeout(reloj);
+    if (!j || !j.ok || !j.dia || !j.dia.t || (await metaLeer('diaVisto')) === j.dia.f) return null;
+    await metaGuardar('diaVisto', j.dia.f);
+    return { titulo: 'Buen día', texto: j.dia.t, tambienBandeja: (j.bdj || 0) > (j.dia.ts || 0) };
+  } catch (_) { return null; }
 }
 self.addEventListener('push', (e) => {
   let d = {};
@@ -103,6 +125,14 @@ self.addEventListener('push', (e) => {
     // Teléfono del arquitecto: aviso de que alguien le escribió (la app pone el número exacto al abrirse)
     const arq = await metaLeer('pushArq');
     if (arq && arq.url) {
+      const dia = await avisoDelDia(arq);
+      if (dia) {
+        await self.registration.showNotification('☀️ ' + dia.titulo, {
+          body: dia.texto, tag: 'oc-dia', renotify: true,
+          icon: 'icono-192.png', badge: 'icono-192.png', data: { url: arq.url, arq: true },
+        });
+        if (!dia.tambienBandeja) return;
+      }
       try { if (self.navigator && self.navigator.setAppBadge) await self.navigator.setAppBadge(); } catch (_) {}
       await self.registration.showNotification(d.t || 'ObraControl', {
         body: d.b || 'Tenés novedades en la Bandeja', tag: 'oc-arq', renotify: true,

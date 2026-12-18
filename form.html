@@ -63,6 +63,7 @@ body{font-family:'Roboto',system-ui,-apple-system,'Segoe UI',sans-serif;backgrou
 .fi:focus{border-color:var(--teal)}
 .fs{width:100%;padding:9px 12px;border:1.5px solid var(--brd);border-radius:8px;font-size:14px;font-family:inherit;background:var(--white);color:var(--text);outline:none;-webkit-appearance:none}
 .fs:focus{border-color:var(--teal)}
+.btn-dic{display:inline-flex;align-items:center;gap:6px;border:1.5px solid #fca5a5;background:#fff;color:#b91c1c;border-radius:10px;padding:8px 13px;font-size:13.5px;font-weight:800;cursor:pointer;margin:2px 0 8px;font-family:inherit}.btn-dic span{font-weight:500;color:#64748b;font-size:12px}
 .ft{width:100%;padding:9px 12px;border:1.5px solid var(--brd);border-radius:8px;font-size:13px;font-family:inherit;min-height:72px;resize:vertical;color:var(--text)}
 .ft:focus{outline:none;border-color:var(--teal)}
 .fg{margin-bottom:11px}
@@ -252,7 +253,7 @@ details.mas>div{padding-top:8px}
       </div>
       <details class="mas" id="mat_lista_wrap"><summary>Cargar varios de una vez (lista)</summary><div>
         <div class="fg"><label class="fl">Estado</label><select class="fs" id="mat_lista_tipo"><option value="mpe">🔔 Hay que pedir</option><option value="mex">📦 Hay en obra</option><option value="mrec">📬 Llegó</option></select></div>
-        <div class="fg"><label class="fl">Un material por línea: nombre, cantidad y unidad</label><textarea class="ft" id="mat_lista" rows="5" placeholder="Cemento 10 bolsa 25kg&#10;Arena gruesa 2 m3&#10;Hierro 8 15 barra"></textarea></div>
+        <div class="fg"><label class="fl">Un material por línea: nombre, cantidad y unidad</label><textarea class="ft" id="mat_lista" rows="5" placeholder="Cemento 10 bolsa 25kg&#10;Arena gruesa 2 m3&#10;Hierro 8 15 barra"></textarea><button type="button" onclick="dictar('mat_lista','lista')" class="btn-dic">🎤 Dictar <span>· una pausa entre cada material</span></button></div>
         <button class="btn btn-sec" onclick="cargarListaMat()">Agregar a la lista</button>
       </div></details>
       <div class="mat-grupo" id="mat_g_mex" style="display:none">📦 Hay en obra</div>
@@ -268,7 +269,7 @@ details.mas>div{padding-top:8px}
       <div class="sub-hdr"><button class="sub-back" onclick="showTab('cargar')">← Volver</button><span class="sub-tit" style="flex:1">✅ Checklist</span><button class="done-toggle" id="done-chk" onclick="toggleListo('chk')">✓ Marcar lista</button></div>
       <div class="card">
         <div class="fg"><label class="fl">Título del checklist</label><input class="fi" id="chk_titulo" placeholder="Ej: Inspección de armadura, Control de losa..."></div>
-        <div class="fg"><label class="fl">Ítems (uno por línea)</label><textarea class="ft" id="chk_items" rows="7" placeholder="Verificar estribos&#10;Revisar recubrimiento&#10;Controlar separación entre barras&#10;Limpiar fondos&#10;Verificar pasatubos"></textarea></div>
+        <div class="fg"><label class="fl">Ítems (uno por línea)</label><textarea class="ft" id="chk_items" rows="7" placeholder="Verificar estribos&#10;Revisar recubrimiento&#10;Controlar separación entre barras&#10;Limpiar fondos&#10;Verificar pasatubos"></textarea><button type="button" onclick="dictar('chk_items','lista')" class="btn-dic">🎤 Dictar <span>· una pausa entre cada ítem</span></button></div>
         <div class="fg"><label class="fl">Fotos (opcional)</label>
           <div class="fotos-grid" id="chk_fotos"></div>
           <label class="btn-fotos">📷 Agregar fotos<input type="file" accept="image/*" multiple style="display:none" onchange="agregarFotos('chk',this)"></label>
@@ -489,7 +490,7 @@ function _ojoNuevo(m){
 }
 function _ojoBaseFijar(){
   try{if(localStorage.getItem(_OJOB_KEY)==='1')return;
-    INBOX_MSGS.forEach(function(m){if(m&&m.ojo&&!m.pendId&&!CHAT.seen[m.id])CHAT.seen[m.id]='v';});
+    INBOX_MSGS.forEach(function(m){if(m&&m.ojo&&!m.pendId&&!CHAT.seen[m.id]&&!(m.chat||[]).length)CHAT.seen[m.id]='v';});
     _guardarChat();localStorage.setItem(_OJOB_KEY,'1');}catch(_){}
 }
 var _iconoN=-1;
@@ -591,11 +592,11 @@ function _traerBandejaServidor(){
     // La lista del servidor es la vigente: reemplaza a la guardada en el teléfono
     // (antes sólo se sumaba y quedaban avisos viejos o duplicados para siempre)
     var _teniaMo=!!_moDatos();
-    INBOX_MSGS=j.mensajes.slice();_guardarInboxLocal();_ojoBaseFijar();
+    INBOX_MSGS=j.mensajes.slice();_guardarInboxLocal();_ojoBaseFijar();_vistoBase();
     _actualizarBadgeBandeja();
     if(!_teniaMo&&_moDatos()&&!_tocoTab&&currentTab==='cargar')showTab('obra');
     var _ae=document.activeElement;
-    if(currentTab==='bdj'&&!(_ae&&_ae.id&&(_ae.id.indexOf('chtx_')===0||_ae.id.indexOf('resp_')===0))&&!$('chDib'))renderBandeja();
+    if(currentTab==='bdj'&&!(_ae&&_ae.id&&(_ae.id.indexOf('chtx_')===0||_ae.id.indexOf('resp_')===0))&&!$('chDib')&&!DIC)renderBandeja();
   }).catch(function(){});
 }
 
@@ -897,7 +898,7 @@ function showFormScreen(){
   _tocoTab=false;
   _traerBandejaServidor();
   setTimeout(function(){_chatMandar();},2500);
-  setInterval(function(){if(!document.hidden){_traerBandejaServidor();_chatMandar();}else if(typeof Notification!=='undefined'&&Notification.permission==='granted')_traerBandejaServidor();},60000);
+  setInterval(function(){if(!document.hidden){_traerBandejaServidor();_chatMandar();_vistoMandar();}else if(typeof Notification!=='undefined'&&Notification.permission==='granted')_traerBandejaServidor();},60000);
 }
 // "Fotos y archivos" es una opción más de Cargar: abre la carpeta en la misma
 // pantalla (antes era una barra aparte que abría otra pestaña).
@@ -1112,6 +1113,10 @@ function _moFoto(u){var d=document.createElement('div');d.style.cssText='positio
 function _moPintar(){
   var el=_moPrev?document.getElementById('moPrevBody'):$('obra-content');if(!el)return;
   el.innerHTML=_moHtml(_moDatos(),_moPrev?window._moPrevNom:colabName);
+  if(!_moPrev&&currentTab==='obra'&&!document.hidden){
+    var r=_moDatos()||{},l=_moSec==='notas'?r.notas:_moSec==='mats'?r.mats:_moSec==='dinero'?(r.dinero||{}).movs:null;
+    (l||[]).forEach(function(x){if(x&&x.mid&&_moMsg(x.mid)&&!(CHAT.visOk||{})[x.mid]&&!_chatNuevos(_moMsg(x.mid)))_vistoCola(x.mid,CHAT.seen[x.mid]||'v');});
+  }
 }
 function _moActualizarTab(){
   var r=_moDatos(),tb=$('tab-obra'),nav=document.querySelector('.nav3');if(!tb)return;
@@ -1150,7 +1155,7 @@ function _escHtml(){
   return '<div class="menu-tit">¿Qué le querés contar al estudio?</div>'
     +'<div style="font-size:13px;color:#64748b;text-align:center;margin:-4px 8px 12px;line-height:1.4">El estudio lo revisa y, cuando lo acepta, les aparece a los dos en 🏠 Mi obra.</div>'
     +'<div class="card" style="padding:14px">'
-    +'<textarea class="ft" id="esc_tx" rows="4" placeholder="Escribí acá… (o tocá el micrófono del teclado y dictalo)" style="font-size:16px"></textarea>'
+    +'<textarea class="ft" id="esc_tx" rows="4" placeholder="Escribí acá, o tocá 🎤 Dictar y contalo" style="font-size:16px"></textarea>'+_dicBtn('esc_tx')
     +_fotosHtml('esc','Fotos (opcional)')
     +'<div style="font-size:12px;color:#64748b;margin:4px 0 6px">¿Es algo de plata o un material?</div>'
     +'<div style="display:flex;gap:6px">'+chip('n','💬 Mensaje')+chip('d','💰 Un pago')+chip('m','📦 Material')+'</div>'
@@ -1169,6 +1174,7 @@ function _escAviso(txt,ok){var el=$('esc_msg');if(!el)return;el.style.display='b
 function _escEnvLista(){try{return JSON.parse(localStorage.getItem('oc_esc_env_'+TOKEN)||'[]');}catch(_){return [];}}
 function _escEnvGuardar(l){try{localStorage.setItem('oc_esc_env_'+TOKEN,JSON.stringify(l.slice(0,40)));}catch(_){}}
 async function _escEnviar(){
+  _dicYa();
   if(_escEnviando)return;
   var tx=(v('esc_tx')||'').trim(),fotos=_fotosDe('esc'),k=_escTipo;
   var monto=parseFloat(String(v('esc_monto')||'').replace(',','.'))||0;
@@ -1220,7 +1226,7 @@ function _moEnviados(r,todos){
   return out;
 }
 var _MO_EICO={n:'💬',d:'💰',m:'📦'};
-var _MO_EST_ENV={p:['⏳ En revisión','#e2e8f0','#475569'],a:['✓ Aceptado','#dcfce7','#166534'],r:['✕ No se cargó','#fee2e2','#b91c1c'],c:['✓ Recibido','#ccfbf1','#0f766e'],e:['📨 Enviado','#e0f2fe','#0369a1']};
+var _MO_EST_ENV={p:['⏳ En revisión','#e2e8f0','#475569'],a:['✓ Aceptado','#dcfce7','#166534'],r:['✕ No se cargó','#fee2e2','#b91c1c'],c:['✓ Recibido','#ccfbf1','#0f766e'],e:['📨 Enviado','#e0f2fe','#0369a1'],v:['✓✓ Visto','#ccfbf1','#0f766e']};
 function _moEnvHtml(lista){
   return lista.map(function(e){var no=e.st==='r',ee=_MO_EST_ENV[(e.k==='n'&&e.st==='p')?'e':e.st]||_MO_EST_ENV.p,m=e.mid?_moMsg(e.mid):null,nch=m?_chatLista(m).length:0,nv=m?_chatNuevos(m):0;
     // Tocarlo abre la charla sobre ese envío: preguntar o aclarar sin que cambie su estado
@@ -1236,6 +1242,184 @@ window.renderMiObraPreview=function(r,nom){
   if(!d){d=document.createElement('div');d.id='moPrevWrap';d.style.cssText='position:fixed;inset:0;z-index:9000;background:#f1f5f9;overflow-y:auto;padding:14px 14px 40px;font-family:inherit';d.innerHTML='<div id="moPrevBody" style="max-width:520px;margin:0 auto"></div>';document.body.appendChild(d);}
   _moPintar();
 };
+
+// ═══════ 🎤 DICTADO ═══════
+// Se toca una vez para empezar y el texto va apareciendo en el campo mientras se
+// habla. El navegador corta solo en cada silencio: se lo vuelve a encender hasta
+// que la persona toca «Parar». No manda nada: queda escrito para corregirlo.
+// modo: '' texto corrido · 'lista' un renglón por pausa · 'corto' una línea.
+var DIC=null;
+function _dicBtn(id,modo){return '<button type="button" onclick="event.stopPropagation();dictar(\''+id+'\',\''+(modo||'')+'\')" style="display:inline-flex;align-items:center;gap:6px;border:1.5px solid #fca5a5;background:#fff;color:#b91c1c;border-radius:10px;padding:8px 13px;font-size:13.5px;font-weight:800;font-family:inherit;cursor:pointer;margin:2px 0 8px">🎤 Dictar</button>';}
+function dictar(id,modo){
+  if(DIC){var mismo=DIC.id===id;if(mismo){_dicParar();return;}_dicYa();}
+  var SR=window.SpeechRecognition||window.webkitSpeechRecognition,ta=$(id);if(!ta)return;
+  if(!SR){_avisoCorto('Acá no se puede dictar con este botón: usá el micrófono 🎤 del teclado');ta.focus();return;}
+  DIC={id:id,modo:modo||'',base:ta.value,segs:[],hechos:[],saltar:0,ta:ta,ini:Date.now(),cortes:0,parar:false,estado:'Abriendo el micrófono…',oyo:false};
+  var d=DIC;
+  try{if(navigator.wakeLock)navigator.wakeLock.request('screen').then(function(l){if(DIC===d)d.lock=l;else l.release();}).catch(function(){});}catch(_){}
+  ta.addEventListener('input',_dicEdito);
+  _dicBarra();d.reloj=setInterval(_dicTic,400);
+  _dicArrancar(d,SR);
+}
+function _dicArrancar(d,SR){
+  if(DIC!==d||d.parar)return;
+  var rec=new SR();d.rec=rec;d.arr=Date.now();
+  rec.lang='es-AR';rec.continuous=true;rec.interimResults=true;
+  rec.onstart=function(){if(DIC===d&&d.rec===rec){d.estado='';_dicTic();}};
+  rec.onresult=function(e){
+    if(DIC!==d||d.rec!==rec)return;
+    d.cortes=0;d.oyo=true;
+    var l=[];for(var i=0;i<e.results.length;i++){var t=String(e.results[i][0].transcript||'').replace(/\s+/g,' ').trim();if(t)l.push({t:t,f:e.results[i].isFinal});}
+    d.segs=_dicUnir(l);_dicPintar();
+  };
+  rec.onerror=function(e){
+    if(DIC!==d||d.rec!==rec)return;
+    if(e.error==='not-allowed'||e.error==='service-not-allowed'||e.error==='audio-capture'){
+      _dicYa();_avisoCorto(e.error==='audio-capture'?'No se encontró el micrófono':'Falta el permiso del micrófono: aceptalo en el navegador y volvé a tocar 🎤');return;}
+    if(e.error==='network'){d.estado='Sin señal: sigo intentando…';_dicTic();}
+  };
+  rec.onend=function(){
+    if(DIC!==d||d.rec!==rec)return;
+    // Lo dicho hasta acá queda firme; lo que venga se suma atrás
+    d.hechos=d.hechos.concat(_dicNuevos(d));d.segs=[];d.saltar=0;
+    if(d.parar){_dicYa();return;}
+    if(document.hidden){d.espera=true;return;} // vuelve a escuchar al volver a la pantalla
+    d.cortes=(Date.now()-d.arr<900)?d.cortes+1:0;
+    if(d.cortes>3){d.estado='Reconectando el micrófono…';_dicTic();}
+    setTimeout(function(){_dicArrancar(d,SR);},d.cortes>3?1200:d.cortes?400:100);
+  };
+  try{rec.start();}catch(_){d.cortes++;setTimeout(function(){_dicArrancar(d,SR);},800);}
+}
+document.addEventListener('visibilitychange',function(){
+  if(!document.hidden&&DIC&&DIC.espera){DIC.espera=false;_dicArrancar(DIC,window.SpeechRecognition||window.webkitSpeechRecognition);}
+});
+// En Android cada resultado repite lo anterior («hola», «hola cómo», «hola cómo
+// va»): se queda el más largo. Solo si repite palabras enteras, para que «50» y
+// «500» nunca se confundan.
+function _dicUnir(l){
+  if(!/Android/i.test(navigator.userAgent))return l.map(function(x){return x.t;});
+  var out=[];
+  l.forEach(function(x){
+    var a=out.length?out[out.length-1].toLowerCase():'',b=x.t.toLowerCase();
+    if(a&&(b===a||b.indexOf(a+' ')===0))out[out.length-1]=x.t;
+    else if(a&&a.indexOf(b+' ')===0)return;
+    else out.push(x.t);
+  });
+  return out;
+}
+// Si corrige a mano mientras dicta, vale lo que escribió y se sigue desde ahí
+function _dicEdito(ev){
+  var d=DIC;if(!d||ev.target!==d.ta)return;
+  d.base=d.ta.value;d.hechos=[];d.saltar=_dicPal(d.segs).length;
+}
+function _dicPal(segs){return segs.join(' ').split(' ').filter(Boolean);}
+function _dicTexto(d,fin){
+  return _dicPuntuar(d.hechos.concat(_dicNuevos(d)),d.base,d.modo,fin);
+}
+// Lo de esta tanda que no estaba ya en el texto cuando lo corrigió a mano
+function _dicNuevos(d){
+  var q=d.saltar;if(!q)return d.segs;
+  return d.segs.map(function(s){var p=s.split(' ').filter(Boolean),r=p.slice(q);q=Math.max(0,q-p.length);return r.join(' ');}).filter(Boolean);
+}
+// ── Puntuación ──
+// Solo agrega mayúsculas, puntos, comas y signos de pregunta. Las palabras y los
+// números quedan tal cual se dictaron: no se cambian, no se redondean ni se ordenan.
+var _DIC_SIGUE=/^(y|e|o|u|ni|de|del|que|con|para|por|en|a|al|la|el|los|las|lo|un|una|unos|unas|su|sus|si|sin|hasta|desde|entre|como|cuando|donde|más|menos|se|me|te|le|les|nos|pesos|metros?|centímetros?|milímetros?|kilos?|litros?|bolsas?|m2|m3|cm|mm|kg|%)$/i;
+var _DIC_ABIERTO=/^(y|e|o|u|ni|de|del|que|con|para|por|en|a|al|la|el|los|las|lo|un|una|unos|unas|su|sus|si|sin|hasta|desde|entre|como|cuando|donde|es|son|mi|muy|más|menos|falta|faltan|hay|son|\$)$/i;
+var _DIC_COMA=/^(pero|porque|aunque|así que|entonces|sino)\b/i;
+var _DIC_NUM=/^(\$?\d[\d.,%]*|un|uno|una|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez|once|doce|trece|catorce|quince|veinte|treinta|cuarenta|cincuenta|sesenta|setenta|ochenta|noventa|cien|ciento|doscientos|trescientos|quinientos|mil|millón|millones|cero|medio|media)$/i;
+function _dicMay(s){return s.replace(/^([\s¿¡]*)([a-záéíóúñü])/,function(_,a,b){return a+b.toUpperCase();});}
+function _dicComandos(s){
+  var p=s.split(' '),out=[];
+  for(var i=0;i<p.length;i++){
+    var w=p[i].toLowerCase(),w1=(p[i+1]||'').toLowerCase(),w2=(p[i+2]||'').toLowerCase(),sig=null,n=1;
+    if(w==='punto'&&w1==='y'&&w2==='aparte'){sig='.\n';n=3;}
+    else if(w==='punto'&&w1==='y'&&w2==='seguido'){sig='.';n=3;}
+    else if(w==='punto'&&w1==='final'&&!p[i+2]){sig='.';n=2;}
+    else if(w==='signo'&&w1==='de'&&(w2==='pregunta'||w2==='interrogación')){sig='?';n=3;}
+    // «coma» es un signo salvo entre números («dos coma cinco» es una medida)
+    else if(w==='coma'&&out.length&&p[i+1]&&!(_DIC_NUM.test(p[i-1])||_DIC_NUM.test(p[i+1])))sig=',';
+    if(sig&&out.length){
+      if(sig==='?'){var fr=out.join(' '),k=Math.max(fr.lastIndexOf('. '),fr.lastIndexOf('\n'));k=k<0?0:k+(fr.charAt(k)==='\n'?1:2);out=[fr.slice(0,k)+'¿'+fr.slice(k).replace(/^¿/,'')+'?'];}
+      else out[out.length-1]+=sig;
+      i+=n-1;continue;
+    }
+    out.push(p[i]);
+  }
+  return out.join(' ').replace(/\n /g,'\n');
+}
+function _dicPregunta(s){
+  if(/[¿?]/.test(s)||s.split(' ').length>10)return s;
+  return /^((para|desde|hasta) )?(cuándo|cuánto|cuánta|cuántos|cuántas|dónde|adónde|quién|quiénes|cuál|cuáles|por qué|a qué hora|qué día|qué hora)\s/i.test(s)?'¿'+s+'?':s;
+}
+function _dicPuntuar(segs,base,modo,fin){
+  base=String(base||'');
+  segs=segs.map(function(s){return _dicComandos(String(s).trim());}).filter(Boolean);
+  if(!segs.length)return base;
+  if(modo==='lista')return base+(base&&!/\n$/.test(base)?'\n':'')+segs.map(_dicMay).join('\n');
+  var t='';
+  segs.forEach(function(s,i){
+    s=_dicPregunta(s);
+    var prev=t||(i===0?base.replace(/\s+$/,''):'');
+    if(!prev){t+=_dicMay(s);return;}
+    var ult=(prev.split(/\s/).pop()||''),pri=s.split(' ')[0],sep;
+    if(/\n$/.test(t))sep='',s=_dicMay(s);
+    else if(!t&&/\n\s*$/.test(base))sep='',s=_dicMay(s);
+    else if(/[.!?…]$/.test(prev))sep=' ',s=_dicMay(s);
+    else if(/[,;:]$/.test(prev))sep=' ';
+    else if(_DIC_COMA.test(s))sep=', ';
+    // Frase que sigue, o una cantidad partida por la pausa: se une sin puntuar
+    else if(_DIC_SIGUE.test(pri)||_DIC_ABIERTO.test(ult)||(_DIC_NUM.test(ult)&&t)||modo==='corto')sep=' ';
+    else if(_DIC_NUM.test(pri)&&t)sep=' ';
+    else sep='. ',s=_dicMay(s);
+    if(!t&&/\s$/.test(base))sep=sep.replace(/ $/,'');
+    t+=sep+s;
+  });
+  t=t.replace(/([.\n?] ?)([a-záéíóúñü])/g,function(m,a,b,o){return /\d\.$/.test(t.slice(Math.max(0,o-1),o+1))&&!/[\s\n]/.test(a)?m:a+b.toUpperCase();});
+  if(fin&&modo!=='corto'&&!/[.!?…:,;\n]$/.test(t)&&t.split(/\s+/).length>=3)t+='.';
+  return base+t;
+}
+function _dicPintar(fin){
+  var d=DIC;if(!d)return;
+  var ta=$(d.id),tx=_dicTexto(d,fin);
+  if(ta!==d.ta){if(d.ta)d.ta.removeEventListener('input',_dicEdito);d.ta=ta;if(ta)ta.addEventListener('input',_dicEdito);}
+  if(d.id.indexOf('chtx_')===0)_chatBorr[d.id.slice(5)]=tx; // si la charla se redibuja, no se pierde
+  if(ta&&ta.value!==tx){ta.value=tx;ta.scrollTop=ta.scrollHeight;}
+  var v=$('dic_vivo');if(v){var p=_dicPal(d.hechos.concat(d.segs));v.textContent=p.length?(p.length>14?'… ':'')+p.slice(-14).join(' '):'';}
+}
+function _dicTic(){
+  var d=DIC;if(!d)return;
+  if($(d.id)!==d.ta)_dicPintar(); // el campo se redibujó: se le devuelve el texto
+  var s=Math.floor((Date.now()-d.ini)/1000),e=$('dic_est');
+  if(e)e.textContent=d.parar?'Terminando…':d.estado||(d.oyo?'Te escucho':'Te escucho, hablá tranquilo')+' · '+Math.floor(s/60)+':'+String(s%60).padStart(2,'0');
+}
+function _dicBarra(){
+  var b=$('dicBar');if(b)b.remove();
+  b=document.createElement('div');b.id='dicBar';
+  b.style.cssText='position:fixed;left:0;right:0;bottom:0;z-index:9400;background:#1e293b;color:#fff;padding:12px 14px calc(12px + env(safe-area-inset-bottom));box-shadow:0 -6px 20px #0005';
+  b.innerHTML='<style>@keyframes dicL{50%{opacity:.25}}</style><div style="max-width:640px;margin:0 auto;display:flex;gap:12px;align-items:center"><div style="flex:1;min-width:0"><div style="font-size:13px;font-weight:800;display:flex;align-items:center;gap:7px"><span style="width:11px;height:11px;border-radius:50%;background:#ef4444;animation:dicL 1.2s infinite;flex-shrink:0"></span><span id="dic_est"></span></div>'
+    +'<div id="dic_vivo" style="font-size:14px;color:#cbd5e1;margin-top:3px;line-height:1.35;max-height:38px;overflow:hidden"></div><div style="font-size:11px;color:#94a3b8;margin-top:2px">Podés hacer pausas. Después lo corregís y lo mandás vos.</div></div>'
+    +'<button type="button" onclick="_dicParar()" style="border:none;background:#ef4444;color:#fff;border-radius:14px;padding:15px 20px;font-size:17px;font-weight:800;font-family:inherit;cursor:pointer;flex-shrink:0">■ Parar</button></div>';
+  document.body.appendChild(b);_dicTic();
+}
+// Parar: se espera un instante a que llegue lo último que se dijo
+function _dicParar(){
+  var d=DIC;if(!d)return;if(d.parar){_dicYa();return;}
+  d.parar=true;_dicTic();
+  if(d.espera||!d.rec){_dicYa();return;}
+  try{d.rec.stop();}catch(_){}
+  setTimeout(function(){if(DIC===d)_dicYa();},2000);
+}
+// Cierra ya mismo, con lo que haya escrito (también antes de mandar)
+function _dicYa(){
+  var d=DIC;if(!d)return;
+  _dicPintar(true);clearInterval(d.reloj);
+  if(d.ta)d.ta.removeEventListener('input',_dicEdito);
+  DIC=null;
+  try{if(d.rec){d.rec.onend=d.rec.onresult=d.rec.onerror=null;d.rec.abort();}}catch(_){}
+  try{if(d.lock)d.lock.release();}catch(_){}
+  var b=$('dicBar');if(b)b.remove();
+}
 
 // ── Navegación ──────────────────────────
 // Arriba: Recibido · Cargar · Historial. Los formularios (comentario, gasto,
@@ -1600,14 +1784,45 @@ function _chatLista(m){
   return srv.concat(pend.map(function(c){return Object.assign({},c,{de:'col',_pend:true});})).sort(function(a,b){return String(a.ts).localeCompare(String(b.ts));});
 }
 function _chatNuevos(m){
-  var vis=CHAT.seen[m.id]||'';
+  // 'v' = lo abriste cuando todavía no había ningún mensaje del estudio
+  var vis=CHAT.seen[m.id]||'';if(vis==='v')vis='';
   return (m.chat||[]).filter(function(c){return c.de==='arq'&&String(c.ts)>vis;}).length;
 }
 function _chatMarcarVisto(m){
   var ult=(m.chat||[]).filter(function(c){return c.de==='arq';}).map(function(c){return String(c.ts);}).sort().pop();
   if(ult&&CHAT.seen[m.id]!==ult){CHAT.seen[m.id]=ult;_guardarChat();}
   else if(!ult&&!CHAT.seen[m.id]){CHAT.seen[m.id]='v';_guardarChat();}
+  _vistoCola(m.id,ult||'v');
   try{_iconoBadge();}catch(_){}
+}
+// ── ✓✓ Visto ──
+// Avisa al estudio qué viste, sin mensaje ni notificación. Se junta en un solo
+// envío; si no hay señal queda guardado y sale la próxima vez.
+var _visT=null,_visEnv=false;
+function _vistoCola(id,ts){
+  if(_moPrev||!API_URL||!TOKEN||!id)return;
+  CHAT.visOk=CHAT.visOk||{};CHAT.visPend=CHAT.visPend||{};
+  if(CHAT.visOk[id]===ts||(CHAT.visPend[id]&&CHAT.visPend[id].ts===ts))return;
+  CHAT.visPend[id]={ts:ts,at:new Date().toISOString()};_guardarChat();
+  clearTimeout(_visT);_visT=setTimeout(_vistoMandar,1500);
+}
+function _vistoMandar(){
+  var ids=Object.keys(CHAT.visPend||{});
+  if(_visEnv||!ids.length||!API_URL||!TOKEN)return Promise.resolve(false);
+  _visEnv=true;
+  var l=ids.slice(0,300).map(function(id){return {msgId:id,ts:CHAT.visPend[id].ts,at:CHAT.visPend[id].at};});
+  return _postServidor({id:'visto_'+TOKEN+'_'+Date.now().toString(36),mode:'visto',vistos:l,token:TOKEN,obraId:OBRA_ID,obraName:OBRA_NAME,ayudante:colabName||'Colaborador',fecha:new Date().toISOString()}).then(function(r){
+    _visEnv=false;if(!(r&&r.ok))return false;
+    l.forEach(function(x){CHAT.visOk[x.msgId]=x.ts;if(CHAT.visPend[x.msgId]&&CHAT.visPend[x.msgId].ts===x.ts)delete CHAT.visPend[x.msgId];});
+    _guardarChat();return true;
+  }).catch(function(){_visEnv=false;return false;});
+}
+// Una sola vez: lo que ya habías leído antes de que existiera el «Visto»
+function _vistoBase(){
+  try{var k='oc_vistob_'+TOKEN;if(localStorage.getItem(k)==='1')return;
+    INBOX_MSGS.forEach(function(m){var s=m&&CHAT.seen[m.id];if(!s||(m.ojo&&!(m.chat||[]).length))return;
+      CHAT.visPend=CHAT.visPend||{};CHAT.visPend[m.id]={ts:s,at:''};});
+    _guardarChat();localStorage.setItem(k,'1');setTimeout(_vistoMandar,1500);}catch(_){}
 }
 function _chatHtml(m){
   if(!_chatAplica(m))return '';
@@ -1634,7 +1849,7 @@ function _chatHtml(m){
         +((c.fotos||[]).length?'<div style="display:flex;flex-wrap:wrap;gap:4px;margin-top:4px">'+c.fotos.map(function(u){return '<img src="'+esc(u)+'" onclick="event.stopPropagation();window.open(this.src,\'_blank\')" style="width:84px;height:84px;object-fit:cover;border-radius:8px">';}).join('')+'</div>':'')
         +_chatArchHtml(c)
         +(c._pend&&c._falloArch?'<div style="font-size:11px;color:#b45309;font-weight:700;margin-top:3px">⚠ El archivo no llegó a salir. Borrá este mensaje y adjuntalo de nuevo.</div>':'')
-        +'<div style="font-size:9px;color:#94a3b8;text-align:right;margin-top:2px">'+cuando+(c._pend?(c._enviado?' · enviado':' · ⏳ sin enviar'):'')+(mio&&!cerrado?' <button onclick="event.stopPropagation();chatBorrar(\''+m.id+'\',\''+c.id+'\')" title="Borrar mensaje" style="border:none;background:none;font-size:11px;cursor:pointer;padding:0 0 0 4px">🗑</button>':'')+'</div></div>'
+        +'<div style="font-size:9px;color:#94a3b8;text-align:right;margin-top:2px">'+cuando+(c._pend&&!c._enviado?' · ⏳ sin enviar':!mio?'':String(m.vistoArq||'')>=String(c.ts)?' · <b style="color:#0d9488">✓✓ Visto por el estudio</b>':' · ✓ enviado')+(mio&&!cerrado?' <button onclick="event.stopPropagation();chatBorrar(\''+m.id+'\',\''+c.id+'\')" title="Borrar mensaje" style="border:none;background:none;font-size:11px;cursor:pointer;padding:0 0 0 4px">🗑</button>':'')+'</div></div>'
         +((likeYo||likeEst)?'<div title="Reacciones" style="font-size:13px;margin-top:-6px;'+(mio?'margin-right:8px':'margin-left:8px')+';background:#fff;border:1px solid #e2e8f0;border-radius:10px;padding:0 6px;line-height:20px">'+_rx+'</div>':'')
         +'</div>';
     });
@@ -1654,6 +1869,7 @@ function _chatHtml(m){
     if(_prop)h+='<div style="background:#fef3c7;border:1px solid #fcd34d;border-radius:8px;padding:7px 9px;margin-top:6px;font-size:12px;color:#92400e;line-height:1.4"><b>✏️ Pedido de cambio.</b> Contá qué habría que corregir o agregar. No se cambia solo: el estudio lo revisa y lo aplica si corresponde. <a onclick="_chatPropTog(\''+m.id+'\')" style="text-decoration:underline;cursor:pointer;font-weight:700">Cancelar</a></div>';
     h+='<textarea id="chtx_'+m.id+'" class="ft" rows="2" placeholder="'+(_prop?'¿Qué habría que cambiar?':'Escribí tu mensaje…')+'" style="margin:6px 0;font-size:13px;min-height:44px"></textarea>';
     h+='<div style="display:flex;gap:5px">'
+      +'<button title="Dictar" onclick="dictar(\'chtx_'+m.id+'\')" style="flex:1;padding:9px 0;background:#fff;border:1.5px solid #fca5a5;border-radius:8px;font-size:15px;cursor:pointer">🎤</button>'
       +'<label style="flex:1;padding:9px 0;text-align:center;background:#fff;border:1px solid #cbd5e1;border-radius:8px;font-size:15px;cursor:pointer">📷<input type="file" accept="image/*" multiple style="display:none" onchange="chatFotos(\''+m.id+'\',this)"></label>'
       +'<label title="Archivo: PDF, planilla, plano (hasta 8 MB)" style="flex:1;padding:9px 0;text-align:center;background:#fff;border:1px solid #cbd5e1;border-radius:8px;font-size:15px;cursor:pointer">📎<input type="file" accept="'+_CHAT_ARCH_ACC+'" multiple style="display:none" onchange="chatArchivos(\''+m.id+'\',this)"></label>'
       +'<button onclick="chatDibujo(\''+m.id+'\')" style="flex:1;padding:9px 0;background:#fff;border:1px solid #cbd5e1;border-radius:8px;font-size:15px;cursor:pointer">✏️</button>'
@@ -1776,6 +1992,7 @@ var _chatBorr={};
 function _guardarBorradorChat(id){var t=$('chtx_'+id);if(t)_chatBorr[id]=t.value;}
 function _restaurarBorradorChat(id){var t=$('chtx_'+id);if(t&&_chatBorr[id])t.value=_chatBorr[id];}
 function chatEnviar(msgId){
+  _dicYa();
   var t=$('chtx_'+msgId),tx=((t&&t.value)||'').trim(),adj=(CHAT_ADJ[msgId]||[]).slice(),adjA=(CHAT_ADJA[msgId]||[]).slice();
   if(!tx&&!adj.length&&!adjA.length){_avisoCorto('Escribí algo o agregá una foto o un archivo');return;}
   var c={id:'c'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),texto:tx,fotos:adj,ts:new Date().toISOString()};
@@ -2190,7 +2407,7 @@ function renderBandeja(){
       else h+='<div style="padding:8px;background:#f0fdf4;border-radius:8px;font-size:12px;color:var(--green);font-weight:700;text-align:center">'+(msg.ojo?'✓ Lo diste por cerrado · falta que el estudio lo cierre':'✓ La marcaste como completada · falta que el estudio la acepte')+'</div>';
       if(msg.ojo)h+='<button onclick="showTab(\'obra\')" style="width:100%;margin-top:6px;padding:8px;background:none;border:none;color:#2563eb;font-size:13px;font-weight:700;cursor:pointer">← Volver a Mi obra</button>';
     } else if(!isDone){
-      h+='<textarea id="resp_'+msg.id+'" class="ft" rows="2" placeholder="Comentario (opcional)..." style="margin-bottom:8px;font-size:12px;min-height:48px"></textarea>';
+      h+='<textarea id="resp_'+msg.id+'" class="ft" rows="2" placeholder="Comentario (opcional)..." style="margin-bottom:4px;font-size:12px;min-height:48px"></textarea>'+_dicBtn('resp_'+msg.id);
       h+='<div style="display:flex;gap:6px">';
       h+='<button onclick="marcarBandejaItem(\''+msg.id+'\')" style="flex:1;padding:10px;background:var(--teal);color:#fff;border:none;border-radius:8px;font-size:13px;font-weight:700;cursor:pointer">✓ Hecho</button>';
       h+='<button onclick="responderConFoto(\''+msg.id+'\')" style="flex:1;padding:10px;background:#eff6ff;color:#1d4ed8;border:1px solid #bfdbfe;border-radius:8px;font-size:13px;font-weight:700;cursor:pointer">📷 Responder con foto</button>';
@@ -2256,6 +2473,7 @@ function toggleBandejaChkItem(msgId,idx){
   renderBandeja();
 }
 function marcarBandejaItem(msgId){
+  _dicYa();
   var resp=$('resp_'+msgId);
   var m=INBOX_MSGS.find(function(x){return x.id===msgId;})||{};
   var _prevSt=(INBOX_RESP[msgId]&&INBOX_RESP[msgId].itemStates)||{};
@@ -2287,6 +2505,7 @@ function _avisoCorto(t){
 // cámara/galería. Viaja con el resto de lo cargado al tocar Enviar, con las fotos
 // completas por el servidor.
 function responderConFoto(msgId){
+  _dicYa();
   var m=INBOX_MSGS.find(function(x){return x.id===msgId;});
   var resp=$('resp_'+msgId);
   var txt='Respuesta a "'+((m&&m.titulo)||'lo recibido')+'"'+(resp&&resp.value.trim()?': '+resp.value.trim():'');
@@ -2333,6 +2552,7 @@ function addItem(type){
 }
 
 function removeItem(type,idx){
+  _dicYa();
   var el=$('item-'+type+'-'+idx);
   if(el) el.remove();
   delete photoMap[type+'_'+idx+'_foto'];
@@ -2358,6 +2578,7 @@ function addMat(type){
 }
 var _UNI_ALIAS={bolsa:'bolsa 25kg',bolsas:'bolsa 25kg',kilo:'kg',kilos:'kg',metro:'m',metros:'m',litro:'l',litros:'l',unidad:'u',unidades:'u',barras:'barra',rollos:'rollo',cajas:'caja',baldes:'balde'};
 function cargarListaMat(){
+  _dicYa();
   var tipo=v('mat_lista_tipo')||'mpe';
   var lineas=($('mat_lista').value||'').split('\n').map(function(l){return l.trim();}).filter(Boolean);
   if(!lineas.length){$('mat_lista').focus();return;}
@@ -2399,7 +2620,7 @@ function buildItemHTML(type,idx){
   // datos": los ids no cambian, así que lo que llega a la app es lo mismo.
   var mas=function(html){return '<details class="mas"><summary>Más datos</summary><div>'+html+'</div></details>';};
   if(type==='cmt') return hdr+
-    '<div class="fg"><textarea class="ft" id="cmt_'+idx+'_texto" placeholder="¿Qué querés contar?"></textarea></div>'+
+    '<div class="fg"><textarea class="ft" id="cmt_'+idx+'_texto" placeholder="¿Qué querés contar?"></textarea>'+_dicBtn('cmt_'+idx+'_texto')+'</div>'+
     _fotosHtml('cmt_'+idx)+
     mas('<div class="fg"><label class="fl">Tipo</label><select class="fs" id="cmt_'+idx+'_tipo"><option value="general">General / Decisión / Recordatorio</option><option value="propietario">Comentario del Propietario</option></select></div>'+
     '<div class="fr"><div class="fg"><label class="fl">Rubro</label><select class="fs" id="cmt_'+idx+'_rubro">'+RUB_F.map(function(r){return '<option'+(r==='Otro'?' selected':'')+'>'+r+'</option>';}).join('')+'</select></div>'+
@@ -2412,24 +2633,24 @@ function buildItemHTML(type,idx){
     _fotosHtml('mov_'+idx,'Foto del ticket o factura (opcional)')+
     mas('<div class="fg"><label class="fl">Proveedor / Comercio</label><input class="fi" id="mov_'+idx+'_proveedor" placeholder="Ej: Corralón El Constructor, Ferretería Sur..."></div>');
   if(type==='tar') return hdr+
-    '<div class="fg"><input class="fi" id="tar_'+idx+'_titulo" placeholder="¿Qué hay que hacer?"></div>'+
+    '<div class="fg"><input class="fi" id="tar_'+idx+'_titulo" placeholder="¿Qué hay que hacer?">'+_dicBtn('tar_'+idx+'_titulo','corto').replace('margin:2px 0 8px','margin:6px 0 2px')+'</div>'+
     _fotosHtml('tar_'+idx)+
-    mas('<div class="fg"><label class="fl">Detalle</label><textarea class="ft" id="tar_'+idx+'_desc" placeholder="Describí el avance, qué hay que hacer..."></textarea></div>'+
+    mas('<div class="fg"><label class="fl">Detalle</label><textarea class="ft" id="tar_'+idx+'_desc" placeholder="Describí el avance, qué hay que hacer..."></textarea>'+_dicBtn('tar_'+idx+'_desc')+'</div>'+
     '<div class="fg"><label class="fl">Prioridad</label><select class="fs" id="tar_'+idx+'_pri"><option value="alta">🔴 Alta</option><option value="media" selected>🟡 Media</option><option value="baja">🟢 Baja</option></select></div>');
   // Materiales: nombre, cantidad y unidad a la vista
   var matBase=function(t,ph){return '<div class="fg"><input class="fi" id="'+t+'_'+idx+'_nombre" placeholder="'+ph+'"></div>'+
     '<div class="fr"><div class="fg"><input class="fi" id="'+t+'_'+idx+'_qty" type="number" step="0.01" min="0" placeholder="Cantidad" inputmode="decimal"></div>'+
     '<div class="fg"><select class="fs" id="'+t+'_'+idx+'_uni">'+unitOpts+'</select></div></div>';};
   if(type==='mex') return hdr+matBase('mex','Material (ej: Cemento Portland)')+
-    mas('<div class="fg"><label class="fl">Ubicación / estado</label><textarea class="ft" id="mex_'+idx+'_nota" style="min-height:52px" placeholder="Ej: Apilado en depósito, en buen estado..."></textarea></div>'+
+    mas('<div class="fg"><label class="fl">Ubicación / estado</label><textarea class="ft" id="mex_'+idx+'_nota" style="min-height:52px" placeholder="Ej: Apilado en depósito, en buen estado..."></textarea>'+_dicBtn('mex_'+idx+'_nota')+'</div>'+
     _fotosHtml('mex_'+idx));
   if(type==='mpe') return hdr+matBase('mpe','Material a pedir (ej: Arena gruesa)')+
     '<div class="fg"><select class="fs" id="mpe_'+idx+'_urg"><option value="normal">🟡 Normal</option><option value="urgente">🔴 Urgente</option></select></div>'+
-    mas('<div class="fg"><label class="fl">¿Para qué tarea? / Cuándo se necesita</label><textarea class="ft" id="mpe_'+idx+'_nota" style="min-height:52px"></textarea></div>');
+    mas('<div class="fg"><label class="fl">¿Para qué tarea? / Cuándo se necesita</label><textarea class="ft" id="mpe_'+idx+'_nota" style="min-height:52px"></textarea>'+_dicBtn('mpe_'+idx+'_nota')+'</div>');
   if(type==='mrec') return hdr+matBase('mrec','Material que llegó (ej: Hierro 10)')+
     _fotosHtml('mrec_'+idx,'Foto del remito (opcional)')+
     mas('<div class="fg"><label class="fl">Proveedor / Remito</label><input class="fi" id="mrec_'+idx+'_prov" placeholder="Ej: Corralón ABC, Remito 001234..."></div>'+
-    '<div class="fg"><label class="fl">Notas</label><textarea class="ft" id="mrec_'+idx+'_nota" style="min-height:48px" placeholder="Observaciones sobre la entrega..."></textarea></div>');
+    '<div class="fg"><label class="fl">Notas</label><textarea class="ft" id="mrec_'+idx+'_nota" style="min-height:48px" placeholder="Observaciones sobre la entrega..."></textarea>'+_dicBtn('mrec_'+idx+'_nota')+'</div>');
   return hdr;
 }
 
@@ -2669,6 +2890,7 @@ function encodeSubmission(data){
 }
 
 async function enviarTodo(){
+  _dicYa();
   var data=collectData();
   if(!hasContent(data)){
     showErr('Completá al menos una sección antes de enviar.');

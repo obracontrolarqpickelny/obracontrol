@@ -12708,6 +12708,71 @@ function _chatMsgsDe(tbl,id){
 // Mensajes sin leer de una tarea / comentario / movimiento (para pintarlo de verde)
 function _chatSinLeer(tbl,id){return _chatMsgsDe(tbl,id).reduce(function(a,m){return a+(m.chatNoLeidoArq||0);},0);}
 function _chatTinte(tbl,id){return _chatSinLeer(tbl,id)?'background:#ecfdf5;box-shadow:0 0 0 2px #6ee7b7;':'';}
+// ═══════ ✓✓ VISTO, DE LOS DOS LADOS ═══════
+// Yo leí lo suyo: el aviso guarda hasta qué mensaje suyo leí (vistoArq) y se
+// republica su bandeja, así en su link dice «✓✓ Visto por el estudio».
+// Él leyó lo mío: su teléfono avisa (modo 'visto', sin notificación) y queda en su
+// ficha, co.vistos[aviso]={ts,at}. Va ahí y no en cada registro para que «lo vio»
+// nunca compita con un cambio de verdad hecho en otro equipo.
+var _vistoPubT={};
+function _vistoPub(colabId,pid){
+  if(!colabId)return;clearTimeout(_vistoPubT[colabId]);
+  _vistoPubT[colabId]=setTimeout(function(){_publicarBandejaColab(colabId,pid||S.proj);},1500);
+}
+function _chatVistoArq(m){
+  if(!m)return false;
+  var ult=(m.chat||[]).filter(function(c){return c&&c.de==='col';}).map(function(c){return String(c.ts||'');}).sort().pop();
+  if(!ult||String(m.vistoArq||'')>=ult)return false;
+  m.vistoArq=ult;m.vistoArqAt=nw();m.updatedAt=nw();_vistoPub(m.colabId,m.proyectoId);return true;
+}
+// Un envío suyo (comentario, pago, material) que abrí sin aceptarlo todavía
+function _pendVistoArq(pid){
+  var pi=_pendInfo(pid);if(!pi||!pi.sub)return false;
+  var v=pi.sub.vistosArq=pi.sub.vistosArq||{};if(v[pi.key])return false;
+  v[pi.key]=nw();pi.sub.updatedAt=nw();_vistoPub(pi.sub.token,_obraDeForm(pi.sub));return true;
+}
+function _vistoDe(m){
+  if(!m)return null;
+  var co=(D.colaboradores||[]).find(function(c){return c.id===m.colabId;}),v=(co&&co.vistos)||{};
+  return v[m.id]||(m.alias||[]).map(function(a){return v[a];}).filter(Boolean)[0]||null;
+}
+function _vistoHora(at){var d=new Date(at||'');return isNaN(d)?'':d.toLocaleDateString('es-AR',{day:'2-digit',month:'2-digit'})+' '+d.toLocaleTimeString('es-AR',{hour:'2-digit',minute:'2-digit'});}
+function _vistoNom(m){return String(((D.colaboradores||[]).find(function(c){return c.id===(m&&m.colabId);})||{}).name||'el colaborador').split(' ')[0];}
+// ¿Vio este mensaje mío? También si contestó después (aunque su link sea viejo)
+function _vistoMsg(m,c){
+  var v=_vistoDe(m);
+  if(v&&v.ts&&v.ts!=='v'&&String(c.ts)<=v.ts)return v;
+  return (m.chat||[]).some(function(x){return x.de==='col'&&String(x.ts)>String(c.ts);})?{at:''}:null;
+}
+function _vistoPie(m,c){
+  var v=_vistoMsg(m,c);
+  if(!v)return ' · <span title="Todavía no lo abrió">✓ Enviado</span>';
+  var sig=(m.chat||[]).some(function(x){return x.de==='arq'&&String(x.ts)>String(c.ts)&&_vistoMsg(m,x);});
+  // El nombre y la hora, solo en el último que vio
+  return ' · <b style="color:#0d9488">✓✓ Visto'+(sig?'':' por '+esc(_vistoNom(m))+(v.at?' · '+_vistoHora(v.at):''))+'</b>';
+}
+function _vistoPedido(m){
+  if(!m)return '';
+  var v=_vistoDe(m)||((m.chat||[]).some(function(x){return x.de==='col';})||(m.estadoColab&&m.estadoColab!=='nuevo')?{at:''}:null);
+  return '<div style="font-size:10px;text-align:right;margin-top:3px;color:var(--text3)">'+(v?'<b style="color:#0d9488">✓✓ Visto por '+esc(_vistoNom(m))+(v.at?' · '+_vistoHora(v.at):'')+'</b>':'✓ Enviado')+'</div>';
+}
+// Lo compartido con 👁: quién lo vio, al lado del ojito
+function _vistoOjo(tbl,it){
+  var l=_propietariosObra(it.projectId||S.proj).map(function(co){var v=(co.vistos||{})[_ojoMidDe(tbl,it,co.id)];return v?{n:String(co.name||'').split(' ')[0],at:v.at}:null;}).filter(Boolean);
+  if(!l.length)return '';
+  return ' <span title="'+esc(l.map(function(x){return 'Visto por '+x.n+(x.at?' el '+_vistoHora(x.at):'');}).join(' · '))+'" style="font-size:10px;font-weight:800;color:#0d9488;white-space:nowrap;vertical-align:middle">✓✓ Visto'+(l.length>1?' ('+l.length+')':'')+'</span>';
+}
+function _vistosIngestar(co,vistos){
+  co.vistos=co.vistos||{};
+  vistos.forEach(function(x){
+    if(!x||!x.msgId)return;var id=String(x.msgId).slice(0,120),a=co.vistos[id],ts=String(x.ts||'v').slice(0,30);
+    // Nunca retrocede: si llega tarde uno viejo, queda el más nuevo
+    if(a&&a.ts!=='v'&&(ts==='v'||a.ts>=ts))return;
+    co.vistos[id]={ts:ts,at:x.at?String(x.at).slice(0,30):''};
+  });
+  var ks=Object.keys(co.vistos);
+  if(ks.length>600)ks.sort(function(p,q){return String(co.vistos[p].at).localeCompare(String(co.vistos[q].at));}).slice(0,ks.length-600).forEach(function(k){delete co.vistos[k];});
+}
 function _chatEntidad(m){
   if(!m)return null;
   if(m.notaId)return {tbl:'notas',it:(D.notas||[]).find(function(n){return n.id===m.notaId;})};
@@ -12747,9 +12812,9 @@ function _chatBtns(tbl,it,soloHilos){
   var hs=_chatHilos(tbl,it);if(soloHilos)hs=hs.filter(function(h){return !!h.m;});if(!hs.length)return '';
   return hs.map(function(h){
     var co=(D.colaboradores||[]).find(function(c){return c.id===h.colabId;})||{};
-    var n=(h.m&&h.m.chat||[]).length,nl=(h.m&&h.m.chatNoLeidoArq)||0,lk=false;
+    var n=(h.m&&h.m.chat||[]).length,nl=(h.m&&h.m.chatNoLeidoArq)||0,lk=false,_uc=n?h.m.chat[n-1]:null,_vis=!!(_uc&&_uc.de==='arq'&&_vistoMsg(h.m,_uc));
     var nombre=String(co.name||'Colaborador').split(' ')[0];
-    return ' <button onclick="event.stopPropagation();abrirChat(\''+tbl+'\',\''+it.id+'\',\''+h.colabId+'\')" title="Conversación con '+esc(co.name||'el colaborador')+'" style="border:1.5px solid '+(nl?'#0d9488':'#14b8a6')+';background:'+(nl?'#0d9488':'#ccfbf1')+';color:'+(nl?'#fff':'#0f766e')+';border-radius:12px;padding:2px 9px;font-size:11.5px;font-weight:700;line-height:18px;cursor:pointer;white-space:nowrap;display:inline-block;vertical-align:middle;box-shadow:0 1px 2px rgba(13,148,136,.18)">🗨️ '+esc(nombre)+(n?' ('+n+')':'')+(nl?' · '+nl+' nuevo'+(nl>1?'s':''):'')+(lk?' 👍':'')+'</button>';
+    return ' <button onclick="event.stopPropagation();abrirChat(\''+tbl+'\',\''+it.id+'\',\''+h.colabId+'\')" title="Conversación con '+esc(co.name||'el colaborador')+'" style="border:1.5px solid '+(nl?'#0d9488':'#14b8a6')+';background:'+(nl?'#0d9488':'#ccfbf1')+';color:'+(nl?'#fff':'#0f766e')+';border-radius:12px;padding:2px 9px;font-size:11.5px;font-weight:700;line-height:18px;cursor:pointer;white-space:nowrap;display:inline-block;vertical-align:middle;box-shadow:0 1px 2px rgba(13,148,136,.18)">🗨️ '+esc(nombre)+(n?' ('+n+')':'')+(nl?' · '+nl+' nuevo'+(nl>1?'s':''):'')+(_vis?' ✓✓':'')+(lk?' 👍':'')+'</button>';
   }).join('');
 }
 // Si por lo que sea hay más de un hilo con la misma persona sobre lo mismo, el
@@ -12770,7 +12835,9 @@ function abrirChat(tbl,entId,colabId,msgId){
   var m=(_mm&&_mm.colabId===colabId?_mm:null)||_hiloMejor(_chatMsgsDe(tbl,entId).filter(function(x){return x.colabId===colabId;}));
   window._chatCtx={tbl:tbl,entId:entId,colabId:colabId,msgId:m?m.id:null};
   window._chatAdj=[];window._chatAdjA=[];window._chatResp=null;
-  if(m&&m.chatNoLeidoArq){m.chatNoLeidoArq=0;m.updatedAt=nw();sv();}
+  var _vv=_chatVistoArq(m),_vp=tbl==='formPend'&&_pendVistoArq(entId);
+  if(m&&m.chatNoLeidoArq){m.chatNoLeidoArq=0;m.updatedAt=nw();_vv=true;}
+  if(_vv||_vp)sv();
   document.getElementById('chatM')?.remove();
   var d=document.createElement('div');d.className='mo open';d.id='chatM';
   document.body.appendChild(d);
@@ -12876,7 +12943,7 @@ function _chatBurbujas(m,paraPdf){
       +(c.prop&&!mio?_chatPropBtns(c):'')
       +(fotos.length?'<div class="flex gap-4 mt-4" style="flex-wrap:wrap">'+fotos.map(function(u){var _ix=(window._temaFv=window._temaFv||[]).push({src:u,cap:''})-1;return '<img src="'+esc(u)+'" onclick="event.stopPropagation();_temaVerFoto('+_ix+')" style="width:110px;height:110px;object-fit:cover;border-radius:10px;cursor:zoom-in">';}).join('')+'</div>':'')
       +_chatArchChips(c)
-      +'<div style="font-size:10px;color:var(--text3);text-align:right;margin-top:2px">'+esc(cuando)+(mio&&!_chatCerrado(m)?' <button onclick="event.stopPropagation();borrarMsgChat(\''+c.id+'\')" title="Borrar mensaje" style="border:none;background:none;cursor:pointer;font-size:10px;padding:0 0 0 4px">🗑</button>':'')+'</div></div>'
+      +'<div style="font-size:10px;color:var(--text3);text-align:right;margin-top:2px">'+esc(cuando)+(mio?_vistoPie(m,c):'')+(mio&&!_chatCerrado(m)?' <button onclick="event.stopPropagation();borrarMsgChat(\''+c.id+'\')" title="Borrar mensaje" style="border:none;background:none;cursor:pointer;font-size:10px;padding:0 0 0 4px">🗑</button>':'')+'</div></div>'
       +(_lkOtro?'<div title="Reacciones" '+(_abierto?'onclick="_chatMenu(\''+c.id+'\')" ':'')+'style="font-size:13px;margin-top:-6px;'+(mio?'margin-right:8px':'margin-left:8px')+';background:var(--white);border:1px solid var(--brd);border-radius:10px;padding:0 6px;line-height:20px;cursor:pointer">'+esc(_lkOtro).replace(/2$/,' <b style="font-size:10px">2</b>')+'</div>':'')
       +'</div></div>';
   }).join('');
@@ -12908,7 +12975,7 @@ function _temaNoLeido(k,id,noLeido){
   var antes=ms.map(function(m){return m.chatNoLeidoArq||0;});
   if(noLeido){var u=ms.slice().sort(function(a,b){var ta=((a.chat||[]).slice(-1)[0]||{}).ts||a.fechaEnvio||'',tb=((b.chat||[]).slice(-1)[0]||{}).ts||b.fechaEnvio||'';return String(tb).localeCompare(String(ta));})[0];
     if(!(u.chatNoLeidoArq>0)){u.chatNoLeidoArq=1;}u.updatedAt=nw();}
-  else ms.forEach(function(m){if(m.chatNoLeidoArq){m.chatNoLeidoArq=0;m.updatedAt=nw();}});
+  else ms.forEach(function(m){_chatVistoArq(m);if(m.chatNoLeidoArq){m.chatNoLeidoArq=0;m.updatedAt=nw();}});
   sv();
   var d=document.getElementById('chatM');if(d)d.remove();
   render();_fichaRefrescar();
@@ -12985,6 +13052,7 @@ function _chatPintar(){
       +'<div class="txxs fw7" style="color:'+oc[1]+'">'+(m&&m.ojo?'👁 Lo que ve':'📌 El pedido')+'</div>'
       +(orig?'<div class="ts" style="white-space:pre-wrap;line-height:1.45;margin-top:2px">'+esc(orig)+'</div>':'')
       +(fotosOrig.length?'<div class="flex gap-4 mt-4" style="flex-wrap:wrap">'+fotosOrig.map(function(u){var ix=window._temaFv.push({src:u,cap:''})-1;return '<img src="'+esc(u)+'" onclick="_temaVerFoto('+ix+')" style="width:110px;height:110px;object-fit:cover;border-radius:10px;cursor:zoom-in">';}).join('')+'</div>':'')
+      +(rec||!m?'':_vistoPedido(m))
       +'</div></div>';
   }
   if(m&&(m.chat||[]).length)h+=_chatBurbujas(m);
@@ -13257,7 +13325,7 @@ function enviarChatInline(msgId){
   _chatCtxDe(m);_chatPintar();
   setTimeout(function(){sv();_publicarBandejaColab(m.colabId,m.proyectoId||S.proj);},30);
 }
-function _chatLeerArq(msgId){var m=window._chatFindMsg(msgId);if(m&&m.chatNoLeidoArq){m.chatNoLeidoArq=0;m.updatedAt=nw();sv();}}
+function _chatLeerArq(msgId){var m=window._chatFindMsg(msgId),v=_chatVistoArq(m);if(m&&(m.chatNoLeidoArq||v)){m.chatNoLeidoArq=0;m.updatedAt=nw();sv();}}
 function _chatNoLeidos(){return (D.mensajesColab||[]).filter(function(m){return m.proyectoId===S.proj&&m.chatNoLeidoArq>0&&!m.enPapelera;});}
 // ═══════ Los comentarios pasan a ser notas ═══════
 // Del propietario → 🤝 Reunión / acuerdo; generales, decisiones, recordatorios →
@@ -15164,7 +15232,7 @@ function rEconomia(mc,p){
         <div class="flex-1">
           <div class="ts fw6">${item.concepto||'Sin concepto'}${_notaBadge('economia',item.id,'detalle')}${_ojo('economia',item)}</div>
           <div class="eco-chips">${(item.sourceType==='formulario'||_esDot)?' <span style="font-size:9px;background:#f0fdf4;border:1px solid #bbf7d0;border-radius:9px;padding:1px 6px;color:#16a34a;white-space:nowrap;display:inline-block;vertical-align:middle">'+(_esDot?'&#x1F4BB; DOT':'&#x1F464; '+(item.cargadoPor||item.sourceName||''))+'</span>':''}${item.auto==='ticket'?' <span title="Cargado con Ticket automático" style="font-size:9px;background:#ccfbf1;color:#0f766e;border-radius:3px;padding:1px 5px;font-weight:700;white-space:nowrap">🧾 Ticket automático</span>':''}${_rendirBadge(item)}${_desdeNotaTag(item)}${_chatBtns('economia',item,true)}${_ojoChat('economia',item)}${item.interno?' <span style="font-size:9px;background:#f1f5f9;border-radius:3px;padding:1px 4px;color:#64748b;white-space:nowrap">&#x1F512; Priv.</span>':''}</div>
-          <div class="txxs tc3 mt-2">${fmts(item.fecha||item.date)} | ${item.medioPago||''} ${item.proveedor?`| <strong>${item.proveedor}</strong>`:''} ${(item.rubro||_ecoItemTexto(item))?`<span style="background:#f1f5f9;border-radius:3px;padding:1px 5px;margin-left:2px;color:#475569">${item.rubro||'Sin rubro'}${_ecoItemTexto(item)?' / '+_ecoItemTexto(item):''}</span>`:''}</div>
+          <div class="txxs tc3 mt-2">${fmts(item.fecha||item.date)} | ${item.medioPago||''} ${item.proveedor?`| <strong>${item.proveedor}</strong>`:''} ${(item.rubro||_ecoItemTexto(item))?`<span style="background:#f1f5f9;border-radius:3px;padding:1px 5px;margin-left:2px;color:#475569">${item.rubro||'Sin rubro'}${_ecoItemTexto(item)?' / '+_ecoItemTexto(item):''}</span>`:''}</div>${_reintHist(item)}
         </div>
         <div class="fw8" style="color:${col};font-size:15px;flex-shrink:0;margin-left:8px">${sign}$${(parseFloat(item.monto)||0).toLocaleString('es-AR')}</div>
       </div>
@@ -15403,7 +15471,7 @@ function renderEcoItems(){
         <div class="flex-1">
           <div class="ts fw6">${item.concepto||'Sin concepto'}${_notaBadge('economia',item.id,'detalle')}${_ojo('economia',item)}</div>
           <div class="eco-chips">${(item.sourceType==='formulario'||_esDot)?' <span style="font-size:9px;background:#f0fdf4;border:1px solid #bbf7d0;border-radius:9px;padding:1px 6px;color:#16a34a;white-space:nowrap;display:inline-block;vertical-align:middle">'+(_esDot?'&#x1F4BB; DOT':'&#x1F464; '+(item.cargadoPor||item.sourceName||''))+'</span>':''}${item.auto==='ticket'?' <span title="Cargado con Ticket automático" style="font-size:9px;background:#ccfbf1;color:#0f766e;border-radius:3px;padding:1px 5px;font-weight:700;white-space:nowrap">🧾 Ticket automático</span>':''}${_rendirBadge(item)}${_desdeNotaTag(item)}${_chatBtns('economia',item,true)}${_ojoChat('economia',item)}${item.interno?' <span style="font-size:9px;background:#f1f5f9;border-radius:3px;padding:1px 4px;color:#64748b;white-space:nowrap">&#x1F512; Priv.</span>':''}</div>
-          <div class="txxs tc3 mt-2">${fmts(item.fecha||item.date)} | ${item.medioPago||''} ${item.proveedor?`| <strong>${item.proveedor}</strong>`:''} ${(item.rubro||_ecoItemTexto(item))?`<span style="background:#f1f5f9;border-radius:3px;padding:1px 5px;margin-left:2px;color:#475569">${item.rubro||'Sin rubro'}${_ecoItemTexto(item)?' / '+_ecoItemTexto(item):''}</span>`:''}</div>
+          <div class="txxs tc3 mt-2">${fmts(item.fecha||item.date)} | ${item.medioPago||''} ${item.proveedor?`| <strong>${item.proveedor}</strong>`:''} ${(item.rubro||_ecoItemTexto(item))?`<span style="background:#f1f5f9;border-radius:3px;padding:1px 5px;margin-left:2px;color:#475569">${item.rubro||'Sin rubro'}${_ecoItemTexto(item)?' / '+_ecoItemTexto(item):''}</span>`:''}</div>${_reintHist(item)}
         </div>
         <div class="fw8" style="color:${col};font-size:15px;flex-shrink:0;margin-left:8px">${sign}$${(parseFloat(item.monto)||0).toLocaleString('es-AR')}</div>
       </div>
@@ -17370,7 +17438,7 @@ function _pdfPastillaColab(e){
 // devolver. Se marcan con la franja vertical del costado: A REINTEGRAR → REINTEGRADO.
 // "Registrar pago" asienta el ingreso por el total y los marca como reintegrados.
 function _reintPad(it){
-  if(it&&it.tipo==='egreso'&&!it.reintegro&&!(it.anticipoId&&_anticipoDe(it))&&!it.rendir)return 'position:relative;padding-right:60px;';
+  if(it&&it.tipo==='egreso'&&!_reintSt(it)&&!(it.anticipoId&&_anticipoDe(it))&&!it.rendir)return 'position:relative;padding-right:60px;';
   return it&&(it.tipo==='egreso'||(it.tipo==='ingreso'&&it.anticipo))?'position:relative;padding-right:36px;':'';
 }
 // Franja vertical del costado (misma forma para el naranja y el azul)
@@ -17382,12 +17450,12 @@ function _reintegroStrip(it){
   if(it&&it.tipo==='ingreso')return it.anticipo?_anticipoStrip(it):'';
   if(it&&it.tipo==='egreso'&&it.anticipoId&&_anticipoDe(it))return _franja("_saldoFavQuitar('"+it.id+"')",'Saldado con el saldo a favor. Tocá para quitar la marca','SALDADO','#1d4ed8','#dbeafe','#93c5fd',1);
   // Sin marca: dos franjas, REINTEGRO (naranja) y SALDADO (azul, con el saldo a favor)
-  if(it&&it.tipo==='egreso'&&!it.reintegro&&!it.rendir)
+  if(it&&it.tipo==='egreso'&&!_reintSt(it)&&!it.rendir)
     return _franja("toggleReintegro('"+it.id+"')",'Lo pagaste vos: marcarlo A REINTEGRAR','REINTEGRO','#cbd5e1','transparent','var(--gray-ll)',.7,24)
       +_franja("_saldoFavMarcar('"+it.id+"')",'Se pagó con el saldo a favor del propietario: marcarlo SALDADO','SALDADO','#cbd5e1','transparent','var(--gray-ll)',.7);
   if(it&&it.tipo==='egreso'&&it.rendir)return _rendirStrip(it);
   if(!it||it.tipo!=='egreso')return '';
-  var st=it.reintegro||'';
+  var st=_reintSt(it);
   var cfg=st==='pendiente'?{bg:'#ffedd5',col:'#c2410c',bd:'#fdba74',t:'A REINTEGRAR',op:1,tit:'A reintegrar. Tocá cuando te lo paguen'}
     :st==='reintegrado'?{bg:'#f0fdf4',col:'#16a34a',bd:'#bbf7d0',t:'✓ REINTEGRADO',op:.85,tit:'Reintegrado'+(it.reintegroAt?' el '+fmts(it.reintegroAt):'')+'. Tocá para quitar la marca'}
     :{bg:'transparent',col:'#cbd5e1',bd:'var(--gray-ll)',t:'REINTEGRO',op:.7,tit:'Marcar como gasto a reintegrar (lo pagaste vos o la caja chica)'};
@@ -17399,6 +17467,34 @@ function _reintegroStrip(it){
 // obra. Se le asignan los gastos pagados con esa plata; lo que no se gastó queda
 // A FAVOR DEL PROPIETARIO (azul), al revés que "A reintegrar" (naranja).
 var _ANT={bg:'#dbeafe',col:'#1d4ed8',bd:'#93c5fd',fondo:'#eff6ff'};
+// Un gasto a reintegrar se puede cubrir de a partes y con dos cosas distintas: con
+// el saldo a favor (compensaciones, sin asentar ningún ingreso) o con plata que el
+// propietario pagó de verdad (pagosReint). Lo que falta se calcula, no se guarda: si
+// se borra el saldo a favor o el ingreso del pago, el gasto vuelve solo a A REINTEGRAR.
+function _pr2(n){return Math.round((parseFloat(n)||0)*100)/100;}
+function _compGasto(e){
+  var resto=_pr2(e.monto);
+  return (e.compensaciones||[]).filter(function(c){return c&&_anticipoDe(c);}).map(function(c){var m=Math.min(_pr2(c.monto),resto);resto=_pr2(resto-m);return Object.assign({},c,{monto:m});}).filter(function(c){return c.monto>=0.01;});
+}
+function _pagosGasto(e){
+  return (e.pagosReint||[]).filter(function(p){return p&&(!p.pagoId||(D.economia||[]).some(function(x){return x.id===p.pagoId&&!x.deletedAt;}));});
+}
+function _sumaM(l){return _pr2(l.reduce(function(s,x){return s+_pr2(x.monto);},0));}
+function _reintResto(e){return Math.max(0,_pr2(_pr2(e.monto)-_sumaM(_compGasto(e))-_sumaM(_pagosGasto(e))));}
+function _reintSt(e){
+  var st=(e&&e.reintegro)||'';
+  if(st==='reintegrado'&&((e.compensaciones||[]).length||(e.pagosReint||[]).length)&&_reintResto(e)>=0.01)return 'pendiente';
+  return st;
+}
+// Historia del gasto, debajo de su renglón
+function _reintHist(e){
+  if(!e||e.tipo!=='egreso'||!((e.compensaciones||[]).length||(e.pagosReint||[]).length))return '';
+  var t=_compGasto(e).map(function(c){return '<span style="color:#1d4ed8">compensado '+_pesos2(c.monto)+' con el saldo a favor ('+esc(fmts(c.fecha)||'')+')</span>';})
+    .concat(_pagosGasto(e).map(function(p){return '<span style="color:#15803d">pagado '+_pesos2(p.monto)+' ('+esc(fmts(p.fecha)||'')+')</span>';}));
+  if(!t.length)return '';
+  var r=_reintResto(e);
+  return '<div class="txxs" style="margin-top:3px;line-height:1.45">↩ '+t.join(' · ')+(_reintSt(e)==='pendiente'&&r>=0.01?' · <b style="color:#c2410c">falta reintegrar '+_pesos2(r)+'</b>':'')+'</div>';
+}
 function _anticipoDe(e){return (D.economia||[]).find(function(x){return x.id===e.anticipoId&&x.anticipo;})||null;}
 function _anticipoGastos(a){return (D.economia||[]).filter(function(e){return e.tipo==='egreso'&&e.anticipoId===a.id&&!e.deletedAt;});}
 // SALDO A FAVOR = lo que el propietario entregó por adelantado (por ejemplo, para
@@ -17419,10 +17515,31 @@ function _saldoFavCob(){
 }
 function _ecoUsadoDe(items,cub){return 0;} // el saldo a favor no suma en la planilla (como los reintegros)
 function _saldoFavAbiertos(){return pf('economia').filter(function(e){return _esSaldoFav(e)&&e.anticipoEstado!=='cerrado';});}
-function _anticipoCuenta(a){
-  var gs=_anticipoGastos(a),gast=gs.reduce(function(s,e){return s+(parseFloat(e.monto)||0);},0),rec=parseFloat(a.monto)||0;
-  return {rec:rec,gast:gast,dif:Math.round((rec-gast)*100)/100,gastos:gs};
+function _anticipoComps(a){
+  var out=[];(D.economia||[]).forEach(function(e){if(e.tipo!=='egreso'||e.deletedAt||!(e.compensaciones||[]).length)return;_compGasto(e).forEach(function(c){if(c.anticipoId===a.id)out.push({e:e,monto:c.monto,fecha:c.fecha,id:c.id});});});
+  return out;
 }
+function _anticipoCuenta(a){
+  var gs=_anticipoGastos(a),cs=_anticipoComps(a),sald=_sumaM(gs),comp=_sumaM(cs),dev=_sumaM(a.devoluciones||[]),rec=_pr2(a.monto);
+  return {rec:rec,sald:sald,comp:comp,dev:dev,gast:_pr2(sald+comp),dif:_pr2(rec-sald-comp-dev),gastos:gs,comps:cs};
+}
+// « · saldado $X · compensado $Y · devuelto $Z», para los renglones de resumen
+function _anticipoUso(c){return (c.sald>=0.01?' · saldado '+_pesos2(c.sald):'')+(c.comp>=0.01?' · compensado '+_pesos2(c.comp):'')+(c.dev>=0.01?' · devuelto '+_pesos2(c.dev):'');}
+// Si a un saldo se le cargaron gastos por más de lo que había, lo de más pasa a
+// A REINTEGRAR (misma cuenta, dicha en los dos recuadros de siempre)
+function _sfNormalizar(a){
+  var n=0,dif=_anticipoCuenta(a).dif;
+  var gs=_anticipoGastos(a).slice().sort(function(x,y){return String(y.fecha||y.date||'').localeCompare(String(x.fecha||x.date||''));});
+  for(var i=0;i<gs.length&&dif<=-0.01;i++){
+    var e=gs[i],m=_pr2(e.monto),de=Math.min(m,-dif),queda=_pr2(m-de);
+    delete e.anticipoId;e.reintegro='pendiente';e.reintegroAt=null;
+    if(queda>=0.01)(e.compensaciones=e.compensaciones||[]).push({id:uid(),anticipoId:a.id,monto:queda,fecha:td()});
+    e.updatedAt=nw();dif=_pr2(dif+de);n++;
+  }
+  return n;
+}
+function _sfNormalizarTodos(){var n=0;_saldoFavAbiertos().forEach(function(a){n+=_sfNormalizar(a);});if(n)sv();return n;}
+function _sfDeMas(){return _saldoFavAbiertos().reduce(function(s,a){return s+Math.max(0,-_anticipoCuenta(a).dif);},0);}
 function _pesos2(n){return '$'+(parseFloat(n)||0).toLocaleString('es-AR',{minimumFractionDigits:2,maximumFractionDigits:2});}
 function _anticipoStrip(it){
   var on=!!it.anticipo,cerr=it.anticipoEstado==='cerrado';
@@ -17503,7 +17620,7 @@ function _rendirPdfHtml(pid){
         return fila(e.concepto||'Compra','Para '+esc(r.para||'')+' · entregado '+p2(r.entregado)+' · gastado '+p2(r.gastado)
           +(ap.length?' · '+ap.map(function(a){return a.modo==='devuelto'?'devuelto '+p2(a.monto):'aplicado '+p2(a.monto)+' como «'+esc(a.concepto||'')+'»';}).join(' · '):'')
           +' · <b style="color:'+(pd>0?'#1d4ed8':'#c2410c')+'">'+(pd>0?'saldo a favor del propietario '+p2(pd):'gastado de más '+p2(-pd))+'</b>');}).join('')
-      +an.map(function(x){return fila(String(x.a.concepto||'Pago adelantado').replace(/^(Pago adelantado|Saldo a favor) — /,''),(x.a.detalle?esc(x.a.detalle)+' · ':'')+'Pagado por adelantado '+p2(x.c.rec)+' · usado '+p2(x.c.gast)+(x.c.dif<0?' · <b style="color:#c2410c">gastado de más '+p2(-x.c.dif)+'</b>':''));}).join('')
+      +an.map(function(x){return fila(String(x.a.concepto||'Pago adelantado').replace(/^(Pago adelantado|Saldo a favor) — /,''),(x.a.detalle?esc(x.a.detalle)+' · ':'')+'Pagado por adelantado '+p2(x.c.rec)+' · usado '+p2(x.c.gast)+(x.c.dev>=0.01?' · devuelto al propietario '+p2(x.c.dev):'')+(x.c.dif<0?' · <b style="color:#c2410c">gastado de más '+p2(-x.c.dif)+'</b>':''));}).join('')
       +'</div>';
   }
   return h;
@@ -17518,7 +17635,7 @@ function _ecoPendientes(){
   var rds=eco.filter(function(e){return e.rendir&&e.rendir.estado==='rendido'&&Math.abs(_rendirPend(e))>=0.01;}).map(_rendirPend);
   var difs=ants.concat(rds);
   var favor=difs.reduce(function(s,d){return s+Math.max(0,d);},0);
-  var reint=difs.reduce(function(s,d){return s+Math.max(0,-d);},0)+_reintPendientes().reduce(function(s,e){return s+(parseFloat(e.monto)||0);},0);
+  var reint=difs.reduce(function(s,d){return s+Math.max(0,-d);},0)+_reintPendientes().reduce(function(s,e){return s+_reintResto(e);},0);
   var chip=function(t,col,bg){return '<span style="font-size:11.5px;font-weight:700;color:'+col+';background:'+bg+';border-radius:9px;padding:2px 8px;white-space:nowrap">'+t+'</span>';};
   var chips=[];
   if(nRend)chips.push(chip('💵 A rendir: '+nRend,_REN.col,_REN.fondo));
@@ -17529,16 +17646,20 @@ function _ecoPendientes(){
     var para=String(x.a.concepto||'').replace(/^(Pago adelantado|Saldo a favor) — /,'');
     return '<div onclick="event.stopPropagation();abrirAnticipo(\''+x.a.id+'\')" class="txxs" style="cursor:pointer;color:'+_ANT.col+';padding:2px 0;line-height:1.35">'
       +'<b>'+_pesos2(x.c.rec)+'</b> '+esc(para?'para '+para:'')+(x.a.detalle&&x.a.detalle!==para?' <span style="color:var(--text3)">· '+esc(x.a.detalle)+'</span>':'')
-      +(x.c.gast>=0.01?' <span style="color:var(--text2)">· pagado '+_pesos2(x.c.gast)+' · quedan <b>'+_pesos2(x.c.dif)+'</b></span>':'')+'</div>';}).join('')+'</div>':'';
+      +(_pr2(x.c.rec-x.c.dif)>=0.01?' <span style="color:var(--text2)">'+_anticipoUso(x.c)+' · quedan <b>'+_pesos2(x.c.dif)+'</b></span>':'')+'</div>';}).join('')+'</div>':'';
   if(reint>=0.01)chips.push(chip('🟠 A reintegrar: '+_pesos2(reint),'#c2410c','#fff7ed'));
   var neto='';
   if(favor>=0.01&&reint>=0.01){
     var n=Math.round((favor-reint)*100)/100;
     neto='<div class="flex items-center justify-between gap-8 mt-6" style="background:#fff;border:1px dashed '+_ANT.bd+';border-radius:9px;padding:6px 9px">'
       +'<span class="txs fw7" style="color:'+(n>=0?_ANT.col:'#c2410c')+'">= '+(Math.abs(n)<0.01?'Están a mano':n>0?'Le debés '+_pesos2(n)+' al propietario':'El propietario te debe '+_pesos2(-n))+'</span>'
-      +(_reintPendientes().length&&_saldoFavAbiertos().length?'<button class="btn btn-s" onclick="event.stopPropagation();compensarSaldoFav()" style="background:'+_ANT.col+';color:#fff;white-space:nowrap">Compensar</button>':'')+'</div>';
+      +((_reintPendientes().length||_sfDeMas()>=0.01)&&_saldoFavAbiertos().some(function(a){return _anticipoCuenta(a).dif>=0.01;})?'<button class="btn btn-s" onclick="event.stopPropagation();compensarSaldoFav()" style="background:'+_ANT.col+';color:#fff;white-space:nowrap">Compensar</button>':'')+'</div>';
   }
   var ab=!!S.ecoPendOpen;
+  // Los recuadros aparecen solo si queda algo de ese lado; cargar un saldo y el
+  // historial quedan siempre a mano, abajo
+  var _lk=function(t,fn){return '<button onclick="event.stopPropagation();'+fn+'" style="border:none;background:none;color:'+_ANT.col+';font-size:12.5px;font-weight:700;cursor:pointer;padding:5px 2px">'+t+'</button>';};
+  det+='<div class="flex justify-between items-center gap-8">'+(_saldoFavCaja()?'<span></span>':_lk('＋ Cargar saldo a favor','nuevoSaldoFav()'))+(_ecoHistN()?_lk('🕘 Historial','_ecoHistorial()'):'')+'</div>';
   var tog=det?'S.ecoPendOpen=!S.ecoPendOpen;saveUIState();render()':'';
   return '<div class="card mb-12" id="eco_pend_card" style="padding:9px 12px;overflow:hidden">'
     +'<div class="flex justify-between items-center gap-8"'+(tog?' onclick="'+tog+'" style="cursor:pointer;user-select:none"':'')+'>'
@@ -17805,13 +17926,14 @@ function diferenciaDevuelta(id){
 function _saldoFavCaja(){
   var l=_saldoFavAbiertos().map(function(a){return {a:a,c:_anticipoCuenta(a)};}).filter(function(x){return x.c.dif>=0.01;});
   var tot=l.reduce(function(s,x){return s+x.c.dif;},0);
+  if(!l.length)return '';
   return '<div class="card mb-12" style="border-left:5px solid #3b82f6;background:#eff6ff;padding:10px 12px">'
     +'<div class="flex justify-between items-center gap-8" style="flex-wrap:wrap">'
     +'<div style="min-width:0;flex:1"><div class="txxs fw7" style="color:#1d4ed8;text-transform:uppercase;letter-spacing:.8px">Saldo a favor</div>'
     +'<div class="fw8" style="font-size:18px;color:#1d4ed8">$'+tot.toLocaleString('es-AR',{minimumFractionDigits:2,maximumFractionDigits:2})+'</div>'
-    +'<div class="txxs tc3">'+(l.length?l.length+' entrega'+(l.length>1?'s':'')+' del propietario, se descuenta con cada compra marcada SALDADO':'Plata que te entregó el propietario por adelantado')+'</div>'
+    +'<div class="txxs tc3">'+l.length+' entrega'+(l.length>1?'s':'')+' del propietario, se descuenta con cada compra marcada SALDADO'+'</div>'
     +l.map(function(x){var para=String(x.a.concepto||'').replace(/^(Pago adelantado|Saldo a favor) — /,'');
-      return '<div onclick="event.stopPropagation();abrirAnticipo(\''+x.a.id+'\')" class="txxs" style="cursor:pointer;color:var(--text2);margin-top:3px">• '+_pesos2(x.c.rec)+(para?' para '+esc(para):'')+(x.a.detalle?' · '+esc(x.a.detalle):'')+(x.c.gast>=0.01?' · saldado '+_pesos2(x.c.gast)+' · <b style="color:#1d4ed8">quedan '+_pesos2(x.c.dif)+'</b>':'')+'</div>';}).join('')
+      return '<div onclick="event.stopPropagation();abrirAnticipo(\''+x.a.id+'\')" class="txxs" style="cursor:pointer;color:var(--text2);margin-top:3px">• '+_pesos2(x.c.rec)+(para?' para '+esc(para):'')+(x.a.detalle?' · '+esc(x.a.detalle):'')+(_pr2(x.c.rec-x.c.dif)>=0.01?_anticipoUso(x.c)+' · <b style="color:#1d4ed8">quedan '+_pesos2(x.c.dif)+'</b>':'')+'</div>';}).join('')
     +'</div>'
     +'<button class="btn btn-s" style="background:#3b82f6;color:#fff;white-space:nowrap" onclick="event.stopPropagation();nuevoSaldoFav()">💵 Cargar saldo</button>'
     +'</div></div>';
@@ -17852,22 +17974,24 @@ function abrirAnticipo(id){
   document.getElementById('antM')?.remove();
   var d=document.createElement('div');d.className='mo open';d.id='antM';
   d.innerHTML='<div class="mo-c" style="max-width:500px"><div class="mo-h"><h3 style="color:'+_ANT.col+'">🔵 Saldo a favor del propietario</h3><button class="tbtn" onclick="document.getElementById(\'antM\').remove()">'+I.x+'</button></div>'
-    +'<div class="ts fw7">'+esc(a.concepto||'Pago adelantado')+'</div><div class="txxs tc3 mb-6">'+esc(fmts(a.fecha||a.date)||'')+(a.medioPago?' · '+esc(a.medioPago):'')+(cerr?' · cerrado':'')+'</div>'
+    +'<div class="ts fw7">'+esc(a.concepto||'Pago adelantado')+'</div><div class="txxs tc3 mb-6">'+esc(fmts(a.fecha||a.date)||'')+(a.medioPago?' · '+esc(a.medioPago):'')+(Math.abs(c.dif)<0.01?' · <b style="color:#15803d">✓ SALDADO</b>':cerr?' · cerrado':'')+'</div>'
     +(a.detalle?'<div class="txs mb-10" style="white-space:pre-wrap;background:var(--gray-ll);border-radius:8px;padding:6px 9px">📝 '+esc(a.detalle)+'</div>':'<div class="mb-6"></div>')
     +'<div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-bottom:10px">'
-    +[['Pagó por adelantado',_presMoneda(c.rec),''],['Usado en gastos',_presMoneda(c.gast),''],[c.dif>=0?'Queda a favor':'Gastado de más',_presMoneda(Math.abs(c.dif)),c.dif>=0?_ANT.col:'#c2410c']].map(function(x){
+    +[['Pagó por adelantado',_presMoneda(c.rec),''],[c.dev>=0.01?'Usado + devuelto':'Usado en gastos',_presMoneda(_pr2(c.gast+c.dev)),''],[c.dif>=0?'Queda a favor':'Gastado de más',_presMoneda(Math.abs(c.dif)),c.dif>=0?_ANT.col:'#c2410c']].map(function(x){
       return '<div style="background:'+(x[2]?_ANT.fondo:'var(--gray-ll)')+';border-radius:8px;padding:7px 9px;min-width:0"><div class="txxs tc3">'+x[0]+'</div><div class="fw8" style="font-size:13.5px;'+(x[2]?'color:'+x[2]:'')+'">'+x[1]+'</div></div>';}).join('')
     +'</div>'
-    +'<div class="txxs tc3 fw6 mb-4" style="text-transform:uppercase;letter-spacing:.05em">Gastos pagados con esta plata ('+c.gastos.length+')</div>'
+    +'<div class="txxs tc3 fw6 mb-4" style="text-transform:uppercase;letter-spacing:.05em">En qué se usó ('+(c.gastos.length+c.comps.length+(a.devoluciones||[]).length)+')</div>'
     +'<div style="border:1px solid var(--brd);border-radius:10px;margin-bottom:10px">'
     +(c.gastos.length?c.gastos.map(function(e){return '<div class="flex items-center gap-8" style="padding:7px 10px;border-bottom:1px solid var(--gray-ll)"><div style="flex:1;min-width:0"><div class="ts" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+esc(e.concepto||'Sin concepto')+'</div><div class="txxs tc3">'+esc(fmts(e.fecha||e.date)||'')+(e.proveedor?' · '+esc(e.proveedor):'')+'</div></div><div class="ts fw7" style="color:var(--red);white-space:nowrap">'+_pesos2(e.monto)+'</div>'
       +(cerr?'':'<button class="tbtn" title="No se pagó con este saldo" onclick="_anticipoQuitar(\''+e.id+'\',\''+a.id+'\')" style="color:var(--text3)">✕</button>')+'</div>';}).join('')
-      :'<div class="ts tc3" style="padding:10px">Todavía no asignaste gastos.</div>')
+      :(c.comps.length||(a.devoluciones||[]).length)?'':'<div class="ts tc3" style="padding:10px">Todavía no asignaste gastos.</div>')
+    +c.comps.map(function(x){return _anticipoFila(x.e.concepto||'Sin concepto','Compensado el '+(fmts(x.fecha)||'')+(x.monto<_pr2(x.e.monto)?' · parte de un gasto de '+_pesos2(x.e.monto):''),x.monto,_ANT.col,cerr?'':"_compQuitar('"+x.e.id+"','"+x.id+"','"+a.id+"')",'Deshacer: el gasto vuelve a A REINTEGRAR');}).join('')
+    +(a.devoluciones||[]).map(function(x){return _anticipoFila('↩️ Devuelto al propietario',(fmts(x.fecha)||'')+(x.medio?' · '+x.medio:''),x.monto,'#15803d',cerr?'':"_devQuitar('"+a.id+"','"+x.id+"')",'Borrar esta devolución');}).join('')
     +'</div>'
     +(cerr?'<button class="btn btn-sec btn-w" onclick="_anticipoReabrir(\''+a.id+'\')">Reabrir el anticipo</button>'
       :'<button class="btn btn-w mb-6" style="background:'+_ANT.col+';color:#fff" onclick="_anticipoElegir(\''+a.id+'\')">＋ Elegir los gastos pagados con esta plata</button>'
-      +(c.dif>0?'<button class="btn btn-sec btn-w mb-6" onclick="_anticipoDevolver(\''+a.id+'\')">↩️ Le devolví lo que queda ('+_pesos2(c.dif)+')</button>':'')
-      +(c.dif<=0.01?'<button class="btn btn-sec btn-w mb-6" onclick="_anticipoCerrar(\''+a.id+'\')">✓ Saldado: sacarlo de arriba</button>':'')
+      +(c.dif>=0.01?'<button class="btn btn-sec btn-w mb-6" onclick="_anticipoDevolver(\''+a.id+'\')">↩️ Le devolví plata al propietario</button>':'')
+      +(c.dif<=-0.01?'<button class="btn btn-sec btn-w mb-6" style="color:#c2410c" onclick="_anticipoPasarDeMas(\''+a.id+'\')">Pasar los '+_pesos2(-c.dif)+' de más a A REINTEGRAR</button>':'')
       +'<button class="btn btn-sec btn-w mb-6" onclick="document.getElementById(\'antM\').remove();editEco(\''+a.id+'\')">✏️ Cambiar monto o nota</button>'
       +'<button class="btn btn-g btn-w" style="color:var(--text3)" onclick="_anticipoDesmarcar(\''+a.id+'\')">No es saldo a favor (vuelve a la planilla como ingreso)</button>')
     +'</div>';
@@ -17876,20 +18000,23 @@ function abrirAnticipo(id){
 function _anticipoElegir(id){
   var a=(D.economia||[]).find(function(x){return x.id===id;});if(!a)return;
   var desde=String(a.fecha||a.date||'').slice(0,10);
-  var l=pf('economia').filter(function(e){return e.tipo==='egreso'&&!e.anticipoId&&e.reintegro!=='reintegrado';})
+  var l=pf('economia').filter(function(e){return e.tipo==='egreso'&&!(e.anticipoId&&_anticipoDe(e))&&_reintSt(e)!=='reintegrado';})
     .sort(function(x,y){var fx=String(x.fecha||x.date||''),fy=String(y.fecha||y.date||'');var ax=fx>=desde?0:1,ay=fy>=desde?0:1;return ax-ay||fy.localeCompare(fx);});
   var c=document.querySelector('#antM .mo-c');if(!c)return;
   c.innerHTML='<div class="mo-h"><h3 style="color:'+_ANT.col+'">Asignar gastos</h3><button class="tbtn" onclick="abrirAnticipo(\''+id+'\')">'+I.x+'</button></div>'
     +'<div class="txxs tc3 mb-6">Tildá los gastos que se pagaron con «'+esc(a.concepto||'el saldo a favor')+'». Arriba, los de esa fecha en adelante.</div>'
     +'<div style="max-height:52vh;overflow-y:auto;border:1px solid var(--brd);border-radius:10px;margin-bottom:10px">'
-    +(l.length?l.map(function(e){return '<label class="flex items-center gap-8" style="padding:8px 10px;border-bottom:1px solid var(--gray-ll);cursor:pointer"><input type="checkbox" class="ant_chk" value="'+e.id+'" style="width:18px;height:18px;flex:none"><div style="flex:1;min-width:0"><div class="ts" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+esc(e.concepto||'Sin concepto')+'</div><div class="txxs tc3">'+esc(fmts(e.fecha||e.date)||'')+(e.proveedor?' · '+esc(e.proveedor):'')+(e.reintegro==='pendiente'?' · <span style="color:#c2410c">a reintegrar</span>':'')+'</div></div><div class="ts fw7" style="color:var(--red);white-space:nowrap">'+_pesos2(e.monto)+'</div></label>';}).join('')
+    +(l.length?l.map(function(e){return '<label class="flex items-center gap-8" style="padding:8px 10px;border-bottom:1px solid var(--gray-ll);cursor:pointer"><input type="checkbox" class="ant_chk" value="'+e.id+'" style="width:18px;height:18px;flex:none"><div style="flex:1;min-width:0"><div class="ts" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+esc(e.concepto||'Sin concepto')+'</div><div class="txxs tc3">'+esc(fmts(e.fecha||e.date)||'')+(e.proveedor?' · '+esc(e.proveedor):'')+(_reintSt(e)==='pendiente'?' · <span style="color:#c2410c">a reintegrar'+(_reintResto(e)<_pr2(e.monto)?' '+_pesos2(_reintResto(e)):'')+'</span>':'')+'</div></div><div class="ts fw7" style="color:var(--red);white-space:nowrap">'+_pesos2(e.monto)+'</div></label>';}).join('')
       :'<div class="ts tc3" style="padding:10px">No hay gastos sin asignar.</div>')
     +'</div><button class="btn btn-w" style="background:'+_ANT.col+';color:#fff" onclick="_anticipoAsignar(\''+id+'\')">✓ Asignar los tildados</button>';
 }
 function _anticipoAsignar(id){
   var ids=[];document.querySelectorAll('.ant_chk:checked').forEach(function(x){ids.push(x.value);});
   if(!ids.length){toast('Tildá al menos un gasto','var(--orange)',2000);return;}
-  (D.economia||[]).forEach(function(e){if(ids.indexOf(e.id)>=0){e.anticipoId=id;if(e.reintegro==='pendiente')e.reintegro='';e.updatedAt=nw();}});
+  var a=(D.economia||[]).find(function(x){return x.id===id;});if(!a)return;
+  var cortos=0;
+  (D.economia||[]).filter(function(e){return ids.indexOf(e.id)>=0;}).sort(function(x,y){return String(x.fecha||x.date||'').localeCompare(String(y.fecha||y.date||''));}).forEach(function(e){if(_saldarCon(e,a)!=='todo')cortos++;});
+  if(cortos)toast('El saldo no alcanzó para todo: lo que faltó quedó A REINTEGRAR','#c2410c',4500);
   audit('economia','editar','Asignó '+ids.length+' gasto(s) a un anticipo del propietario');
   sv();render();abrirAnticipo(id);
 }
@@ -17897,23 +18024,60 @@ function _anticipoQuitar(gid,id){
   var e=(D.economia||[]).find(function(x){return x.id===gid;});if(!e)return;
   delete e.anticipoId;e.updatedAt=nw();sv();render();abrirAnticipo(id);
 }
+function _anticipoFila(t,d,m,col,quitar,tit){
+  return '<div class="flex items-center gap-8" style="padding:7px 10px;border-bottom:1px solid var(--gray-ll)"><div style="flex:1;min-width:0"><div class="ts" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+esc(t)+'</div><div class="txxs tc3">'+esc(d)+'</div></div><div class="ts fw7" style="color:'+col+';white-space:nowrap">'+_pesos2(m)+'</div>'
+    +(quitar?'<button class="tbtn" title="'+esc(tit||'')+'" onclick="'+quitar+'" style="color:var(--text3)">✕</button>':'')+'</div>';
+}
+function _compQuitar(gid,cid,aid){
+  var e=(D.economia||[]).find(function(x){return x.id===gid;});if(!e)return;
+  if(!confirm('¿Deshacer esta compensación? El importe vuelve al saldo a favor y el gasto vuelve a A REINTEGRAR.'))return;
+  _liqAnotar(e,(e.compensaciones||[]).filter(function(c){return c.id===cid;}));
+  e.compensaciones=(e.compensaciones||[]).filter(function(c){return c.id!==cid;});
+  e.reintegro='pendiente';e.reintegroAt=null;e.updatedAt=nw();sv();render();abrirAnticipo(aid);
+}
+function _devQuitar(aid,did){
+  var a=(D.economia||[]).find(function(x){return x.id===aid;});if(!a)return;
+  if(!confirm('¿Borrar esta devolución? El importe vuelve a figurar como saldo a favor.'))return;
+  a.devoluciones=(a.devoluciones||[]).filter(function(x){return x.id!==did;});a.updatedAt=nw();sv();render();abrirAnticipo(aid);
+}
+function _anticipoPasarDeMas(id){
+  var a=(D.economia||[]).find(function(x){return x.id===id;});if(!a)return;
+  if(_sfNormalizar(a)){sv();render();toast('Lo gastado de más quedó A REINTEGRAR','#c2410c',3000);}
+  document.getElementById('antM')?.remove();
+}
+// Marca un gasto con un saldo a favor. Si el saldo no alcanza, cubre lo que hay y
+// el resto queda A REINTEGRAR. Devuelve 'todo', 'parte' o 'nada'.
+function _saldarCon(e,a){
+  var dif=_anticipoCuenta(a).dif,con=_compGasto(e).length||_pagosGasto(e).length,m=con?_reintResto(e):_pr2(e.monto);
+  if(!con&&m<=dif+0.005){e.anticipoId=a.id;if(e.reintegro)e.reintegro='';e.updatedAt=nw();return 'todo';}
+  var c=Math.min(m,Math.max(0,dif));
+  if(c>=0.01)(e.compensaciones=e.compensaciones||[]).push({id:uid(),anticipoId:a.id,monto:_pr2(c),fecha:td()});
+  delete e.anticipoId;
+  var falta=_reintResto(e)>=0.01;e.reintegro=falta?'pendiente':'reintegrado';e.reintegroAt=falta?null:td();e.updatedAt=nw();
+  return !falta?'todo':c>=0.01?'parte':'nada';
+}
+// Devolver plata: queda en la historia del saldo a favor (cuánto, cuándo y cómo).
+// No es un gasto de la obra, así que no va a la planilla.
 function _anticipoDevolver(id){
   var a=(D.economia||[]).find(function(x){return x.id===id;});if(!a)return;
-  var c=_anticipoCuenta(a);if(!(c.dif>0))return;
-  if(!confirm('¿Asentar que le devolviste '+_pesos2(c.dif)+' al propietario y dar por saldado este pago adelantado?'))return;
-  D.economia.push({id:uid(),projectId:a.projectId,tipo:'egreso',fecha:td(),concepto:'Devolución del saldo a favor — '+(a.concepto||''),monto:c.dif,medioPago:'',proveedor:'Propietario',
-    detalle:'Te dieron '+_pesos2(c.rec)+', se gastó '+_pesos2(c.gast)+'. Se devuelve la diferencia.',anticipoId:a.id,interno:false,date:nw(),updatedAt:nw()});
-  a.anticipoEstado='cerrado';a.anticipoCierre={fecha:td(),modo:'devuelto'};a.updatedAt=nw();
-  audit('economia','create','Devolución de diferencia de anticipo');sv();render();
+  var c=_anticipoCuenta(a);if(!(c.dif>=0.01))return;
   document.getElementById('antM')?.remove();
-  toast('Devolución asentada · saldado ✓','var(--green)',3000);
+  _renMod('','<span style="color:'+_ANT.col+'">↩️ Le devolví plata al propietario</span>',
+    '<div class="ts mb-8">Quedan <b>'+_pesos2(c.dif)+'</b> a su favor. Poné lo que le devolviste de verdad.</div>'
+    +'<div class="fr"><div class="fg"><label class="fl">Le devolví</label><input class="fi" id="dv_m" type="number" inputmode="decimal" step="any" value="'+c.dif+'"></div><div class="fg"><label class="fl">Fecha</label><input class="fi" id="dv_f" type="date" value="'+td()+'"></div></div>'
+    +'<div class="fg"><label class="fl">Cómo</label><input class="fi" id="dv_mp" value="Transferencia"></div>'
+    +'<button class="btn btn-w" style="background:'+_ANT.col+';color:#fff" onclick="_anticipoDevolverOk(\''+id+'\')">✓ Anotar la devolución</button>');
 }
-function _anticipoCerrar(id){
+function _anticipoDevolverOk(id){
+  if(!requireWrite())return;
   var a=(D.economia||[]).find(function(x){return x.id===id;});if(!a)return;
-  var c=_anticipoCuenta(a);
-  if(c.dif>0&&!confirm('Quedan '+_pesos2(c.dif)+' a favor del propietario. ¿Cerrar igual (por ejemplo, porque se usan para otra compra)?'))return;
-  a.anticipoEstado='cerrado';a.anticipoCierre={fecha:td(),modo:'cerrado',saldo:c.dif};a.updatedAt=nw();sv();render();
-  document.getElementById('antM')?.remove();toast('Anticipo cerrado','var(--text2)',2000);
+  var m=_pr2(document.getElementById('dv_m').value),dif=_anticipoCuenta(a).dif;
+  if(!(m>0)){toast('Falta el monto','var(--orange)',2500);return;}
+  if(m>dif+0.005){toast('Es más de lo que queda a favor ('+_pesos2(dif)+')','var(--orange)',3500);return;}
+  (a.devoluciones=a.devoluciones||[]).push({id:uid(),monto:m,fecha:document.getElementById('dv_f').value||td(),medio:document.getElementById('dv_mp').value.trim()});
+  a.updatedAt=nw();audit('economia','editar','Devolvió '+_pesos2(m)+' del saldo a favor');
+  document.getElementById('renM')?.remove();sv();render();
+  var q=_anticipoCuenta(a).dif;toast(q<0.01?'Devuelto · SALDADO ✓':'Devuelto · quedan '+_pesos2(q)+' a favor','var(--green)',3000);
 }
 function _anticipoReabrir(id){
   var a=(D.economia||[]).find(function(x){return x.id===id;});if(!a)return;
@@ -17922,26 +18086,33 @@ function _anticipoReabrir(id){
 function _anticipoDesmarcar(id){
   var a=(D.economia||[]).find(function(x){return x.id===id;});if(!a)return;
   var n=_anticipoGastos(a).length;
-  if(!confirm('¿Quitar la marca de saldo a favor? Vuelve a la planilla como un ingreso común.'+(n?' Los '+n+' gasto(s) pagados con esta plata quedan sueltos.':'')))return;
+  if(!confirm('¿Quitar la marca de saldo a favor? Vuelve a la planilla como un ingreso común.'+(n?' Los '+n+' gasto(s) pagados con esta plata quedan sueltos.':'')+(_anticipoComps(a).length?' Lo que se había compensado vuelve a A REINTEGRAR.':'')))return;
   _anticipoGastos(a).forEach(function(e){delete e.anticipoId;e.updatedAt=nw();});
   delete a.anticipo;delete a.anticipoEstado;delete a.anticipoCierre;a.updatedAt=nw();
   sv();render();document.getElementById('antM')?.remove();toast('Volvió a la planilla como ingreso','var(--text2)',2500);
 }
 function toggleReintegro(id,directo){
   var e=(D.economia||[]).find(function(x){return x.id===id;});if(!e)return;
-  var st=e.reintegro||'';
-
-  if(!st){e.reintegro='pendiente';e.reintegroAt=null;}
-  else if(st==='pendiente'){e.reintegro='reintegrado';e.reintegroAt=nw();}
-  else{e.reintegro='';e.reintegroAt=null;e.reintegroPagoId=null;}
+  var st=_reintSt(e),conHist=_compGasto(e).length||_pagosGasto(e).length;
+  if(!st){e.reintegro='pendiente';e.reintegroAt=null;delete e.compensaciones;delete e.pagosReint;}
+  else if(st==='pendiente'){
+    // Ya tenía una parte cubierta: se anota que el resto también se cobró
+    if(conHist){if(!confirm('Faltan reintegrar '+_pesos2(_reintResto(e))+'. ¿Ya te los pagaron?'))return;(e.pagosReint=e.pagosReint||[]).push({id:uid(),monto:_reintResto(e),fecha:td()});}
+    else{delete e.compensaciones;delete e.pagosReint;}
+    e.reintegro='reintegrado';e.reintegroAt=nw();}
+  else{
+    var _cp=_compGasto(e);
+    if(_cp.length&&!confirm('Este gasto se compensó con el saldo a favor ('+_pesos2(_sumaM(_cp))+'). ¿Quitar la marca? Ese importe vuelve al saldo a favor del propietario.'))return;
+    _liqAnotar(e,_cp);
+    e.reintegro='';e.reintegroAt=null;e.reintegroPagoId=null;delete e.compensaciones;delete e.pagosReint;}
   e.updatedAt=nw();sv();render();
   toast(e.reintegro==='pendiente'?'Marcado A REINTEGRAR':e.reintegro==='reintegrado'?'✓ Reintegrado':'Marca de reintegro quitada',e.reintegro==='pendiente'?'#c2410c':e.reintegro==='reintegrado'?'var(--green)':'var(--text3)',2000);
 }
 function _saldoFavMarcar(gid){
   var sf=_saldoFavAbiertos().map(function(a){return {a:a,c:_anticipoCuenta(a)};});
   var con=sf.filter(function(x){return x.c.dif>=0.01;});
-  if(!sf.length){toast('Primero cargá el saldo que te entregaron','#1d4ed8',3000);nuevoSaldoFav();return;}
-  var l=con.length?con:sf;
+  if(!con.length){toast(sf.length?'Ya no queda saldo a favor. Cargá otro, o marcalo REINTEGRO si lo pagaste vos':'Primero cargá el saldo que te entregaron','#1d4ed8',4500);nuevoSaldoFav();return;}
+  var l=con;
   if(l.length===1){_saldoFavUsar(gid,l[0].a.id);return;}
   _hoja('¿De qué saldo sale?',l.map(function(x){return {ico:'🔵',t:String(x.a.concepto||'Saldo a favor').replace(/^(Pago adelantado|Saldo a favor) — /,''),d:'Quedan '+_pesos2(x.c.dif),fn:function(){_saldoFavUsar(gid,x.a.id);}};}));
 }
@@ -17952,41 +18123,138 @@ function _saldoFavQuitar(gid){
 }
 function _saldoFavUsar(gid,aid){
   var e=(D.economia||[]).find(function(x){return x.id===gid;});if(!e)return;
-  e.anticipoId=aid;if(e.reintegro==='pendiente')e.reintegro='';e.updatedAt=nw();
-  var a=(D.economia||[]).find(function(x){return x.id===aid;});
+  var a=(D.economia||[]).find(function(x){return x.id===aid;});if(!a)return;
+  var r=_saldarCon(e,a);
   sv();render();
-  toast('SALDADO · al saldo a favor le quedan '+_pesos2(a?_anticipoCuenta(a).dif:0),'#1d4ed8',3000);
+  if(r==='todo')toast('SALDADO · al saldo a favor le quedan '+_pesos2(_anticipoCuenta(a).dif),'#1d4ed8',3000);
+  else toast('El saldo alcanzó para '+_pesos2(_sumaM(_compGasto(e)))+'. Los '+_pesos2(_reintResto(e))+' que faltan quedaron A REINTEGRAR','#c2410c',5000);
 }
 // Compensar: los gastos a reintegrar se pagan con el saldo a favor (si te dio 300
 // y te debe 200, en realidad le debés 100).
-function compensarSaldoFav(){
+// No se asienta ningún ingreso por lo compensado: los gastos quedan REINTEGRADO y
+// el saldo a favor baja hasta SALDADO. Solo si además hubo plata de verdad (te pagó
+// o le devolviste) se anota esa parte. Cada compensación queda en el historial.
+function _liqDatos(){
   var sf=_saldoFavAbiertos().filter(function(a){return _anticipoCuenta(a).dif>=0.01;}).sort(function(x,y){return String(x.fecha||'').localeCompare(String(y.fecha||''));});
-  var rp=_reintPendientes();if(!sf.length||!rp.length)return;
-  var fav=sf.reduce(function(s,a){return s+_anticipoCuenta(a).dif;},0),re=rp.reduce(function(s,e){return s+(parseFloat(e.monto)||0);},0);
-  var net=Math.round((fav-re)*100)/100;
-  if(!confirm('Saldo a favor '+_pesos2(fav)+' − a reintegrar '+_pesos2(re)+' = '+(net>=0?'le debés '+_pesos2(net)+' al propietario':'el propietario te debe '+_pesos2(-net))+'.\n\n¿Compensar? Los gastos a reintegrar pasan a pagarse con el saldo a favor.'))return;
-  var i=0;
-  rp.forEach(function(e){
-    while(i<sf.length-1&&_anticipoCuenta(sf[i]).dif<0.01)i++;
-    e.anticipoId=sf[i].id;e.reintegro='';e.updatedAt=nw();
-  });
-  audit('economia','editar','Compensó '+rp.length+' gasto(s) a reintegrar con el saldo a favor');
-  sv();render();
-  toast('Compensado ✓ '+(net>=0?'Quedan '+_pesos2(net)+' a favor del propietario':'El propietario te debe '+_pesos2(-net)),'#1d4ed8',4000);
+  var rp=_reintPendientes();
+  var fav=_pr2(sf.reduce(function(s,a){return s+_anticipoCuenta(a).dif;},0)),re=_pr2(rp.reduce(function(s,e){return s+_reintResto(e);},0)),comp=Math.min(fav,re);
+  return {sf:sf,rp:rp,fav:fav,re:re,comp:comp,rFav:_pr2(fav-comp),rRe:_pr2(re-comp)};
 }
-function _reintPendientes(){return pf('economia').filter(function(e){return e.tipo==='egreso'&&e.reintegro==='pendiente'&&!(e.anticipoId&&_anticipoDe(e))&&!e.rendir;}).sort(function(a,b){return String(a.fecha||'').localeCompare(String(b.fecha||''));});}
+function _liqFila(t,m,col,fuerte){return '<div class="flex justify-between items-center gap-8" style="padding:6px 0;border-bottom:1px solid var(--gray-ll)"><span class="ts'+(fuerte?' fw7':'')+'">'+t+'</span><span class="fw8" style="white-space:nowrap;font-size:'+(fuerte?'16px':'14px')+';color:'+(col||'inherit')+'">'+_pesos2(m)+'</span></div>';}
+function compensarSaldoFav(){
+  if(_sfNormalizarTodos())render();
+  var x=_liqDatos();if(!x.sf.length||!x.rp.length)return;
+  var resto=x.rFav>=0.01?x.rFav:x.rRe,ow=x.rFav>=0.01;
+  _renMod('','<span style="color:'+_ANT.col+'">⚖️ Compensar saldo a favor</span>',
+    _liqFila('🔵 Saldo a favor del propietario',x.fav,_ANT.col)
+    +_liqFila('🟠 A reintegrarte ('+x.rp.length+' gasto'+(x.rp.length>1?'s':'')+')',x.re,'#c2410c')
+    +_liqFila('⚖️ Se compensa',x.comp,'#0f766e',true)
+    +(resto>=0.01?'<div style="background:'+(ow?_ANT.fondo:'#fff7ed')+';border:1px solid '+(ow?_ANT.bd:'#fdba74')+';border-radius:10px;padding:10px 12px;margin:10px 0">'
+      +'<div class="ts fw7 mb-4">'+(ow?'Quedan '+_pesos2(resto)+' a favor del propietario. ¿Le devolviste algo ahora?':'Quedan '+_pesos2(resto)+' a reintegrarte. ¿Te pagó algo ahora?')+'</div>'
+      +'<div class="flex gap-6 items-center"><input class="fi" id="liq_m" type="number" inputmode="decimal" step="any" min="0" placeholder="0 — nada por ahora" oninput="_liqPintar()" style="margin:0;flex:1"><button class="btn btn-s btn-sec" onclick="document.getElementById(\'liq_m\').value=\''+resto+'\';_liqPintar()" style="white-space:nowrap">Todo</button></div>'
+      +'<div class="fr" id="liq_ext" style="display:none;margin-top:8px"><div class="fg" style="margin:0"><label class="fl">Fecha</label><input class="fi" type="date" id="liq_f" value="'+td()+'"></div><div class="fg" style="margin:0"><label class="fl">Medio</label><input class="fi" id="liq_mp" value="Transferencia"></div></div>'
+      +'<div class="txxs tc3 mt-4">'+(ow?'Solo la plata que le devolviste de verdad.':'Solo la plata que te pagó de verdad: esa parte sí se asienta como ingreso.')+'</div></div>':'')
+    +'<div class="txxs tc3 fw6" style="text-transform:uppercase;letter-spacing:.05em;margin-top:10px">Cómo queda</div><div id="liq_q"></div>'
+    +'<div class="txxs tc3 mt-6 mb-10">Lo compensado no se asienta como ingreso. Los gastos cubiertos quedan REINTEGRADO y todo queda en el historial.</div>'
+    +'<button class="btn btn-w" style="background:'+_ANT.col+';color:#fff" onclick="_liqOk()">✓ Compensar</button>');
+  _liqPintar();
+}
+function _liqReal(){var el=document.getElementById('liq_m');return el?_pr2(el.value):0;}
+function _liqPintar(){
+  var x=_liqDatos(),r=_liqReal(),q=document.getElementById('liq_q');if(!q)return;
+  var ex=document.getElementById('liq_ext');if(ex)ex.style.display=r>0?'':'none';
+  var mal=r<0||r>Math.max(x.rFav,x.rRe)+0.005;
+  var f=x.rFav>=0.01?_pr2(x.rFav-r):0,g=x.rRe>=0.01?_pr2(x.rRe-r):0;
+  q.innerHTML=mal?'<div class="ts" style="color:var(--red);padding:6px 0">Es más de lo que queda ('+_pesos2(Math.max(x.rFav,x.rRe))+')</div>'
+    :(f<0.01&&g<0.01?'<div class="ts fw7" style="color:#15803d;padding:8px 0">✓ Quedan a mano: los dos recuadros desaparecen</div>'
+      :_liqFila('🔵 Queda a favor del propietario',f,f>=0.01?_ANT.col:'var(--text3)')+_liqFila('🟠 Queda a reintegrarte',g,g>=0.01?'#c2410c':'var(--text3)'));
+}
+function _liqOk(){
+  if(!requireWrite())return;
+  var x=_liqDatos(),r=_liqReal();if(!x.sf.length||!x.rp.length)return;
+  if(r<0||r>Math.max(x.rFav,x.rRe)+0.005){toast('Revisá el monto','var(--orange)',2500);return;}
+  var v=function(id){var e=document.getElementById(id);return e?String(e.value).trim():'';};
+  var hoy=td(),f=(r>0&&v('liq_f'))||hoy,mp=v('liq_mp');
+  var antes=x.sf.concat(x.rp).map(function(e){return JSON.stringify(e);}),lid=uid(),pid=null;
+  var liq={id:lid,fecha:hoy,ts:nw(),favorAntes:x.fav,reintAntes:x.re,compensado:x.comp,devuelto:0,pagado:0,medio:r>0?mp:'',gastos:[]};
+  x.rp.forEach(function(e){
+    var cub=0;
+    x.sf.forEach(function(a){
+      var m=_pr2(Math.min(_reintResto(e),_anticipoCuenta(a).dif));if(m<0.01)return;
+      (e.compensaciones=e.compensaciones||[]).push({id:uid(),liq:lid,anticipoId:a.id,monto:m,fecha:hoy});cub=_pr2(cub+m);
+    });
+    if(cub)liq.gastos.push({id:e.id,c:e.concepto||'',m:cub});
+  });
+  if(r>0&&x.rRe>=0.01){
+    // Te pagó de verdad: ese ingreso, y solo ese, va a la planilla
+    pid=uid();var q=r,det=[],ids=[];
+    x.rp.forEach(function(e){var m=_pr2(Math.min(_reintResto(e),q));if(m<0.01)return;det.push([e,m]);q=_pr2(q-m);ids.push(e.id);});
+    D.economia.push({id:pid,projectId:S.proj,tipo:'ingreso',fecha:f,concepto:'Reintegro de gastos al profesional',monto:r,medioPago:mp,proveedor:'',
+      detalle:det.map(function(y){return '• '+fmts(y[0].fecha||y[0].date)+' — '+(y[0].concepto||'')+': '+_pesos2(y[1]);}).join('\n'),reintegroDe:ids,interno:false,date:nw(),updatedAt:nw()});
+    det.forEach(function(y){(y[0].pagosReint=y[0].pagosReint||[]).push({id:uid(),liq:lid,pagoId:pid,monto:y[1],fecha:f});});
+    liq.pagado=r;
+  }else if(r>0){
+    var q2=r;x.sf.forEach(function(a){var m=_pr2(Math.min(_anticipoCuenta(a).dif,q2));if(m<0.01)return;(a.devoluciones=a.devoluciones||[]).push({id:uid(),liq:lid,monto:m,fecha:f,medio:mp});q2=_pr2(q2-m);});
+    liq.devuelto=r;
+  }
+  x.rp.forEach(function(e){if(_reintResto(e)<0.01){e.reintegro='reintegrado';e.reintegroAt=hoy;}e.updatedAt=nw();});
+  liq.quedaFavor=x.rFav>=0.01?_pr2(x.rFav-r):0;liq.quedaReint=x.rRe>=0.01?_pr2(x.rRe-r):0;
+  x.sf.forEach(function(a){a.updatedAt=nw();});
+  (x.sf[0].liquidaciones=x.sf[0].liquidaciones||[]).push(liq);
+  audit('economia','editar','Compensó '+_pesos2(x.comp)+' de reintegros con el saldo a favor');
+  window._liqUndo={antes:antes,pid:pid};
+  sv();render();
+  _renMod('','<span style="color:#15803d">✓ Compensado</span>',_liqHtml(liq)+'<div class="flex gap-6 mt-10"><button class="btn btn-sec" style="flex:1" onclick="_liqDeshacer()">↩ Deshacer</button><button class="btn" style="flex:1;background:'+_ANT.col+';color:#fff" onclick="document.getElementById(\'renM\').remove()">Listo</button></div>');
+}
+function _liqDeshacer(){
+  var u=window._liqUndo;if(!u)return;window._liqUndo=null;
+  u.antes.forEach(function(t){var o=JSON.parse(t),i=(D.economia||[]).findIndex(function(x){return x.id===o.id;});if(i>=0){o.updatedAt=nw();D.economia[i]=o;}});
+  if(u.pid){D.economia=D.economia.filter(function(x){return x.id!==u.pid;});addTombstone('economia',u.pid);}
+  document.getElementById('renM')?.remove();audit('economia','editar','Deshizo una compensación');sv();render();toast('Deshecho: quedó como estaba','var(--text2)',2500);
+}
+function _liqHtml(l){
+  return _liqFila('⚖️ Compensado',l.compensado,'#0f766e',true)
+    +(l.pagado>=0.01?_liqFila('💵 Te pagó de verdad'+(l.medio?' ('+esc(l.medio)+')':''),l.pagado,'#15803d'):'')
+    +(l.devuelto>=0.01?_liqFila('↩️ Le devolviste de verdad'+(l.medio?' ('+esc(l.medio)+')':''),l.devuelto,'#15803d'):'')
+    +(l.pagado<0.01&&l.devuelto<0.01?'<div class="txxs tc3" style="padding:6px 0;border-bottom:1px solid var(--gray-ll)">No se movió plata: ni pago ni devolución</div>':'')
+    +(l.quedaFavor<0.01&&l.quedaReint<0.01?'<div class="ts fw7" style="color:#15803d;padding:7px 0">✓ Quedaron a mano</div>'
+      :_liqFila('🔵 Quedó a favor del propietario',l.quedaFavor,l.quedaFavor>=0.01?_ANT.col:'var(--text3)')+_liqFila('🟠 Quedó a reintegrarte',l.quedaReint,l.quedaReint>=0.01?'#c2410c':'var(--text3)'))
+    +((l.gastos||[]).length?'<div class="txxs tc3" style="padding-top:6px;line-height:1.5">'+l.gastos.map(function(g){return '• '+esc(g.c||'Sin concepto')+': '+_pesos2(g.m);}).join('<br>')+'</div>':'')
+    +((l.cambios||[]).length?'<div class="txxs" style="color:#b45309;padding-top:4px">'+l.cambios.map(function(c){return '⚠ '+esc(fmts(c.f)||'')+': '+esc(c.t);}).join('<br>')+'</div>':'');
+}
+// Si después se deshace una parte, la compensación original no se toca: se anota al pie
+function _liqAnotar(e,comps){
+  comps.forEach(function(c){if(!c.liq)return;(D.economia||[]).forEach(function(a){var l=(a.liquidaciones||[]).find(function(x){return x.id===c.liq;});
+    if(l){(l.cambios=l.cambios||[]).push({f:td(),t:'se deshizo lo compensado en «'+(e.concepto||'')+'» ('+_pesos2(c.monto)+')'});a.updatedAt=nw();}});});
+}
+function _ecoHistN(){return pf('economia').some(_esSaldoFav);}
+function _ecoHistorial(){
+  var sf=pf('economia').filter(_esSaldoFav),lq=[];
+  sf.forEach(function(a){(a.liquidaciones||[]).forEach(function(x){lq.push(x);});});
+  lq.sort(function(a,b){return String(b.ts).localeCompare(String(a.ts));});
+  sf.sort(function(a,b){return String(b.fecha||'').localeCompare(String(a.fecha||''));});
+  var tit=function(t){return '<div class="txxs tc3 fw7" style="text-transform:uppercase;letter-spacing:.05em;margin:12px 0 4px">'+t+'</div>';};
+  _renMod('','<span style="color:'+_ANT.col+'">🕘 Historial de saldos</span>','<div style="max-height:66vh;overflow-y:auto">'
+    +tit('Compensaciones ('+lq.length+')')
+    +(lq.length?lq.map(function(l){return '<div style="border:1px solid var(--brd);border-radius:10px;padding:6px 12px 10px;margin-bottom:8px"><div class="txs fw7" style="padding:4px 0">'+esc(fmts(l.fecha)||'')+' <span class="txxs tc3" style="font-weight:500">· había '+_pesos2(l.favorAntes)+' a favor y '+_pesos2(l.reintAntes)+' a reintegrar</span></div>'+_liqHtml(l)+'</div>';}).join(''):'<div class="txs tc3">Todavía no compensaste nada.</div>')
+    +tit('Saldos a favor cargados ('+sf.length+')')
+    +sf.map(function(a){var c=_anticipoCuenta(a);return '<div onclick="document.getElementById(\'renM\').remove();abrirAnticipo(\''+a.id+'\')" style="border:1px solid var(--brd);border-radius:10px;padding:8px 12px;margin-bottom:6px;cursor:pointer"><div class="flex justify-between gap-8"><span class="ts fw6">'+esc(String(a.concepto||'Saldo a favor').replace(/^(Pago adelantado|Saldo a favor) — /,''))+'</span><b style="color:'+_ANT.col+';white-space:nowrap">'+_pesos2(c.rec)+'</b></div><div class="txxs tc3">'+esc(fmts(a.fecha||a.date)||'')+_anticipoUso(c)+' · '+(Math.abs(c.dif)<0.01?'<b style="color:#15803d">✓ SALDADO</b>':a.anticipoEstado==='cerrado'?'cerrado':'quedan <b>'+_pesos2(c.dif)+'</b>')+'</div></div>';}).join('')
+    +'</div>');
+}
+function _reintPendientes(){return pf('economia').filter(function(e){return e.tipo==='egreso'&&_reintSt(e)==='pendiente'&&!(e.anticipoId&&_anticipoDe(e))&&!e.rendir;}).sort(function(a,b){return String(a.fecha||'').localeCompare(String(b.fecha||''));});}
 function _reintegroResumen(){
-  var l=_reintPendientes();if(!l.length)return '';
-  var tot=l.reduce(function(s,e){return s+(parseFloat(e.monto)||0);},0);
+  var l=_reintPendientes(),dm=_sfDeMas();if(!l.length&&dm<0.01)return '';
+  var tot=_pr2(l.reduce(function(s,e){return s+_reintResto(e);},0)+dm),parc=l.some(function(e){return _reintResto(e)<_pr2(e.monto);});
   return '<div class="card mb-12" style="border-left:5px solid #f97316;background:#fff7ed;padding:10px 12px">'
     +'<div class="flex justify-between items-center gap-8" style="flex-wrap:wrap">'
     +'<div><div class="txxs fw7" style="color:#c2410c;text-transform:uppercase;letter-spacing:.8px">A reintegrar</div>'
     +'<div class="fw8" style="font-size:18px;color:#c2410c">$'+tot.toLocaleString('es-AR',{minimumFractionDigits:2,maximumFractionDigits:2})+'</div>'
-    +'<div class="txxs tc3">'+l.length+' gasto'+(l.length>1?'s':'')+' pagado'+(l.length>1?'s':'')+' por vos o la caja chica</div></div>'
+    +'<div class="txxs tc3">'+(l.length?l.length+' gasto'+(l.length>1?'s':'')+' pagado'+(l.length>1?'s':'')+' por vos o la caja chica'+(parc?' · ya descontado lo cubierto':''):'')+(dm>=0.01?(l.length?' · ':'')+_pesos2(dm)+' gastado de más sobre un saldo a favor':'')+'</div></div>'
     +'<button class="btn btn-s" style="background:#f97316;color:#fff;white-space:nowrap" onclick="abrirPagoReintegro()">💵 Registrar pago</button>'
     +'</div></div>';
 }
 function abrirPagoReintegro(){
+  if(_sfNormalizarTodos())render();
   var l=_reintPendientes();if(!l.length){toast('No hay gastos a reintegrar','var(--orange)');return;}
   var f2=function(n){return (parseFloat(n)||0).toLocaleString('es-AR',{minimumFractionDigits:2,maximumFractionDigits:2});};
   document.getElementById('reintM')?.remove();
@@ -17995,9 +18263,9 @@ function abrirPagoReintegro(){
     +'<div class="txxs tc3 mb-6">Tildá lo que te pagaron. Se asienta un ingreso por el total y esos gastos quedan como reintegrados.</div>'
     +'<div style="max-height:260px;overflow-y:auto;border:1px solid var(--brd);border-radius:8px;margin-bottom:10px">'
     +l.map(function(e){return '<label style="display:flex;align-items:center;gap:8px;padding:8px 10px;border-bottom:1px solid var(--gray-ll);cursor:pointer">'
-      +'<input type="checkbox" class="reint_chk" value="'+e.id+'" data-m="'+(parseFloat(e.monto)||0)+'" checked onchange="_reintTotal()" style="width:16px;height:16px;flex-shrink:0">'
+      +'<input type="checkbox" class="reint_chk" value="'+e.id+'" data-m="'+_reintResto(e)+'" checked onchange="_reintTotal()" style="width:16px;height:16px;flex-shrink:0">'
       +'<div style="flex:1;min-width:0"><div class="ts fw6" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+esc(e.concepto||'Sin concepto')+'</div><div class="txxs tc3">'+esc(fmts(e.fecha||e.date)||'')+(e.proveedor?' · '+esc(e.proveedor):'')+'</div></div>'
-      +'<div class="ts fw7" style="color:var(--red);white-space:nowrap">$'+f2(e.monto)+'</div></label>';}).join('')
+      +'<div class="ts fw7" style="color:var(--red);white-space:nowrap;text-align:right">$'+f2(_reintResto(e))+(_reintResto(e)<_pr2(e.monto)?'<div class="txxs tc3" style="font-weight:500">de $'+f2(e.monto)+'</div>':'')+'</div></label>';}).join('')
     +'</div>'
     +'<div class="flex justify-between items-center mb-10"><span class="ts fw7">Total del pago</span><span class="fw8" id="reint_tot" style="font-size:18px;color:var(--green)"></span></div>'
     +'<div class="fr"><div class="fg"><label class="fl">Fecha del pago</label><input class="fi" type="date" id="reint_f" value="'+td()+'"></div>'
@@ -18017,14 +18285,15 @@ function confirmarPagoReintegro(){
   var ids=[];document.querySelectorAll('.reint_chk:checked').forEach(function(c){ids.push(c.value);});
   if(!ids.length){toast('Tildá al menos un gasto','var(--orange)');return;}
   var gs=(D.economia||[]).filter(function(e){return ids.indexOf(e.id)>=0;});
-  var tot=Math.round(gs.reduce(function(s,e){return s+(parseFloat(e.monto)||0);},0)*100)/100;
+  var rs={};gs.forEach(function(e){rs[e.id]=_reintResto(e);});
+  var tot=_pr2(gs.reduce(function(s,e){return s+rs[e.id];},0));
   var v=function(id){var x=document.getElementById(id);return x?x.value.trim():'';};
   var fecha=v('reint_f')||td();
   var pid=uid();
   D.economia.push({id:pid,projectId:S.proj,tipo:'ingreso',fecha:fecha,concepto:v('reint_c')||'Reintegro de gastos al profesional',monto:tot,medioPago:v('reint_mp'),proveedor:'',
-    detalle:gs.map(function(e){return '• '+fmts(e.fecha||e.date)+' — '+(e.concepto||'')+': $'+(parseFloat(e.monto)||0).toLocaleString('es-AR',{minimumFractionDigits:2,maximumFractionDigits:2});}).join('\n'),
+    detalle:gs.map(function(e){return '• '+fmts(e.fecha||e.date)+' — '+(e.concepto||'')+': '+_pesos2(rs[e.id]);}).join('\n'),
     reintegroDe:ids,interno:false,date:nw(),updatedAt:nw()});
-  gs.forEach(function(e){e.reintegro='reintegrado';e.reintegroAt=fecha;e.reintegroPagoId=pid;e.updatedAt=nw();});
+  gs.forEach(function(e){(e.pagosReint=e.pagosReint||[]).push({id:uid(),pagoId:pid,monto:rs[e.id],fecha:fecha});e.reintegro='reintegrado';e.reintegroAt=fecha;e.reintegroPagoId=pid;e.updatedAt=nw();});
   document.getElementById('reintM')?.remove();
   audit('economia','create','Reintegro '+gs.length+' gastos');sv();render();
   toast('Ingreso de $'+tot.toLocaleString('es-AR')+' asentado · '+gs.length+' gasto'+(gs.length>1?'s':'')+' reintegrado'+(gs.length>1?'s':'')+' ✓','var(--green)',3500);
@@ -18096,7 +18365,7 @@ function exportEcoPDF(includeDistrib,includeRubroCol,includeMetros,privados,incl
     var rubroTd=includeRubroCol?'<td style="padding:3px 4px;border-bottom:1px solid #eee;font-size:7pt;color:#475569">'+(e.rubro||'')+(_ecoItemTexto(e)?'<br><span style="color:#94a3b8">'+esc(_ecoItemTexto(e))+'</span>':'')+'</td>':'';
     return '<tr>'
       +'<td style="padding:3px 4px;border-bottom:1px solid #eee;font-size:7.5pt">'+fmt(e.fecha||e.date)+'</td>'
-      +'<td style="padding:3px 4px;border-bottom:1px solid #eee;font-size:7.5pt">'+(_compN[e.id]?'<span style="background:#0891b2;color:#fff;border-radius:3px;padding:0 3px;font-size:6.5pt;font-weight:700;margin-right:3px">📎 '+_compN[e.id]+'</span>':'')+(e.concepto||'')+(e.auto==='ticket'?' <span style="display:inline-block;white-space:nowrap;vertical-align:middle;font-size:6.5pt;background:#ccfbf1;border:1px solid #5eead4;border-radius:8px;padding:0 5px;color:#0f766e;font-weight:700">🧾 TICKET AUTOMÁTICO</span>':'')+_pdfPastillaColab(e)+_rendirPdfPastilla(e)+(e.tipo==='egreso'&&e.reintegro==='pendiente'?' <span style="display:inline-block;white-space:nowrap;vertical-align:middle;font-size:6.5pt;background:#ffedd5;border:1px solid #fdba74;border-radius:8px;padding:0 5px;color:#c2410c;font-weight:700">A REINTEGRAR</span>':e.tipo==='egreso'&&e.reintegro==='reintegrado'?' <span style="display:inline-block;white-space:nowrap;vertical-align:middle;font-size:6.5pt;background:#f0fdf4;border:1px solid #bbf7d0;border-radius:8px;padding:0 5px;color:#16a34a;font-weight:600">✓ REINTEGRADO</span>':'')+(e.detalle?'<br><span style="color:#94a3b8;font-size:6.5pt">'+e.detalle+'</span>':'')+'</td>'
+      +'<td style="padding:3px 4px;border-bottom:1px solid #eee;font-size:7.5pt">'+(_compN[e.id]?'<span style="background:#0891b2;color:#fff;border-radius:3px;padding:0 3px;font-size:6.5pt;font-weight:700;margin-right:3px">📎 '+_compN[e.id]+'</span>':'')+(e.concepto||'')+(e.auto==='ticket'?' <span style="display:inline-block;white-space:nowrap;vertical-align:middle;font-size:6.5pt;background:#ccfbf1;border:1px solid #5eead4;border-radius:8px;padding:0 5px;color:#0f766e;font-weight:700">🧾 TICKET AUTOMÁTICO</span>':'')+_pdfPastillaColab(e)+_rendirPdfPastilla(e)+(e.tipo==='egreso'&&_reintSt(e)==='pendiente'?' <span style="display:inline-block;white-space:nowrap;vertical-align:middle;font-size:6.5pt;background:#ffedd5;border:1px solid #fdba74;border-radius:8px;padding:0 5px;color:#c2410c;font-weight:700">A REINTEGRAR'+(_reintResto(e)<_pr2(e.monto)?' '+_pesos2(_reintResto(e)):'')+'</span>':e.tipo==='egreso'&&_reintSt(e)==='reintegrado'?' <span style="display:inline-block;white-space:nowrap;vertical-align:middle;font-size:6.5pt;background:#f0fdf4;border:1px solid #bbf7d0;border-radius:8px;padding:0 5px;color:#16a34a;font-weight:600">✓ REINTEGRADO</span>':'')+(e.detalle?'<br><span style="color:#94a3b8;font-size:6.5pt">'+e.detalle+'</span>':'')+'</td>'
       +'<td style="padding:3px 4px;border-bottom:1px solid #eee;font-size:7.5pt">'+(e.medioPago||'')+'</td>'
       +'<td style="padding:3px 4px;border-bottom:1px solid #eee;font-size:7.5pt">'+(e.proveedor||'')+'</td>'
       +rubroTd
@@ -18208,7 +18477,7 @@ function exportEcoPDF(includeDistrib,includeRubroCol,includeMetros,privados,incl
     +'<div class="res-card" style="background:#fef2f2"><div class="lbl">Egresos</div><div class="val" style="color:#dc2626">$'+_f2(tEgr)+'</div></div>'
     +'<div class="res-card" style="background:'+(saldo>=0?'#f0fdf4':'#fef2f2')+'"><div class="lbl">Saldo</div><div class="val" style="color:'+(saldo>=0?'#16a34a':'#dc2626')+';font-size:12pt">'+(saldo<0?'-':'')+'$'+_f2(Math.abs(saldo))+'</div></div>'
     +'</div>'
-    +(function(){var _r=items.filter(function(e){return e.tipo==='egreso'&&e.reintegro==='pendiente';});if(!_r.length)return '';var _t=_r.reduce(function(s2,e){return s2+(parseFloat(e.monto)||0);},0);return '<div style="background:#fff7ed;border-left:4px solid #f97316;border-radius:4px;padding:7px 10px;margin-bottom:10px;font-size:9pt"><b style="color:#c2410c;font-size:9.5pt;text-transform:uppercase;letter-spacing:.6px">A reintegrar al profesional: $'+_f2(_t)+'</b> <span style="color:#64748b">('+_r.length+' gasto'+(_r.length>1?'s':'')+' marcado'+(_r.length>1?'s':'')+' A REINTEGRAR)</span></div>';})()
+    +(function(){var _r=items.filter(function(e){return e.tipo==='egreso'&&_reintSt(e)==='pendiente'&&!(e.anticipoId&&_anticipoDe(e));});if(!_r.length)return '';var _t=_r.reduce(function(s2,e){return s2+_reintResto(e);},0);return '<div style="background:#fff7ed;border-left:4px solid #f97316;border-radius:4px;padding:7px 10px;margin-bottom:10px;font-size:9pt"><b style="color:#c2410c;font-size:9.5pt;text-transform:uppercase;letter-spacing:.6px">A reintegrar al profesional: $'+_f2(_t)+'</b> <span style="color:#64748b">('+_r.length+' gasto'+(_r.length>1?'s':'')+' marcado'+(_r.length>1?'s':'')+' A REINTEGRAR)</span></div>';})()
     +_rendirPdfHtml(p&&p.id)
     +'<table><tr><th>Fecha</th><th>Concepto</th><th>Medio</th><th>Proveedor</th>'+rubroTh+'<th style="text-align:right">Monto</th><th class="th-bal" style="text-align:right">Saldo acum.</th></tr>'+rows+'</table>'
     +(_comps.length?'<div style="margin-top:16px"><h2 style="font-size:9pt;color:#0891b2;border-bottom:1px solid #e5e7eb;padding-bottom:3px;margin-bottom:8px;text-transform:uppercase;letter-spacing:.5px">📎 Comprobantes ('+_comps.length+')</h2>'
@@ -19053,7 +19322,7 @@ async function _pushArqSuscribir(aviso){
     if(_pushArqHecho||!SYNC.apiUrl||!SYNC.apiSecret||!('serviceWorker' in navigator)||!('PushManager' in window)||!('Notification' in window)||Notification.permission!=='granted')return;
     _pushArqHecho=true;
     var db=await _foDB();
-    await new Promise(function(ok){try{var tx=db.transaction('meta','readwrite');tx.objectStore('meta').put({url:location.href.split('?')[0].split('#')[0]},'pushArq');tx.oncomplete=function(){db.close();ok();};tx.onerror=function(){ok();};}catch(_){ok();}});
+    await new Promise(function(ok){try{var tx=db.transaction('meta','readwrite');tx.objectStore('meta').put({url:location.href.split('?')[0].split('#')[0],api:SYNC.apiUrl,sec:SYNC.apiSecret},'pushArq');tx.oncomplete=function(){db.close();ok();};tx.onerror=function(){ok();};}catch(_){ok();}});
     var reg=await navigator.serviceWorker.ready;
     var sub=await reg.pushManager.getSubscription();
     var api=SYNC.apiUrl;
@@ -19070,7 +19339,7 @@ async function _pushArqSuscribir(aviso){
 }
 // Al abrir la app se borran los avisos ya mostrados (el número lo pone la app)
 function _avisosArqLimpiar(){
-  try{navigator.serviceWorker.ready.then(function(reg){return reg.getNotifications({tag:'oc-arq'});}).then(function(ns){(ns||[]).forEach(function(n){n.close();});}).catch(function(){});}catch(_){}
+  try{navigator.serviceWorker.ready.then(function(reg){return Promise.all([reg.getNotifications({tag:'oc-arq'}),reg.getNotifications({tag:'oc-dia'})]);}).then(function(l){l.forEach(function(ns){(ns||[]).forEach(function(n){n.close();});});}).catch(function(){});}catch(_){}
 }
 function _bdjTocaN(){
   var n=0;try{_bdjPersonas('').forEach(function(p){n+=p.toca.length+(p.nArch?1:0);});}catch(_){}
@@ -20708,7 +20977,7 @@ function _envioBorrado(sub,key,tumbas){
   return refs.every(function(r){return !!tumbas[r.id];});
 }
 // Estado que ve el propietario: sus comentarios no se «aceptan», quedan registrados
-function _pendEstadoPub(sub,key){var e=_pendEstado(sub,key);return (e==='a'&&_esComentarioKey(key))?'c':e;}
+function _pendEstadoPub(sub,key){var e=_pendEstado(sub,key);return (e==='a'&&_esComentarioKey(key))?'c':(e==='p'&&(sub.vistosArq||{})[key])?'v':e;}
 // El envío del que salió un registro (para que la charla sea una sola)
 function _envioDeRef(tbl,id,colabId){
   var fs=D.formulariosPendientes||[];
@@ -21171,7 +21440,7 @@ function _ojo(tbl,it){
   if(tbl==='notas'&&_notaEsPersonal(it))return ' <span title="Personal: no se comparte" style="font-size:11px;color:#64748b">🔒</span>';
   if(tbl==='economia'&&it.interno)return '';
   var on=!!it.alPropietario;
-  return ' <button onclick="event.stopPropagation();_ojoToggle(\''+tbl+'\',\''+it.id+'\')" title="'+(on?'Lo ve el propietario. Tocá para dejar de compartirlo':'Compartir con el propietario')+'" style="border:1.5px solid '+(on?'#2563eb':'var(--brd)')+';background:'+(on?'#2563eb':'transparent')+';border-radius:9px;padding:0 7px;font-size:12px;line-height:19px;cursor:pointer;vertical-align:middle;white-space:nowrap;'+(on?'box-shadow:0 0 0 2px #bfdbfe':'opacity:.5;filter:grayscale(1)')+'">'+(on?'<span style="filter:brightness(0) invert(1)">👁</span>':'👁')+'</button>'+(_esMatTbl(tbl)?_ojoChat(tbl,it):'');
+  return ' <button onclick="event.stopPropagation();_ojoToggle(\''+tbl+'\',\''+it.id+'\')" title="'+(on?'Lo ve el propietario. Tocá para dejar de compartirlo':'Compartir con el propietario')+'" style="border:1.5px solid '+(on?'#2563eb':'var(--brd)')+';background:'+(on?'#2563eb':'transparent')+';border-radius:9px;padding:0 7px;font-size:12px;line-height:19px;cursor:pointer;vertical-align:middle;white-space:nowrap;'+(on?'box-shadow:0 0 0 2px #bfdbfe':'opacity:.5;filter:grayscale(1)')+'">'+(on?'<span style="filter:brightness(0) invert(1)">👁</span>':'👁')+'</button>'+(on?_vistoOjo(tbl,it):'')+(_esMatTbl(tbl)?_ojoChat(tbl,it):'');
 }
 function _ojoPasa(it){return !S.matSoloOjo||!!(it&&it.alPropietario);}
 // Franja arriba de Economía, Notas y Materiales: cuántos ve el propietario y filtro «solo esos»
@@ -21632,6 +21901,7 @@ function _ingestarDelServidor(payload){
     if(!co)return false;
     co.ultimoAcceso=payload.fecha||nw();
     co.updatedAt=nw();
+    if(Array.isArray(payload.vistos)){_vistosIngestar(co,payload.vistos);return 'leido';}
     return 'visto';
   }
 
@@ -21675,6 +21945,8 @@ function _ingestarDelServidor(payload){
       var m=_msgPorId(r.msgId);if(!m)return;
       m.likeCol=r.on?(r.ts||nw()):null;m.updatedAt=nw();_alguno=true;_colabs[m.colabId]=m.proyectoId;
     });
+    // Con la charla abierta adelante, lo que entra ya quedó leído
+    if(document.getElementById('chatM')&&!document.hidden){var _mA=_chatMsgActual();if(_mA&&_chatVistoArq(_mA))_mA.chatNoLeidoArq=0;}
     Object.keys(_colabs).forEach(function(cid){_publicarBandejaColab(cid,_colabs[cid]);});
     if(document.getElementById('chatM'))setTimeout(_chatPintar,50);
     return true;
@@ -21713,7 +21985,7 @@ async function revisarServidor(manual){
     var pend=lista.informes||[];
     if(!pend.length){if(manual)toast('No hay informes nuevos','var(--text3)',2500);return;}
 
-    var nuevos=0,vistos=0,fallidos=0,_primerInforme=null;
+    var nuevos=0,vistos=0,leidos=0,fallidos=0,_primerInforme=null;
     for(var i=0;i<pend.length;i++){
       var meta=pend[i];
       try{
@@ -21721,6 +21993,7 @@ async function revisarServidor(manual){
         if(!det||!det.ok||!det.payload){fallidos++;continue;}
         var _res=_ingestarDelServidor(det.payload);
         if(_res==='visto')vistos++;
+        else if(_res==='leido')leidos++; // ✓✓ vio algo: se anota sin cartel
         else if(_res){nuevos++;if(!_primerInforme)_primerInforme=det.payload;}
         else{
           // No se pudo incorporar (obra desconocida, colaborador dado de baja, etc.).
@@ -21733,6 +22006,7 @@ async function revisarServidor(manual){
       }catch(e){fallidos++;}
     }
 
+    if(leidos&&document.getElementById('chatM'))_chatPintar();
     if(nuevos||vistos){
       sv();
       if(GD.idbReady) saveToIDB().catch(function(){});
@@ -21746,6 +22020,7 @@ async function revisarServidor(manual){
     } else if(fallidos){
       toast('⚠️ Hay '+fallidos+' envío(s) que no se pudieron incorporar. Suelen ser de otra obra o de un colaborador dado de baja. Quedaron guardados en tu Drive, no se perdieron.','var(--orange)',7000);
     } else if(manual){
+      if(leidos)render();
       toast('No hay informes nuevos','var(--text3)',2500);
     }
   }catch(e){

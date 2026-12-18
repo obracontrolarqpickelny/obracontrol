@@ -387,6 +387,12 @@ function _pushAvisar(tk, mensajes) {
 // Cuando un colaborador o el propietario manda algo, le llega un aviso al
 // teléfono del arquitecto (se anota desde su app con el token '_arq').
 function _pushAvisarArq() {
+  if (!_pushSubs('_arq').length) return 0;
+  // El teléfono mira esto para saber si el aviso es de la Bandeja o el de la mañana
+  PropertiesService.getScriptProperties().setProperty('aviso_bdj', String(Date.now()));
+  return _pushMandarArq();
+}
+function _pushMandarArq() {
   var subs = _pushSubs('_arq'); if (!subs.length) return 0;
   var k = _pushClaves(), quedan = [], n = 0;
   subs.forEach(function (s) {
@@ -401,6 +407,72 @@ function _pushAvisarArq() {
   });
   _pushGuardarSubs('_arq', quedan);
   return n;
+}
+
+// ─── AVISO DE LA MAÑANA ───────────────────────────────────────────
+// Una vez por día, cerca de las 8, el teléfono del arquitecto recibe qué vence
+// hoy. Sale del disparador de cada hora (completarZips). Solo lee los datos: no
+// cambia nada. Las reglas son las mismas que usa «☀️ Hoy» en la app.
+function _avisoMonto(v) {
+  if (typeof v === 'number') return isFinite(v) ? v : 0;
+  var t = String(v || '').replace(/[^\d.,-]/g, ''); if (!t) return 0;
+  if (/,\d{1,2}$/.test(t)) t = t.replace(/\./g, '').replace(',', '.'); else t = t.replace(/[.,]/g, '');
+  var x = parseFloat(t); return isFinite(x) ? x : 0;
+}
+function _avisoHoyCuenta(d, hoy) {
+  var r = { hoy: 0, vencidas: 0, visitas: 0, sinValor: 0 }, abiertas = {}, idx = {};
+  (d.projects || []).forEach(function (p) { if (p && !p.cerrada) abiertas[p.id] = 1; });
+  var busca = function (tbl, id) {
+    if (!idx[tbl]) { idx[tbl] = {}; (d[tbl] || []).forEach(function (x) { if (x) idx[tbl][x.id] = x; }); }
+    return idx[tbl][id];
+  };
+  var hecha = function (n, prof) {
+    if (n.hecha) return true;
+    var v = (n.derivados || []).filter(function (x) { return x && x.id && x.tbl !== 'economia'; })
+      .map(function (x) { return { t: x.tbl, it: busca(x.tbl, x.id) }; }).filter(function (x) { return x.it; });
+    return v.length > 0 && v.every(function (x) {
+      if (x.t === 'tareas') return x.it.status === 'completada';
+      if (x.t === 'comentarios') return !!x.it.cumplido;
+      if (x.t === 'checklists') return (x.it.items || []).length > 0 && x.it.items.every(function (i) { return i.done; });
+      if (x.t === 'notas') return prof < 5 && hecha(x.it, prof + 1);
+      return false;
+    });
+  };
+  (d.notas || []).forEach(function (n) {
+    if (!n || !abiertas[n.projectId]) return;
+    if (n.tipo === 'adicional' && !(_avisoMonto(n.monto) > 0)) r.sinValor++;
+    if (n.tipo !== 'pendiente') return;
+    var v = String(n.vence || '').slice(0, 10);
+    if (!v || v > hoy || hecha(n, 0)) return;
+    if (v === hoy) r.hoy++; else r.vencidas++;
+  });
+  (d.visitas || []).forEach(function (v) { if (v && abiertas[v.projectId] && String(v.date || '').slice(0, 10) === hoy) r.visitas++; });
+  return r;
+}
+// «Hoy vencen 2 tareas y tenés 1 adicional sin valor». Vacío = no hay nada que avisar.
+function _avisoHoyTexto(r, lunes) {
+  // Solo por adicionales sin valor no se molesta todos los días: los lunes
+  if (!r.hoy && !r.vencidas && !r.visitas && !(r.sinValor && lunes)) return '';
+  var p = [], ten = [];
+  if (r.hoy) p.push(r.hoy === 1 ? 'vence 1 tarea' : 'vencen ' + r.hoy + ' tareas');
+  if (r.visitas) ten.push(r.visitas === 1 ? '1 visita hoy' : r.visitas + ' visitas hoy');
+  if (r.vencidas) ten.push(r.vencidas === 1 ? '1 tarea vencida' : r.vencidas + ' tareas vencidas');
+  if (r.sinValor) ten.push(r.sinValor === 1 ? '1 adicional sin valor' : r.sinValor + ' adicionales sin valor');
+  var lista = ten.length > 1 ? ten.slice(0, -1).join(', ') + ' y ' + ten[ten.length - 1] : (ten[0] || '');
+  if (!p.length) return 'Tenés ' + lista;
+  return 'Hoy ' + p[0] + (lista ? (ten.length > 1 ? '. Además tenés ' : ' y tenés ') + lista : '');
+}
+function _avisoManana() {
+  var hora = parseInt(Utilities.formatDate(new Date(), 'America/Argentina/Buenos_Aires', 'H'), 10);
+  if (hora < 8 || hora > 11) return; // si el disparador se atrasó, más tarde ya no sirve
+  var pr = PropertiesService.getScriptProperties(), hoy = _dotHoy();
+  var antes = {}; try { antes = JSON.parse(pr.getProperty('aviso_dia') || '{}'); } catch (e) {}
+  if (antes.f === hoy || !_pushSubs('_arq').length) return;
+  var lunes = Utilities.formatDate(new Date(), 'America/Argentina/Buenos_Aires', 'u') === '1';
+  var t = _avisoHoyTexto(_avisoHoyCuenta(_dotDatos(), hoy), lunes);
+  // Se anota antes de mandar: si algo falla no se repite cada hora
+  pr.setProperty('aviso_dia', JSON.stringify({ f: hoy, ts: Date.now(), t: t }));
+  if (t) _pushMandarArq();
 }
 
 // ─── CONSULTA (lo que hace tu app) ────────────────────────────────
@@ -423,6 +495,13 @@ function doGet(e) {
 
     if (String(p.secreto || '') !== SECRETO) {
       return _json({ ok: false, error: 'Clave incorrecta.' });
+    }
+
+    // El teléfono del arquitecto pregunta qué dice el aviso de hoy
+    if (accion === 'aviso_hoy') {
+      var pA = PropertiesService.getScriptProperties(), dA = {};
+      try { dA = JSON.parse(pA.getProperty('aviso_dia') || '{}'); } catch (err) {}
+      return _json({ ok: true, dia: (dA.t && dA.f === _dotHoy()) ? dA : null, bdj: parseInt(pA.getProperty('aviso_bdj') || '0', 10) || 0 });
     }
 
     // Clave pública para que el teléfono active los avisos
@@ -596,6 +675,7 @@ function _ordenarBackupsViejos() {
 
 function completarZips() {
   try { _dotDrenarConLock(); } catch (err) {}
+  try { _avisoManana(); } catch (err) { console.warn('aviso de la mañana: ' + err); }
   try { _syncRespaldoDiario(); } catch (err) { console.warn('respaldo diario: ' + err); }
   try { _syncArchivarLogs(); } catch (err) { console.warn('archivo de actividad: ' + err); }
   try { _ordenarBackupsViejos(); } catch (err) { console.warn('backups viejos: ' + err); }
