@@ -2935,7 +2935,7 @@ const _SK_UI=SK+'_s';
 // guardaba, así que al cerrar la app se perdían.
 const _UI_KEYS=[
   // Notas (filtros, cuaderno y borrador del asiento rápido)
-  'notasFiltros','notasCuaderno','notasTipo','notasBuscar','notasOrden','notasEstado','notasAlerta','notasChat','notaTipoNueva','notaCuadernoNuevo','notaBorrador','notaAdj','notasResp','notasVencF','notasSelMode','notasSel','notaPriNueva','notaVenNueva','notaRespNueva','notaChkAbierto','notaChkBorrador',
+  'notasFiltros','notasCuaderno','notasTipo','notasBuscar','notasOrden','notasEstado','notasAlerta','notasChat','notaTipoNueva','notaCuadernoNuevo','notaBorrador','notaMontoNuevo','notaAdj','notasResp','notasVencF','notasSelMode','notasSel','notaPriNueva','notaVenNueva','notaRespNueva','notaChkAbierto','notaChkBorrador',
   // PDF de Economía: incluir fotos de comprobantes
   'pdfEcoFotos',
   // Tareas
@@ -11279,7 +11279,7 @@ function rNotas(mc){
   var c=MC.notas;
   var cuads=_notaCuadernos();
   if(S.notasCuaderno&&cuads.indexOf(S.notasCuaderno)<0)S.notasCuaderno='';
-  var cuadNueva=S.notaTipoNueva==='personal'?NOTA_DIARIO:_cuadSel();
+  var cuadNueva=S.notaTipoNueva==='personal'?NOTA_DIARIO:(_cuadSel()===NOTA_DIARIO?NOTA_CUADERNO_DEF:_cuadSel());
   var tipoNueva=S.notaTipoNueva||(S.notasVista==='tareas'?'pendiente':'registro');
   var adj=S.notaAdj||[];
   var lista=_notasFiltradas();
@@ -11294,6 +11294,7 @@ function rNotas(mc){
     +'<select class="fs" style="margin:0;flex:1;min-width:0;height:32px;padding:2px 8px;font-size:12.5px" onchange="if(this.value===\'__nuevo\'){nuevoCuadernoNota();}else{S.notaCuadernoNuevo=this.value;if(this.value===NOTA_DIARIO)S.notaTipoNueva=\'personal\';else if(S.notaTipoNueva===\'personal\')S.notaTipoNueva=\'registro\';saveUIState();render();}" title="Cuaderno donde se asienta">'+cuads.map(function(k){return '<option value="'+esc(k)+'"'+(k===cuadNueva?' selected':'')+'>📒 '+esc(k)+'</option>';}).join('')+'<option value="__nuevo">➕ Nuevo cuaderno…</option></select>'
     +'</div>'
     +(tipoNueva==='pendiente'?_notaCamposTarea('nota',{prioridad:S.notaPriNueva,vence:S.notaVenNueva,responsable:S.notaRespNueva},true)+(S.notaChkAbierto?'<div class="mb-8"><label class="fl">☑️ Check list · un ítem por renglón <button type="button" class="link-tag" style="font-size:11px" onclick="var _c=$(\'nota_chk\');if(_c)S.notaChkBorrador=_c.value;S.notaChkAbierto=false;saveUIState();render()">Ocultar</button></label><textarea class="ft" id="nota_chk" rows="3" style="margin:0" placeholder="Verificar estribos&#10;Revisar recubrimiento&#10;Limpiar encofrado" onblur="S.notaChkBorrador=this.value;saveUIState()">'+esc(S.notaChkBorrador||'')+'</textarea></div>':'<button type="button" class="btn btn-sec btn-s mb-8" onclick="var _t=$(\'nota_q\');if(_t)S.notaBorrador=_t.value;S.notaChkAbierto=true;saveUIState();render();setTimeout(function(){var _c=$(\'nota_chk\');if(_c)_c.focus();},60)">☑️ Agregar check list</button>'):'')
+    +(tipoNueva==='adicional'?'<div class="flex items-center gap-6 mb-6"><span class="txs fw7" style="color:#c2410c;white-space:nowrap">💲 Valor</span><input class="fi" id="nota_monto" inputmode="decimal" style="margin:0;flex:1;min-width:0;height:32px" placeholder="0 si todavía no sabés (lo ponés después)" value="'+esc(S.notaMontoNuevo||'')+'" onblur="S.notaMontoNuevo=this.value;saveUIState()"></div>':'')
     +'<textarea class="ft" id="nota_q" rows="'+(S.notaBorrador?Math.min(6,Math.max(2,String(S.notaBorrador).split('\n').length+Math.floor(String(S.notaBorrador).length/45))):1)+'" style="margin:0;min-height:0;resize:none" placeholder="'+(tipoNueva==='economico'?'Dato para tener a mano: precio, proveedor, teléfono…':tipoNueva==='personal'?'Sólo para vos: una deuda, un arreglo, un error para no repetir…':tipoNueva==='adicional'?'Adicional: qué se agregó, quién lo pidió, cuánto…':'¿Qué pasó hoy en la obra?')+'" onfocus="if(this.rows<3)this.rows=3" oninput="this.style.height=\'auto\';this.style.height=Math.min(this.scrollHeight+2,200)+\'px\'" onblur="S.notaBorrador=this.value;saveUIState()">'+esc(S.notaBorrador||'')+'</textarea>'
     +(adj.length?'<div id="nota_adj" class="flex gap-6 mt-6" style="flex-wrap:wrap">'+adj.map(function(u,i){var _cp=(u&&u.caption)||'';u=(u&&u.url)||u;return '<div style="position:relative"'+(_cp?' title="'+esc(_cp)+'"':'')+'>'+(_cp?_circuloCmts(1):'')+'<img src="'+esc(_resolveImg(u))+'" onclick="_editarFotoBorrador(\'adj\','+i+')" title="Tocá para marcar o comentar" style="width:64px;height:64px;object-fit:cover;border-radius:8px;border:1px solid var(--brd);cursor:pointer"><button title="Marcar o comentar" onclick="_editarFotoBorrador(\'adj\','+i+')" style="position:absolute;bottom:-6px;left:-6px;border:none;background:#ca8a04;color:#fff;border-radius:50%;width:22px;height:22px;font-size:11px;cursor:pointer">✏️</button><button onclick="S.notaAdj.splice('+i+',1);saveUIState();render()" style="position:absolute;top:-6px;right:-6px;border:none;background:var(--red);color:#fff;border-radius:50%;width:20px;height:20px;font-size:11px;cursor:pointer">✕</button></div>';}).join('')+'</div>':'')
     +'<div class="flex gap-4 mt-6 items-center" style="flex-wrap:nowrap">'
@@ -11325,6 +11326,7 @@ function rNotas(mc){
   if(S.notasVencF){var _nv=_notasVenc(),_nvv=_nv.filter(function(x){return x.d<0;}).length;
     h+='<div class="flex items-center gap-6 mb-10" style="padding:6px 10px;border-radius:10px;background:'+(_nvv?'#fef2f2':'#fff7ed')+';border:1px solid '+(_nvv?'#fecaca':'#fed7aa')+'"><span class="txs fw7" style="flex:1;color:'+(_nvv?'#dc2626':'#c2410c')+'">⏰ Vencidas y por vencer ('+_nv.length+')</span><button class="btn btn-sec btn-s" onclick="S.notasVencF=false;S.notasOrden=\'desc\';saveUIState();render()">✕ Ver todas</button></div>';}
   if(S.notasCuaderno!==NOTA_DIARIO)h+=_ojoFranja('notas','notas',pf('notas').filter(function(n){return !_notaEsPersonal(n);}));
+  if(S.notasTipo==='adicional')h+=_adicResumenHtml(lista);
   if(!lista.length){
     h+='<div class="empty"><span style="color:'+c+'">'+I.edit+'</span><div class="ts mt-8">'+((S.notasBuscar||S.notasTipo||S.notasEstado||S.notasAlerta||S.notasChat||S.notasVencF)?'Sin notas con ese filtro':S.notasCuaderno?'El cuaderno «'+esc(S.notasCuaderno)+'» todavía no tiene notas':'Todavía no hay notas')+'</div><div class="txxs tc3 mt-4">Asentá lo que pasa en la obra: avances, acuerdos, llamadas, ideas.</div></div>';
   } else {
@@ -11476,6 +11478,7 @@ function _notaCard(n,conFecha){
       _chatHilos('notas',n).forEach(function(h){if(!h.m)return;var co=(D.colaboradores||[]).find(function(c){return c.id===h.colabId;});if(co)cub[pn(co.name)]=1;});
       var au=String(n.sourceName||'').trim()||String(n.cargadoPor||'').trim();
       if(n.vence&&!hecha)l+=dv===null?pill('⏰ '+esc(fmts(n.vence)||n.vence),'#f1f5f9','#64748b'):pill('⏰ '+esc(fmts(n.vence)||n.vence)+(dv<=2?' · '+_txtVence(dv):''),dv<0?'#fee2e2':dv<=2?'#ffedd5':'#f1f5f9',dv<0?'#dc2626':dv<=2?'#c2410c':'#475569');
+      if(n.tipo==='adicional'){var _mv=_notaMontoNum(n.monto);l+='<button onclick="event.stopPropagation();_notaMontoEditar(\''+n.id+'\')" title="Poner o cambiar el valor" style="border:1.5px solid '+(_mv?'#ea580c':'#fdba74')+';background:'+(_mv?'#ea580c':'#fff7ed')+';color:'+(_mv?'#fff':'#c2410c')+';border-radius:12px;padding:2px 9px;font-size:11.5px;font-weight:800;line-height:18px;cursor:pointer;white-space:nowrap">💲 '+(_mv?_notaMontoTxt(_mv):'Sin valor · poner')+'</button>';}
       l+=_chatBtns('notas',n,true);
       if(n.responsable&&!cub[pn(n.responsable)]&&(cub[pn(n.responsable)]=1))l+='<button onclick="asignarResponsableNota(\''+n.id+'\')" title="Cambiar responsable" style="border:none;background:#e0f2fe;color:#0369a1;border-radius:9px;padding:1px 7px;font-weight:700;white-space:nowrap;cursor:pointer">👤 '+esc(n.responsable)+'</button>';
       if(au&&!cub[pn(au)]){var ah=_notaAutor(n);if(ah){l+=ah;cub[pn(au)]=1;}}
@@ -11587,6 +11590,43 @@ async function _leerDataUrlsNota(input){
   try{input.value='';}catch(_){}
   return out;
 }
+// ── Adicionales de obra: monto (puede quedar en 0 y ponerse después) ──
+function _notaMontoNum(v){
+  if(typeof v==='number')return isFinite(v)?v:0;
+  var t=String(v||'').replace(/[^\d.,-]/g,'');if(!t)return 0;
+  if(/,\d{1,2}$/.test(t))t=t.replace(/\./g,'').replace(',','.');else t=t.replace(/[.,]/g,'');
+  var x=parseFloat(t);return isFinite(x)?x:0;
+}
+function _notaMontoTxt(x){return '$'+Math.round(+x||0).toLocaleString('es-AR');}
+function _adicTotales(l){
+  var a=(l||[]).filter(function(n){return n.tipo==='adicional';});
+  var con=a.filter(function(n){return _notaMontoNum(n.monto)>0;});
+  return {n:a.length,total:con.reduce(function(s,n){return s+_notaMontoNum(n.monto);},0),sinValor:a.length-con.length,hechos:a.filter(_notaHecha).length};
+}
+function _adicResumenHtml(l){
+  var t=_adicTotales(l);if(!t.n)return '';
+  return '<div class="card mb-10" style="padding:10px 12px;border:1.5px solid #fdba74;background:#fff7ed">'
+    +'<div class="flex items-center gap-8"><div style="flex:1;min-width:0"><div class="txs fw7" style="color:#c2410c">➕ ADICIONALES DE OBRA</div>'
+    +'<div class="txxs tc3" style="margin-top:2px">'+t.n+' adicional'+(t.n===1?'':'es')+(t.sinValor?' · <b style="color:#c2410c">'+t.sinValor+' sin valor</b>':'')+'</div></div>'
+    +'<div style="font-size:22px;font-weight:800;color:#c2410c;white-space:nowrap">'+_notaMontoTxt(t.total)+'</div></div></div>';
+}
+function _notaMontoEditar(id){
+  var n=(D.notas||[]).find(function(x){return x.id===id;});if(!n)return;
+  document.getElementById('nmMonto')?.remove();
+  var d=document.createElement('div');d.className='mo open';d.id='nmMonto';d.onclick=function(e){if(e.target===d)d.remove();};
+  var v=_notaMontoNum(n.monto);
+  d.innerHTML='<div class="mo-c" style="max-width:360px"><div class="mo-h"><h3 style="font-size:15px">💲 Valor del adicional</h3><button class="tbtn" onclick="document.getElementById(\'nmMonto\').remove()">'+I.x+'</button></div>'
+    +'<div class="txxs tc3 mb-8">'+esc(String(n.titulo||n.texto||'').slice(0,80))+'</div>'
+    +'<input class="fi" id="nmMontoV" inputmode="decimal" placeholder="Ej: 45000 (0 si todavía no sabés)" value="'+(v?Math.round(v).toLocaleString('es-AR'):'')+'" onkeydown="if(event.key===\'Enter\')_notaMontoOk(\''+id+'\')">'
+    +'<button class="btn btn-w mt-8" style="background:#ea580c;color:#fff" onclick="_notaMontoOk(\''+id+'\')">'+I.save+' Guardar</button></div>';
+  document.body.appendChild(d);setTimeout(function(){var i=$('nmMontoV');if(i){i.focus();i.select();}},50);
+}
+function _notaMontoOk(id){
+  if(typeof requireWrite==='function'&&!requireWrite())return;
+  var n=(D.notas||[]).find(function(x){return x.id===id;});if(!n)return;
+  var i=$('nmMontoV');n.monto=_notaMontoNum(i?i.value:0);n.updatedAt=nw();
+  document.getElementById('nmMonto')?.remove();sv();render();toast(n.monto?'Valor guardado: '+_notaMontoTxt(n.monto):'Quedó sin valor','var(--green)');
+}
 function guardarNotaRapida(){
   if(typeof requireWrite==='function'&&!requireWrite())return;
   var ta=$('nota_q');var tx=((ta&&ta.value)||'').trim();
@@ -11594,9 +11634,10 @@ function guardarNotaRapida(){
   var _ck=$('nota_chk');var _its=(S.notaTipoNueva==='pendiente'?String((_ck?_ck.value:S.notaChkBorrador)||''):'').split('\n').map(function(l){return l.trim();}).filter(Boolean).map(function(l){return {id:uid(),text:l,done:false};});
   if(!tx&&!adj.length&&!_its.length){toast('Escribí, dictá o agregá una foto','var(--orange)');return;}
   var n={id:uid(),projectId:S.proj,fecha:td(),hora:_notaHora(),tipo:S.notaTipoNueva||'registro',
-    cuaderno:S.notaTipoNueva==='personal'?_crearCuaderno(NOTA_DIARIO):_cuadSel(),titulo:'',texto:tx,personas:'',
+    cuaderno:S.notaTipoNueva==='personal'?_crearCuaderno(NOTA_DIARIO):(_cuadSel()===NOTA_DIARIO?NOTA_CUADERNO_DEF:_cuadSel()),titulo:'',texto:tx,personas:'',
     photos:adj.map(function(u){return mkPhoto((u&&u.url)||u,(u&&u.caption)||'');}),fijada:false,derivados:[],
     cargadoPor:(D.user&&D.user.name)||'',date:nw(),updatedAt:nw()};
+  if(n.tipo==='adicional'){var _m=$('nota_monto');n.monto=_notaMontoNum(_m?_m.value:S.notaMontoNuevo);S.notaMontoNuevo='';if(_m)_m.value='';}
   if(n.tipo==='pendiente'){
     n.prioridad=_valCampo('nota_pri')||S.notaPriNueva||'media';n.vence=_valCampo('nota_ven')||'';n.responsable=_valCampo('nota_resp')||'';
     S.notaVenNueva='';S.notaRespNueva='';
@@ -11620,9 +11661,10 @@ function abrirNota(id){
   d.innerHTML='<div class="mo-c" style="max-width:560px"><div class="mo-h"><h3 style="color:'+MC.notas+'">'+(n?'Editar nota':'Nueva nota')+'</h3><button class="tbtn" onclick="document.getElementById(\'notaM\').remove()">'+I.x+'</button></div>'
     +'<div class="fr"><div class="fg"><label class="fl">Fecha</label><input class="fi" type="date" id="nm_f" value="'+esc(n?n.fecha:td())+'"></div>'
     +'<div class="fg"><label class="fl">Hora</label><input class="fi" type="time" id="nm_h" value="'+esc(n?(n.hora||''):_notaHora())+'"></div></div>'
-    +'<div class="fr"><div class="fg"><label class="fl">Tipo</label><select class="fs" id="nm_t" onchange="var _b=document.getElementById(\'nm_tarea\');if(_b)_b.style.display=this.value===\'pendiente\'?\'\':\'none\';var _c=document.getElementById(\'nm_c\');if(_c&&this.value===\'personal\'){if(![].some.call(_c.options,function(o){return o.value===NOTA_DIARIO;})){var _o=document.createElement(\'option\');_o.text=\'📒 \'+NOTA_DIARIO;_o.value=NOTA_DIARIO;_c.insertBefore(_o,_c.lastElementChild);}_c.value=NOTA_DIARIO;}else if(_c&&_c.value===NOTA_DIARIO){_c.value=NOTA_CUADERNO_DEF;}">'+Object.keys(NOTA_TIPOS).map(function(k){return '<option value="'+k+'"'+(k===((n&&n.tipo)||S.notaTipoNueva||'registro')?' selected':'')+'>'+NOTA_TIPOS[k]+'</option>';}).join('')+'</select></div>'
+    +'<div class="fr"><div class="fg"><label class="fl">Tipo</label><select class="fs" id="nm_t" onchange="var _b=document.getElementById(\'nm_tarea\');if(_b)_b.style.display=this.value===\'pendiente\'?\'\':\'none\';var _ad=document.getElementById(\'nm_adic\');if(_ad)_ad.style.display=this.value===\'adicional\'?\'\':\'none\';var _c=document.getElementById(\'nm_c\');if(_c&&this.value===\'personal\'){if(![].some.call(_c.options,function(o){return o.value===NOTA_DIARIO;})){var _o=document.createElement(\'option\');_o.text=\'📒 \'+NOTA_DIARIO;_o.value=NOTA_DIARIO;_c.insertBefore(_o,_c.lastElementChild);}_c.value=NOTA_DIARIO;}else if(_c&&_c.value===NOTA_DIARIO){_c.value=NOTA_CUADERNO_DEF;}">'+Object.keys(NOTA_TIPOS).map(function(k){return '<option value="'+k+'"'+(k===((n&&n.tipo)||S.notaTipoNueva||'registro')?' selected':'')+'>'+NOTA_TIPOS[k]+'</option>';}).join('')+'</select></div>'
     +'<div class="fg"><label class="fl">Cuaderno</label><select class="fs" id="nm_c" onchange="if(this.value===\'__nuevo\'){var _n=_crearCuaderno(prompt(\'Nombre del cuaderno nuevo:\'));if(_n){if(![].some.call(this.options,function(o){return o.value===_n;})){var _o=document.createElement(\'option\');_o.text=_n;_o.value=_n;this.insertBefore(_o,this.lastElementChild);}this.value=_n;}else{this.selectedIndex=0;}}">'+(cuads.indexOf(cu)<0?cuads.concat([cu]):cuads).map(function(k){return '<option value="'+esc(k)+'"'+(k===cu?' selected':'')+'>'+esc(k)+'</option>';}).join('')+'<option value="__nuevo">➕ Nuevo cuaderno…</option></select></div></div>'
     +'<div id="nm_tarea" style="display:'+((((n&&n.tipo)||S.notaTipoNueva)==='pendiente')?'':'none')+'"><label class="fl">Prioridad · vencimiento · responsable</label>'+_notaCamposTarea('nm',n||{prioridad:S.notaPriNueva},false)+'<label class="fl">☑️ Check list (opcional)</label><div id="nm_items"></div><div class="flex gap-4 mb-10"><textarea class="ft" id="nm_item_new" rows="1" placeholder="Agregar ítem (o pegá varios, uno por renglón)" style="margin:0;flex:1;min-height:38px" onkeydown="if(event.key===\'Enter\'&&!event.shiftKey){event.preventDefault();_notaEditAgregar();}"></textarea><button type="button" class="btn btn-s" style="background:var(--gray-ll);color:var(--text2)" onclick="_notaEditAgregar()">'+I.plus+' Ítem</button></div>'+'</div>'
+    +'<div id="nm_adic" class="fg" style="display:'+((((n&&n.tipo)||S.notaTipoNueva)==='adicional')?'':'none')+'"><label class="fl">💲 Valor del adicional (0 si todavía no sabés)</label><input class="fi" id="nm_monto" inputmode="decimal" placeholder="Ej: 45000" value="'+(n&&_notaMontoNum(n.monto)?Math.round(_notaMontoNum(n.monto)).toLocaleString('es-AR'):'')+'"></div>'
     +'<div class="fg"><label class="fl">Título (opcional)</label><input class="fi" id="nm_ti" value="'+esc(n?(n.titulo||''):'')+'" placeholder="Ej: Hormigonado losa sector A"></div>'
     +'<div class="fg"><label class="fl">Con quién (opcional)</label><input class="fi" id="nm_p" value="'+esc(n?(n.personas||''):'')+'" placeholder="Ej: Juan (plomero), propietario"></div>'
     +'<div class="fg"><label class="fl">Nota</label><textarea class="ft" id="nm_tx" rows="6">'+esc(n?(n.texto||''):'')+'</textarea></div>'
@@ -11718,6 +11760,7 @@ function guardarNota(){
   var n=e.id?D.notas.find(function(x){return x.id===e.id;}):null;
   var datos={fecha:v('nm_f')||td(),hora:v('nm_h'),tipo:v('nm_t')||'registro',cuaderno:v('nm_c')||NOTA_CUADERNO_DEF,titulo:ti,personas:v('nm_p'),texto:tx,photos:e.photos||[],items:its,updatedAt:nw()};
   if(datos.tipo==='personal')datos.cuaderno=NOTA_DIARIO;
+  if(datos.tipo==='adicional')datos.monto=_notaMontoNum(v('nm_monto'));
   if(document.getElementById('nm_chk'))datos.checklistId=v('nm_chk');
   if(!n&&window._notaVisitaNueva){datos.visitaId=window._notaVisitaNueva;}
   window._notaVisitaNueva=null;
@@ -12613,6 +12656,7 @@ function exportNotasPDF(soloElegidas){
       +(n.responsable?' · 👤 '+esc(n.responsable):'')
       +'</div>'
       +(n.titulo?'<div class="tit">'+esc(n.titulo)+'</div>':'')
+      +(n.tipo==='adicional'?'<div style="font-size:10pt;font-weight:800;color:#c2410c;margin:2px 0">💲 '+(_notaMontoNum(n.monto)?_notaMontoTxt(_notaMontoNum(n.monto)):'Sin valor todavía')+'</div>':'')
       +'<div class="ini">Lo inició: <b>'+esc(_notaIniciador(n))+'</b></div>'
       +(n.texto?'<div class="tx">'+esc(n.texto)+'</div>':'')
       +(_notaItems(n).length?'<div class="tx">'+_notaItems(n).map(function(i){return (i.done?'☑ ':'☐ ')+esc(i.text);}).join('<br>')+'</div>':'')
@@ -12635,6 +12679,7 @@ function exportNotasPDF(soloElegidas){
     +'.cmts{font-size:9px;color:#374151;margin-top:4px;padding:0 2px;line-height:1.5}.cmt{background:#f0f4f8;border-radius:3px;padding:2px 5px;margin-bottom:2px}'
     +'@media print{.no-print{display:none}}</style></head><body>'
     +'<h1>Libro de obra</h1><div class="sub">Obra: '+esc(p.name||'')+' | '+lista.length+' nota'+(lista.length>1?'s':'')+(filtros.length?' — '+esc(filtros.join(' | ')):'')+'</div>'
+    +(function(){var t=_adicTotales(lista);if(!t.n)return '';return '<div style="border:1.5px solid #fdba74;background:#fff7ed;border-radius:8px;padding:8px 12px;margin:0 0 12px;display:flex;justify-content:space-between;align-items:center;-webkit-print-color-adjust:exact;print-color-adjust:exact"><div><div style="font-size:9pt;font-weight:800;color:#c2410c">➕ ADICIONALES DE OBRA</div><div style="font-size:8pt;color:#64748b">'+t.n+' adicional'+(t.n===1?'':'es')+(t.sinValor?' · '+t.sinValor+' sin valor':'')+'</div></div><div style="font-size:15pt;font-weight:800;color:#c2410c">TOTAL '+_notaMontoTxt(t.total)+'</div></div>';})()
     +(function(){var c=lista.filter(function(n){return n.tipo!=='registro'||_chatMsgsDe('notas',n.id).some(function(m){return (m.chat||[]).length;});});if(!c.length)return '';var h=c.filter(_notaHecha).length,ch=c.filter(function(n){return _chatMsgsDe('notas',n.id).some(function(m){return (m.chat||[]).length;});}).length;
       return '<div style="font-size:9pt;margin:-4px 0 10px;display:flex;gap:10px;flex-wrap:wrap"><span style="color:#166534;font-weight:700">☑ '+h+' hecho'+(h===1?'':'s')+'</span><span style="color:#c2410c;font-weight:700">☐ '+(c.length-h)+' pendiente'+(c.length-h===1?'':'s')+'</span><span style="color:#0f766e;font-weight:700">💬 '+ch+' con conversación</span></div>';})()
     +body
