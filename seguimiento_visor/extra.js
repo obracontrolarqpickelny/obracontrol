@@ -27,7 +27,7 @@
   const caja = document.createElement("div"); caja.id = "segMsg"; document.body.appendChild(caja);
   function mensaje(t, p, reintentar) {
     caja.hidden = false;
-    caja.innerHTML = `<div><h1>${esc(t)}</h1>${p ? `<p>${esc(p)}</p>` : ""}<div class="acc" style="justify-content:center">${reintentar ? '<button class="btn pri" id="segRe">Probar de nuevo</button>' : ""}<button class="btn" id="segVol">${esc(SEG.textoVolver)}</button></div></div>`;
+    caja.innerHTML = `<div><h1>${esc(t)}</h1>${p ? `<p>${esc(p)}</p>` : ""}<div class="acc" style="justify-content:center">${reintentar ? '<button class="btn pri" id="segRe">Probar de nuevo</button>' : ""}<button class="btn" id="segVol">${ESTUDIO ? "Volver a Obra Control" : "Volver a Mi obra"}</button></div></div>`;
     $("#segVol").onclick = SEG.volver; if (reintentar) $("#segRe").onclick = () => location.reload();
   }
 
@@ -35,7 +35,7 @@
   const tiene = (p, k) => (p.vin || []).some(v => clave(v) === k);
   const antes = (o, k, c) => o.partes.slice(0, k).some(p => tiene(p, c));
   const SEG = window.SEG = {
-    textoVolver: ESTUDIO ? "← Volver a Obra Control" : "← Volver a Mi obra",
+    textoVolver: ESTUDIO ? "← Obra Control" : "← Mi obra",
     volver() {
       if (sucio && !confirm("Hay cambios sin guardar en el borrador. ¿Salir igual?")) return;
       sucio = false;
@@ -97,13 +97,15 @@
       glosario: paq.glosario || {}, guia: Object.assign({tapado: [], reglas: []}, paq.guia), estimado: paq.estimado || [], modelo: paq.modelo, partes: partes(paq, av)};
     history.replaceState(null, "", location.pathname + location.search + "#obra-parte-" + (o.partes.length - 1));
     V = window.SEG_VISOR({estudio: {nombre: "FEDERICO PICKELNY ARQUITECTO"}, cliente: true, obras: [o]});
-    if (!paq.modelo.futuro_poly.length) $("#bFut").hidden = true;
+    if (!paq.modelo.futuro_poly.length) { $("#bFut").hidden = true; document.body.classList.add("sinfut"); }
+    $("#volver").setAttribute("aria-label", ESTUDIO ? "Volver a Obra Control" : "Volver a Mi obra");
+    const ti = document.createElement("div"); ti.className = "titulos"; $("#cabObra").before(ti); ti.append($("#cabObra"));
     document.title = o.nombre + " · Seguimiento de obra";
     window.addEventListener("hashchange", traerFotos); traerFotos();
   }
   function cabecera(iso) {
     const s = document.createElement("span"); s.id = "segFecha";
-    s.textContent = iso ? "Última actualización: " + new Date(iso).toLocaleDateString("es-AR", {day: "numeric", month: "long", year: "numeric", timeZone: "America/Argentina/Buenos_Aires"}) : "Sin publicar";
+    s.textContent = iso ? "Última actualización: " + new Date(iso).toLocaleDateString("es-AR", {day: "numeric", month: "short", year: "numeric", timeZone: "America/Argentina/Buenos_Aires"}) : "Sin publicar";
     $("#cabObra").after(s);
   }
 
@@ -169,46 +171,52 @@
     } catch (e) { W.error = (e && e.message) || "No se pudieron traer las fotos."; }
     if (reg) { await Promise.all(reg.fotos.filter(f => f.fid).map(f => huella(f.fid, fotos.get(f.fid)))); pintarPanel(); ponerFotos(); }
   }
+  // una foto para elegir: la marca va sobre la imagen; abajo, solo lo que haga falta decir
+  function tarjeta(f, dato, marcada, pie) {
+    return `<label class="fo"><img ${f.mini ? `src="${f.mini}"` : `data-fid="${esc(f.fid)}" src="${fotos.get(f.fid) || VACIA}"`} alt=""><input type="checkbox" ${dato}="${esc(f.fid)}" aria-label="Mostrar esta foto al propietario" ${marcada ? "checked" : ""}>${pie ? `<span>${esc(pie)}</span>` : ""}</label>`;
+  }
   function waCaja() {
     const l = waDia.get(W.dia), otras = borr.wa.filter(f => f.dia !== W.dia);
-    const una = f => { const av = avisoFoto(f); return `<label><img ${f.mini ? `src="${f.mini}"` : `data-fid="${esc(f.fid)}" src="${fotos.get(f.fid) || VACIA}"`} alt=""><span><input type="checkbox" data-wa="${esc(f.fid)}" ${borr.wa.some(x => x.fid === f.fid) ? "checked" : ""}> ${f.dia === W.dia ? "Mostrar" : fecha(f.dia)}</span>${av ? `<span class="rep">${av}</span>` : ""}</label>`; };
-    return `<div class="caja" id="segWa"><b>Fotos WhatsApp de la obra</b><span class="sub">Son las que ya están en Obra Control. Se usan desde ahí, sin volver a subirlas.</span>
-      ${W.error ? `<div class="aten">${esc(W.error)} <button class="btn" data-a="wa">Probar de nuevo</button></div>`
+    const una = f => tarjeta(f, "data-wa", borr.wa.some(x => x.fid === f.fid), [f.dia === W.dia ? "" : fecha(f.dia), avisoFoto(f)].filter(Boolean).join(" · "));
+    return `<div id="segWa"><label class="sub" for="segWaDia">De Fotos WhatsApp, por día</label>
+      ${W.error ? `<div class="aten">${esc(W.error)}<button class="btn" data-a="wa">Probar de nuevo</button></div>`
       : !W.dias ? '<span class="vac">Buscando fotos…</span>'
       : !W.dias.length ? '<span class="vac">Esta obra no tiene fotos en Fotos WhatsApp.</span>'
-      : `<select class="btn" id="segWaDia" aria-label="Día de las fotos">${W.dias.map(d => `<option value="${d.dia}" ${d.dia === W.dia ? "selected" : ""}>${fecha(d.dia)} · ${d.n} ${d.n === 1 ? "foto" : "fotos"}${d.dia === reg.fecha ? " · día de este registro" : ""}</option>`).join("")}</select>
+      : `<select class="btn" id="segWaDia">${W.dias.map(d => `<option value="${d.dia}" ${d.dia === W.dia ? "selected" : ""}>${fecha(d.dia)} · ${d.n} ${d.n === 1 ? "foto" : "fotos"}${d.dia === reg.fecha ? " · día de este registro" : ""}</option>`).join("")}</select>
       ${l ? `<div class="vf">${l.map(una).join("")}</div>` : '<span class="vac">Trayendo las fotos del día…</span>'}`}
-      ${otras.length ? `<span class="sub">Elegidas de otros días:</span><div class="vf">${otras.map(f => una((waDia.get(f.dia) || []).find(x => x.fid === f.fid) || f)).join("")}</div>` : ""}
+      ${otras.length ? `<span class="sub">Elegidas de otros días</span><div class="vf">${otras.map(f => una((waDia.get(f.dia) || []).find(x => x.fid === f.fid) || f)).join("")}</div>` : ""}
       ${W.fuera ? `<span class="sub">${W.fuera === 1 ? "Hay 1 video o archivo que el visor no muestra." : "Hay " + W.fuera + " videos o archivos que el visor no muestra."}</span>` : ""}</div>`;
   }
 
   // ---- panel del estudio: vincular un registro existente con el modelo y publicarlo
   const panel = document.createElement("div"); panel.id = "seg";
+  const previa = document.createElement("div"); previa.className = "previa"; previa.textContent = "Vista previa: así lo va a ver el propietario"; previa.hidden = true;
   const kreg = r => r.tbl + ":" + r.id;
   const fecha = f => f ? f.split("-").reverse().join("/") : "sin fecha";
   function pintarPanel() {
     const m = D.modelo, paq = D.paquete;
     const est = r => r.publicado ? (r.cambio ? " · publicado, con cambios sin publicar" : " · publicado") : r.vinculo ? " · borrador" : "";
-    let h = `<div class="fila"><b>Modelo 3D:</b><span>${m.publicado ? "publicado" : "sin publicar"}${m.borrador ? (m.publicado ? " · hay una versión nueva sin publicar" : " · cargado, el propietario no lo ve") : ""}</span>
-      <button class="btn" data-a="cargar">${paq ? "Cargar otra versión" : "Cargar modelo"}</button>${m.borrador ? '<button class="btn pri" data-a="pubmod">Publicar modelo</button>' : ""}${m.publicado ? '<button class="btn" data-a="ocultar">Dejar de publicar</button>' : ""}<input type="file" id="segArch" accept=".json,application/json" hidden></div>`;
+    let h = `<div class="fila"><h4>Modelo 3D</h4><span class="chip ${m.publicado ? "si" : ""}">${m.publicado ? "publicado" : "sin publicar"}</span>${m.borrador ? `<span class="sub">${m.publicado ? "Hay una versión nueva sin publicar" : "El propietario todavía no lo ve"}</span>` : ""}<span class="esp"></span>
+      ${m.publicado ? '<button class="btn sua" data-a="ocultar">Ocultar modelo</button>' : ""}<button class="btn ${paq ? "sua" : "pri"}" data-a="cargar">${paq ? "Cargar otra versión" : "Cargar modelo"}</button>${m.borrador ? '<button class="btn pri" data-a="pubmod">Publicar modelo</button>' : ""}<input type="file" id="segArch" accept=".json,application/json" hidden></div>`;
     if (paq) {
-      h += `<div class="fila"><label for="segReg"><b>Avance:</b></label><select class="btn" id="segReg" style="flex:1 1 260px"><option value="">Elegí una visita o nota ya cargada…</option>${D.registros.map(r => `<option value="${esc(kreg(r))}" ${reg && kreg(r) === kreg(reg) ? "selected" : ""}>${r.tbl === "visitas" ? "Visita" : "Nota"} · ${fecha(r.fecha)} · ${esc((r.titulo || (r.campos[0] && r.campos[0].t) || "Sin título").slice(0, 70))}${est(r)}</option>`).join("")}</select></div>`;
-      if (reg) h += detalle();
+      h += `<div class="campo"><label for="segReg">Avance</label><select class="btn" id="segReg"><option value="">Elegí una visita o nota ya cargada…</option>${D.registros.map(r => `<option value="${esc(kreg(r))}" ${reg && kreg(r) === kreg(reg) ? "selected" : ""}>${r.tbl === "visitas" ? "Visita" : "Nota"} · ${fecha(r.fecha)} · ${esc((r.titulo || (r.campos[0] && r.campos[0].t) || "Sin título").slice(0, 70))}${est(r)}</option>`).join("")}</select></div>`;
       if (D.huerfanos.length) h += `<div class="aten">Publicados cuyo registro ya no está en Obra Control: ${D.huerfanos.map(x => `${esc(x.titulo)} <button class="btn" data-a="huerfano" data-k="${esc(x.clave)}">Dejar de publicar</button>`).join(" ")}</div>`;
+      if (reg) h += detalle();
     }
+    previa.hidden = !reg;
     const lis = panel.querySelector("#segWa .vf"), alto = lis ? lis.scrollTop : 0;
     panel.innerHTML = h;
     if (alto && panel.querySelector("#segWa .vf")) panel.querySelector("#segWa .vf").scrollTop = alto;
   }
   function detalle() {
     const m = D.paquete.modelo, libres = m.ambientes.filter(a => !borr.vinculos.some(v => clave(v) === "sector:" + a.nombre));
-    return `<div class="detalle"><div class="caja"><b>Dónde fue</b><span class="sub">Tocá el elemento en el 3D para sumarlo o sacarlo, o elegí un sector.</span>
-      <select class="btn" id="segSec"><option value="">Sumar un sector…</option>${libres.map(a => `<option>${esc(a.nombre)}</option>`).join("")}</select>
-      ${borr.vinculos.map((v, i) => `<div class="vin"><b>${esc(nombreDe(v, m))}</b><select class="btn" data-est="${i}" aria-label="Estado"><option value="curso" ${v.estado !== "terminado" ? "selected" : ""}>En curso</option><option value="terminado" ${v.estado === "terminado" ? "selected" : ""}>Terminado</option></select><button class="btn" data-a="quitar" data-i="${i}">Quitar</button></div>`).join("") || '<span class="vac">Todavía no hay nada vinculado.</span>'}</div>
-     <div class="caja"><b>Qué ve el propietario</b><span class="sub">El título y la fecha van siempre: «${esc(reg.titulo || "Avance de obra")}», ${fecha(reg.fecha)}. El resto, solo si lo marcás.</span>
-      ${reg.campos.map(c => `<label class="op"><input type="checkbox" data-campo="${esc(c.c)}" ${borr.campos.includes(c.c) ? "checked" : ""}><span>${esc(c.n)}<span class="txt" style="display:block">${esc(c.t)}</span></span></label>`).join("")}
-      ${reg.fotos.length ? `<div class="vf">${reg.fotos.map(f => f.fid ? `<label><img data-fid="${esc(f.fid)}" src="${fotos.get(f.fid) || VACIA}" alt=""><span><input type="checkbox" data-foto="${esc(f.fid)}" ${borr.fotos.includes(f.fid) ? "checked" : ""}> ${esc(f.titulo || "Sin pie")}</span></label>` : '<label class="sub">Foto todavía sin subir a Drive</label>').join("")}</div>` : '<span class="sub">Este registro no tiene fotos propias.</span>'}</div>${waCaja()}</div>
-     <div class="fila"><button class="btn" data-a="guardar">Guardar borrador</button><button class="btn pri" data-a="publicar">${reg.publicado ? "Volver a publicar" : "Publicar avance"}</button>${reg.publicado ? '<button class="btn" data-a="despublicar">Dejar de publicar</button>' : ""}<span class="sub">${sucio ? "Cambios sin guardar" : reg.publicado ? "Lo publicado no cambia hasta que vuelvas a publicar." : ""}</span></div>`;
+    return `<div class="detalle"><div class="caja"><h4>Dónde fue</h4><span class="sub">Tocá el elemento en el 3D para sumarlo o sacarlo, o elegí un sector.</span>
+      ${borr.vinculos.map((v, i) => `<div class="vin"><b>${esc(nombreDe(v, m))}</b><select class="btn" data-est="${i}" aria-label="Estado de ${esc(nombreDe(v, m))}"><option value="curso" ${v.estado !== "terminado" ? "selected" : ""}>En curso</option><option value="terminado" ${v.estado === "terminado" ? "selected" : ""}>Terminado</option></select><button class="btn sua" data-a="quitar" data-i="${i}" aria-label="Quitar ${esc(nombreDe(v, m))}" title="Quitar">×</button></div>`).join("")}
+      <select class="btn" id="segSec" aria-label="Sumar un sector"><option value="">Sumar un sector…</option>${libres.map(a => `<option>${esc(a.nombre)}</option>`).join("")}</select></div>
+     <div class="caja"><h4>Qué ve el propietario</h4><span class="sub">El título «${esc(reg.titulo || "Avance de obra")}» y la fecha ${fecha(reg.fecha)} van siempre. El resto, solo si lo marcás.</span>
+      ${reg.campos.map(c => `<label class="op"><input type="checkbox" data-campo="${esc(c.c)}" ${borr.campos.includes(c.c) ? "checked" : ""}><span>${esc(c.n)}<span class="txt">${esc(c.t)}</span></span></label>`).join("")}</div>
+     <div class="caja"><h4>Fotos</h4>${reg.fotos.length ? `<span class="sub">De ${reg.tbl === "visitas" ? "esta visita" : "esta nota"}</span><div class="vf">${reg.fotos.map(f => f.fid ? tarjeta(f, "data-foto", borr.fotos.includes(f.fid), f.titulo) : '<span class="sub">Foto todavía sin subir a Drive</span>').join("")}</div>` : ""}${waCaja()}</div></div>
+     <div class="cierre"><span class="sub">${sucio ? "Cambios sin guardar" : reg.publicado ? "Publicado" : reg.vinculo ? "En borrador" : "Sin guardar"}</span>${reg.publicado ? '<button class="btn sua" data-a="despublicar">Dejar de publicar</button>' : ""}<button class="btn" data-a="guardar">Guardar borrador</button><button class="btn pri" data-a="publicar">${reg.publicado ? "Volver a publicar" : "Publicar avance"}</button></div>`;
   }
   function armarBorrador() {
     const av = D.vista.avances || [], otros = av.filter(a => !reg || a.id !== reg.pubId);
@@ -311,7 +319,7 @@
       mensaje("Seguimiento 3D todavía no publicado", "Cargá el modelo de «" + D.obra.nombre + "» para empezar."); caja.firstChild.appendChild(panel); pintarPanel(); return;
     }
     caja.hidden = true; arrancar(D.paquete, D.vista.avances || []); cabecera(D.vista.actualizado);
-    const col = document.createElement("div"); col.className = "segder"; $("#informe").before(col); col.append(panel, $("#informe")); pintarPanel();
+    const col = document.createElement("div"); col.className = "segder"; $("#informe").before(col); col.append(panel, previa, $("#informe")); pintarPanel();
     const k = q.get("reg"); if (k && D.registros.some(r => kreg(r) === k)) elegir(k);
     else if (k) alert("Ese registro todavía no llegó al servidor. Volvé a Obra Control y esperá a que diga «Sincronizado».");
   })();

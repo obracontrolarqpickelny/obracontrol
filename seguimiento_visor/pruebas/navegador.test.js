@@ -25,8 +25,8 @@ test('estudio y propietarios, de punta a punta', { timeout: 110000 }, async t =>
     const p = await propietario('colAna', 'obraA1', CLAVE.ana, true); await abrir(p); await p.getByText('Seguimiento 3D todavía no publicado').waitFor(); await foto(p, '1_sin_publicar'); await p.context().close();
   });
   await t.test('desde la visita se abre el visor de esa obra, en la misma ventana', async () => {
-    await e.goto(U + '/index.html?proj=obraA1'); await e.getByText('Seguimiento de obra (3D)').waitFor(); await foto(e, '2_panel');
-    await e.evaluate(() => { S.mod = 'visitas'; S.visitaDetail = 'visA'; render(); }); await e.getByRole('button', { name: '🏠 Seguimiento 3D' }).click();
+    await e.goto(U + '/index.html?proj=obraA1'); await e.getByRole('button', { name: 'Seguimiento 3D' }).waitFor(); await foto(e, '2_panel');
+    await e.evaluate(() => { S.mod = 'visitas'; S.visitaDetail = 'visA'; render(); }); await e.getByRole('button', { name: 'Seguimiento 3D' }).click();
     await e.waitForURL(/seguimiento\.html\?proj=obraA1&reg=visitas/); A.equal(e.context().pages().length, 1);
   });
   await t.test('cargar y publicar el modelo de cada obra', async () => {
@@ -44,7 +44,7 @@ test('estudio y propietarios, de punta a punta', { timeout: 110000 }, async t =>
   });
   await t.test('Fotos WhatsApp: se eligen por día, avisa las repetidas y llegan al propietario', async () => {
     const caja = e.locator('#segWa'); await caja.getByText('día de este registro').waitFor({ state: 'attached' }); await e.waitForFunction(() => document.querySelectorAll('#segWa [data-wa]').length === 2);
-    A.equal(await caja.getByText('Repetida: ya está en este registro').count(), 1); A.ok((await caja.locator('label').first().innerText()).includes('Repetida')); await caja.getByText('Hay 1 video').waitFor();
+    A.equal(await caja.getByText('Repetida: ya está en este registro').count(), 1); A.ok((await caja.locator('.fo').first().innerText()).includes('Repetida')); await caja.getByText('Hay 1 video').waitFor();
     await caja.locator('[data-wa]').nth(1).check(); await caja.locator('#segWaDia').selectOption('2026-12-14'); await caja.getByText('Elegidas de otros días').waitFor(); await e.waitForFunction(() => document.querySelectorAll('#segWa [data-wa]').length === 2);
     await caja.locator('[data-wa]').first().check(); await e.getByRole('button', { name: 'Guardar borrador' }).click(); await e.getByText('Borrador guardado').waitFor();
     A.deepEqual(S.estudio('ver', 'obraA1').registros.find(r => r.id === 'visA').vinculo.wa.map(x => x.id), [S.f.w2.id, S.f.w3.id]);
