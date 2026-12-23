@@ -11556,12 +11556,11 @@ function _notaCard(n,conFecha){
       var au=String(n.sourceName||'').trim()||String(n.cargadoPor||'').trim();
       if(n.vence&&!hecha)l+=dv===null?pill('⏰ '+esc(fmts(n.vence)||n.vence),'#f1f5f9','#64748b'):pill('⏰ '+esc(fmts(n.vence)||n.vence)+(dv<=2?' · '+_txtVence(dv):''),dv<0?'#fee2e2':dv<=2?'#ffedd5':'#f1f5f9',dv<0?'#dc2626':dv<=2?'#c2410c':'#475569');
       if(n.tipo==='adicional'){var _mv=_notaMontoNum(n.monto);l+='<button onclick="event.stopPropagation();_notaMontoEditar(\''+n.id+'\')" title="Poner o cambiar el valor" style="border:1.5px solid '+(_mv?'#ea580c':'#fdba74')+';background:'+(_mv?'#ea580c':'#fff7ed')+';color:'+(_mv?'#fff':'#c2410c')+';border-radius:12px;padding:2px 9px;font-size:11.5px;font-weight:800;line-height:18px;cursor:pointer;white-space:nowrap">💲 '+(_mv?_notaMontoTxt(_mv):'Sin valor · poner')+'</button>';}
-      l+=_chatBtns('notas',n,true);
+      l+=_ojoChat('notas',n);
       if(n.responsable&&!cub[pn(n.responsable)]&&(cub[pn(n.responsable)]=1))l+='<button onclick="asignarResponsableNota(\''+n.id+'\')" title="Cambiar responsable" style="border:none;background:#e0f2fe;color:#0369a1;border-radius:9px;padding:1px 7px;font-weight:700;white-space:nowrap;cursor:pointer">👤 '+esc(n.responsable)+'</button>';
       if(au&&!cub[pn(au)]){var ah=_notaAutor(n);if(ah){l+=ah;cub[pn(au)]=1;}}
       if(n.cuaderno&&n.cuaderno!==NOTA_CUADERNO_DEF&&S.notasCuaderno!==n.cuaderno)l+=pill('📒 '+esc(n.cuaderno),'#f1f5f9','#475569');
       if(esDot)l+=pill('DOT','#f1f5f9','#64748b');
-      l+=_ojoChat('notas',n);
       return l?'<div class="nota-fila" style="margin-top:5px">'+l+'</div>':'';
     })()
     +(n.titulo?'<div class="ts fw7 mt-4" style="'+(hecha?'text-decoration:line-through;color:var(--text3)':'')+'">'+esc(n.titulo)+'</div>':'')
@@ -15377,7 +15376,7 @@ function rEconomia(mc,p){
       <div class="flex justify-between items-start mb-4">
         <div class="flex-1">
           <div class="ts fw6">${item.concepto||'Sin concepto'}${_notaBadge('economia',item.id,'detalle')}${_ojo('economia',item)}</div>
-          <div class="eco-chips">${(item.sourceType==='formulario'||_esDot)?' <span style="font-size:9px;background:#f0fdf4;border:1px solid #bbf7d0;border-radius:9px;padding:1px 6px;color:#16a34a;white-space:nowrap;display:inline-block;vertical-align:middle">'+(_esDot?'&#x1F4BB; DOT':'&#x1F464; '+(item.cargadoPor||item.sourceName||''))+'</span>':''}${item.auto==='ticket'?' <span title="Cargado con Ticket automático" style="font-size:9px;background:#ccfbf1;color:#0f766e;border-radius:3px;padding:1px 5px;font-weight:700;white-space:nowrap">🧾 Ticket automático</span>':''}${_rendirBadge(item)}${_desdeNotaTag(item)}${_chatBtns('economia',item,true)}${_ojoChat('economia',item)}${item.interno?' <span style="font-size:9px;background:#f1f5f9;border-radius:3px;padding:1px 4px;color:#64748b;white-space:nowrap">&#x1F512; Priv.</span>':''}</div>
+          <div class="eco-chips">${(item.sourceType==='formulario'||_esDot)?' <span style="font-size:9px;background:#f0fdf4;border:1px solid #bbf7d0;border-radius:9px;padding:1px 6px;color:#16a34a;white-space:nowrap;display:inline-block;vertical-align:middle">'+(_esDot?'&#x1F4BB; DOT':'&#x1F464; '+(item.cargadoPor||item.sourceName||''))+'</span>':''}${item.auto==='ticket'?' <span title="Cargado con Ticket automático" style="font-size:9px;background:#ccfbf1;color:#0f766e;border-radius:3px;padding:1px 5px;font-weight:700;white-space:nowrap">🧾 Ticket automático</span>':''}${_rendirBadge(item)}${_desdeNotaTag(item)}${_ojoChat('economia',item)}${item.interno?' <span style="font-size:9px;background:#f1f5f9;border-radius:3px;padding:1px 4px;color:#64748b;white-space:nowrap">&#x1F512; Priv.</span>':''}</div>
           <div class="txxs tc3 mt-2">${fmts(item.fecha||item.date)} | ${item.medioPago||''} ${item.proveedor?`| <strong>${item.proveedor}</strong>`:''} ${(item.rubro||_ecoItemTexto(item))?`<span style="background:#f1f5f9;border-radius:3px;padding:1px 5px;margin-left:2px;color:#475569">${item.rubro||'Sin rubro'}${_ecoItemTexto(item)?' / '+_ecoItemTexto(item):''}</span>`:''}</div>${_reintHist(item)}
         </div>
         <div class="fw8" style="color:${col};font-size:15px;flex-shrink:0;margin-left:8px">${sign}$${(parseFloat(item.monto)||0).toLocaleString('es-AR')}</div>
@@ -15616,7 +15615,7 @@ function renderEcoItems(){
       <div class="flex justify-between items-start mb-4">
         <div class="flex-1">
           <div class="ts fw6">${item.concepto||'Sin concepto'}${_notaBadge('economia',item.id,'detalle')}${_ojo('economia',item)}</div>
-          <div class="eco-chips">${(item.sourceType==='formulario'||_esDot)?' <span style="font-size:9px;background:#f0fdf4;border:1px solid #bbf7d0;border-radius:9px;padding:1px 6px;color:#16a34a;white-space:nowrap;display:inline-block;vertical-align:middle">'+(_esDot?'&#x1F4BB; DOT':'&#x1F464; '+(item.cargadoPor||item.sourceName||''))+'</span>':''}${item.auto==='ticket'?' <span title="Cargado con Ticket automático" style="font-size:9px;background:#ccfbf1;color:#0f766e;border-radius:3px;padding:1px 5px;font-weight:700;white-space:nowrap">🧾 Ticket automático</span>':''}${_rendirBadge(item)}${_desdeNotaTag(item)}${_chatBtns('economia',item,true)}${_ojoChat('economia',item)}${item.interno?' <span style="font-size:9px;background:#f1f5f9;border-radius:3px;padding:1px 4px;color:#64748b;white-space:nowrap">&#x1F512; Priv.</span>':''}</div>
+          <div class="eco-chips">${(item.sourceType==='formulario'||_esDot)?' <span style="font-size:9px;background:#f0fdf4;border:1px solid #bbf7d0;border-radius:9px;padding:1px 6px;color:#16a34a;white-space:nowrap;display:inline-block;vertical-align:middle">'+(_esDot?'&#x1F4BB; DOT':'&#x1F464; '+(item.cargadoPor||item.sourceName||''))+'</span>':''}${item.auto==='ticket'?' <span title="Cargado con Ticket automático" style="font-size:9px;background:#ccfbf1;color:#0f766e;border-radius:3px;padding:1px 5px;font-weight:700;white-space:nowrap">🧾 Ticket automático</span>':''}${_rendirBadge(item)}${_desdeNotaTag(item)}${_ojoChat('economia',item)}${item.interno?' <span style="font-size:9px;background:#f1f5f9;border-radius:3px;padding:1px 4px;color:#64748b;white-space:nowrap">&#x1F512; Priv.</span>':''}</div>
           <div class="txxs tc3 mt-2">${fmts(item.fecha||item.date)} | ${item.medioPago||''} ${item.proveedor?`| <strong>${item.proveedor}</strong>`:''} ${(item.rubro||_ecoItemTexto(item))?`<span style="background:#f1f5f9;border-radius:3px;padding:1px 5px;margin-left:2px;color:#475569">${item.rubro||'Sin rubro'}${_ecoItemTexto(item)?' / '+_ecoItemTexto(item):''}</span>`:''}</div>${_reintHist(item)}
         </div>
         <div class="fw8" style="color:${col};font-size:15px;flex-shrink:0;margin-left:8px">${sign}$${(parseFloat(item.monto)||0).toLocaleString('es-AR')}</div>
@@ -21754,8 +21753,8 @@ function _msgDeLink(msgId,token){
   if(String(msgId).indexOf('ojo_')!==0||!token)return null;
   return _ojoMaterializar(msgId,token);
 }
-// La charla que ya hay y, siempre, un 💬 para empezar otra: con el propietario
-// o con cualquier colaborador de la obra que todavía no tenga una sobre esto
+// Con quién se puede empezar una charla: el propietario o cualquier colaborador
+// habilitado de la obra que todavía no tenga una sobre esto
 function _chatCandidatos(tbl,it){
   var ya={},nom={};
   _chatHilos(tbl,it).forEach(function(h){if(!h.m)return;ya[h.colabId]=1;var co=(D.colaboradores||[]).find(function(c){return c.id===h.colabId;});if(co)nom[_normTxt(co.name||'')]=1;});
@@ -21763,27 +21762,42 @@ function _chatCandidatos(tbl,it){
     .sort(function(a,b){return (_esPropietario(b)?1:0)-(_esPropietario(a)?1:0)||String(a.name||'').localeCompare(String(b.name||''));})
     .filter(function(c){var k=_normTxt(c.name||'');if(nom[k])return false;nom[k]=1;return true;});
 }
+// Un solo botón por ítem: 💬 Conversar. Con quién ya se habla, cuántos mensajes
+// hay y si los vio van al lado, como texto. Al tocarlo se elige la persona: si ya
+// hay charla con ella se abre esa; si no, empieza una.
+function _chatPersonas(tbl,it){
+  var l=_chatHilos(tbl,it).filter(function(h){return !!h.m;}).map(function(h){
+    var ch=h.m.chat||[],u=ch[ch.length-1]||null;
+    return {id:h.colabId,co:(D.colaboradores||[]).find(function(c){return c.id===h.colabId;})||{},hilo:1,n:ch.length,nl:h.m.chatNoLeidoArq||0,vis:!!(u&&u.de==='arq'&&_vistoMsg(h.m,u)),u:u,t:String((u&&u.ts)||h.m.fechaEnvio||'')};
+  }).sort(function(a,b){return (b.nl?1:0)-(a.nl?1:0)||b.t.localeCompare(a.t);});
+  if((tbl==='economia'&&it.interno)||(tbl==='notas'&&_notaEsPersonal(it)))return l;
+  return l.concat(_chatCandidatos(tbl,it).map(function(c){return {id:c.id,co:c,n:0,nl:0};}));
+}
 function _ojoChat(tbl,it){
-  var h='';
   try{
-    if(_esMatTbl(tbl))h+=_chatBtns(tbl,it,true);
-    if(tbl==='economia'&&it.interno)return h;
-    if(tbl==='notas'&&_notaEsPersonal(it))return h;
-    var cs=_chatCandidatos(tbl,it);if(!cs.length)return h;
-    var uno=cs.length===1?cs[0]:null;
-    h+=' <button onclick="event.stopPropagation();'+(uno?'abrirChat(\''+tbl+'\',\''+it.id+'\',\''+uno.id+'\')':'_chatElegir(\''+tbl+'\',\''+it.id+'\')')+'" title="'+(uno?'Abrir una charla con '+esc(uno.name||'')+' sobre esto':'Abrir una charla sobre esto: elegí con quién')+'" style="border:1.5px solid #14b8a6;background:#f0fdfa;color:#0f766e;border-radius:12px;padding:2px 9px;font-size:11.5px;font-weight:700;line-height:18px;cursor:pointer;vertical-align:middle;white-space:nowrap;box-shadow:0 1px 2px rgba(13,148,136,.18)">💬 Conversar</button>';
-  }catch(_){}
-  return h;
+    var ps=_chatPersonas(tbl,it);if(!ps.length)return '';
+    var hs=ps.filter(function(p){return p.hilo;}),nl=hs.reduce(function(a,p){return a+p.nl;},0),uno=ps.length===1?ps[0]:null;
+    var h=' <button onclick="event.stopPropagation();'+(uno?'abrirChat(\''+tbl+'\',\''+it.id+'\',\''+uno.id+'\')':'_chatElegir(\''+tbl+'\',\''+it.id+'\')')+'" title="'+(uno?'Conversar con '+esc(uno.co.name||'el colaborador')+' sobre esto':'Conversar sobre esto: elegí con quién')+'" style="border:1.5px solid '+(nl?'#0d9488':'#14b8a6')+';background:'+(nl?'#0d9488':hs.length?'#ccfbf1':'#f0fdfa')+';color:'+(nl?'#fff':'#0f766e')+';border-radius:12px;padding:2px 9px;font-size:11.5px;font-weight:700;line-height:18px;cursor:pointer;vertical-align:middle;white-space:nowrap;box-shadow:0 1px 2px rgba(13,148,136,.18)">💬 Conversar'+(nl?' · '+nl+' nuevo'+(nl>1?'s':''):'')+'</button>';
+    if(hs.length)h+=' <span class="chat-ind" style="font-size:11.5px;color:#0f766e;vertical-align:middle">'+hs.map(function(p){return '<span style="white-space:nowrap'+(p.nl?';font-weight:800':'')+'">'+esc(String(p.co.name||'Colaborador').split(' ')[0])+(p.n?' ('+p.n+')':'')+(p.vis?' ✓✓':'')+'</span>';}).join(' · ')+'</span>';
+    return h;
+  }catch(_){return '';}
 }
 function _chatElegir(tbl,id){
   var it=(D[tbl]||[]).find(function(x){return x.id===id;});if(!it)return;
-  var cs=_chatCandidatos(tbl,it);if(!cs.length)return;
+  var ps=_chatPersonas(tbl,it);if(!ps.length)return;
   document.getElementById('chatElM')?.remove();
   var d=document.createElement('div');d.className='mo open';d.id='chatElM';d.onclick=function(e){if(e.target===d)d.remove();};
-  d.innerHTML='<div class="mo-c" style="max-width:380px"><div class="mo-h"><h3 style="font-size:15px">¿Con quién abrís la charla?</h3><button class="tbtn" onclick="document.getElementById(\'chatElM\').remove()">'+I.x+'</button></div>'
-    +cs.map(function(c){var pr=_esPropietario(c);
-      return '<button onclick="document.getElementById(\'chatElM\').remove();abrirChat(\''+tbl+'\',\''+id+'\',\''+c.id+'\')" style="width:100%;display:flex;align-items:center;gap:10px;border:1px solid var(--brd);background:var(--surface,#fff);border-radius:12px;padding:10px 12px;margin-bottom:6px;cursor:pointer;text-align:left">'+_avatar(c.name,_colabColor(c.id),28)+'<span style="flex:1;min-width:0"><span class="ts fw7" style="display:block">'+esc(c.name||'')+'</span><span class="txxs tc3">'+esc(pr?'Propietario':(c.role||'Colaborador'))+'</span></span><span style="color:#0f766e;font-size:16px">💬</span></button>';}).join('')
-    +'<div class="txxs tc3" style="margin-top:4px">Le llega a su link cuando le escribís el primer mensaje.</div></div>';
+  var fila=function(p){
+    var c=p.co,rol=_esPropietario(c)?'Propietario':(c.role||'Colaborador'),baja=c.estado==='revocado'||!c.id,u=p.u;
+    var ult=u?(u.de==='arq'?'Vos: ':'')+String(u.texto||((u.fotos||[]).length?'📷 Foto':(u.archivos||[]).length?'📎 Archivo':'')).split('\n')[0].slice(0,70):'';
+    return '<button data-persona="'+esc(p.id)+'" onclick="document.getElementById(\'chatElM\').remove();abrirChat(\''+tbl+'\',\''+id+'\',\''+p.id+'\')" style="width:100%;display:flex;align-items:center;gap:10px;border:1px solid '+(p.nl?'#0d9488':'var(--brd)')+';background:'+(p.nl?'#f0fdfa':'var(--surface,#fff)')+';border-radius:12px;padding:10px 12px;margin-bottom:6px;cursor:pointer;text-align:left;min-height:52px;font-family:inherit;color:var(--text)">'+_avatar(c.name||'Colaborador',_colabColor(p.id),28)
+      +'<span style="flex:1;min-width:0"><span class="ts fw7" style="display:block">'+esc(c.name||'Colaborador')+' <span class="txxs tc3" style="font-weight:500">'+esc(rol)+(baja?' · sin acceso':'')+'</span></span>'
+      +'<span class="txxs tc3" style="display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+(p.hilo?esc(ult||'Ya hay una charla'):'Empezar una charla')+'</span></span>'
+      +(p.nl?'<span style="background:#0d9488;color:#fff;border-radius:10px;padding:2px 8px;font-size:11px;font-weight:800;white-space:nowrap">'+p.nl+' nuevo'+(p.nl>1?'s':'')+'</span>':p.n?'<span style="color:#0f766e;font-size:12px;font-weight:700;white-space:nowrap">'+p.n+(p.vis?' ✓✓':'')+'</span>':'')+'</button>';
+  };
+  d.innerHTML='<div class="mo-c" style="max-width:380px"><div class="mo-h"><h3 style="font-size:15px">¿Con quién querés conversar?</h3><button class="tbtn" onclick="document.getElementById(\'chatElM\').remove()">'+I.x+'</button></div>'
+    +ps.map(fila).join('')
+    +(ps.some(function(p){return !p.hilo;})?'<div class="txxs tc3" style="margin-top:4px">A quien todavía no le escribiste, le llega a su link con el primer mensaje.</div>':'')+'</div>';
   document.body.appendChild(d);
 }
 // Pedido de cambio del propietario: nunca se aplica solo. Lo corregís vos (o no)
