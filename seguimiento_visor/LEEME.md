@@ -18,9 +18,16 @@ Dos aplicaciones separadas que se abren una a la otra en la misma ventana, por e
 ## Permisos
 - Cada propietario tiene una clave propia (`colaboradores[].segClave`), que viaja en su link después de `#`. No es la clave de los informes, que está en todos los links.
 - El servidor saca la obra **de la clave**. El id de obra que manda el teléfono solo se compara.
-- Se exige rol Propietario o Cliente, que no esté dado de baja y que la obra exista. La baja corta al llegar el guardado por el script; si se guardó por Google, en 30 s como mucho.
+- Se exige rol Propietario o Cliente, que no esté dado de baja y que la obra exista. La baja vale desde que se guardan los datos en Drive.
 - Modelo y fotos salen por el servidor, que controla cada pedido. No se entregan ids ni enlaces de Drive.
 - El estudio entra con el equipo vinculado (`oc_equipo`).
+
+## Informes y bandejas
+- `SECRETO` viaja en todos los links: solo no abre nada.
+- Listar, leer, sacar y recuperar informes (`sync_inf_*`), publicar bandejas (`sync_bandeja`) y los avisos del estudio exigen un **equipo vinculado**. Las acciones viejas con `SECRETO` se rechazan.
+- Cada persona lee su bandeja y sus archivos con su clave (`segClave`; en el link, `#sg=` propietario, `#cl=` el resto).
+- Los links viejos, sin clave, siguen andando solo para la bandeja de esa persona. «🔒 Anular links anteriores» (menú ⋯ del colaborador) cambia la clave y pone `soloClave`: desde ahí solo sirve el link nuevo. Los colaboradores nuevos nacen así.
+- Dado de baja: no lee ni manda.
 
 ## Datos
 - `ObraControl_datos.json` no se toca. En `ObraControl_Datos/_SEGUIMIENTO` hay un `estado_<obra>.json` y los `modelo_<obra>_*.json`.
@@ -32,4 +39,6 @@ Dos aplicaciones separadas que se abren una a la otra en la misma ventana, por e
 ## Para publicar
 1. Pegar `apps_script.gs` en Google, con la clave real, y «Nueva versión». Va **antes** que la web.
 2. Unir la rama `seguimiento-3d` a `main` y subir.
-3. Por obra: cargar el paquete, publicar el modelo y reenviar el link al propietario (los links viejos no traen la clave).
+3. Vincular cada equipo del estudio que no lo esté: sin eso no recibe informes ni publica bandejas (la app muestra el cartel).
+4. Anular los links anteriores de cada persona y mandarle el nuevo, cuando convenga.
+5. Por obra: cargar el paquete, publicar el modelo y reenviar el link al propietario (los links viejos no traen la clave).

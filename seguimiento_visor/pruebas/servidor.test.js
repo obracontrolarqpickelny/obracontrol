@@ -1,5 +1,5 @@
 // Permisos y publicación, del lado del servidor. node --test servidor.test.js
-const { test } = require('node:test'), A = require('node:assert/strict'), { crear, casa, SECRETO, CLAVE } = require('./simulador');
+const { test } = require('node:test'), A = require('node:assert/strict'), { crear, casa, SECRETO, EQUIPO, CLAVE } = require('./simulador');
 const vinc = { vinculos: [{ t: 'elemento', id: 'm-oeste', estado: 'terminado' }, { t: 'sector', id: 'Cocina', estado: 'curso' }], campos: ['description'] };
 const fids = (S, pid, id) => S.estudio('ver', pid).registros.find(r => r.id === id).fotos.map(f => f.fid);
 function publicada() {
@@ -63,6 +63,32 @@ test('montos, notas personales y registros de otra obra no se publican', () => {
   for (const t of ['$450', 'USD 300', '2.000 pesos', '3 millones de pesos', 'u$s 40']) A.ok(S.ctx._segTieneMonto(t), t); for (const t of ['4,80 × 7,60 m', '12 m2 de muro', 'arsenal 3']) A.ok(!S.ctx._segTieneMonto(t), t);
 });
 test('lo que ya existía sigue andando', () => {
-  const S = crear(); A.ok(S.get({ action: 'ping', secreto: SECRETO }).ok); A.ok(S.post({ secreto: SECRETO, accion: 'bandeja', token: 'colAna', mensajes: [{ id: 'x' }] }).ok); A.equal(S.get({ action: 'bandeja', secreto: SECRETO, token: 'colAna' }).mensajes.length, 1);
+  const S = crear(); A.ok(S.get({ action: 'ping', secreto: SECRETO }).ok); A.ok(S.post({ accion: 'sync_bandeja', eq: EQUIPO, token: 'colAna', mensajes: [{ id: 'x' }] }).ok); A.equal(S.bandeja('colAna').mensajes[0].id, 'x');
   A.ok(S.post({ secreto: SECRETO, payload: { id: 'inf1', obraName: 'x', ayudante: 'y', mensajeGeneral: 'dice "seg_ver" en el texto' } }).ok); const l = S.ctx.__locks; S.prop(CLAVE.ana, 'ver'); A.equal(S.ctx.__locks, l);
+});
+test('con la clave de los links no se listan, leen, sacan ni recuperan informes, ni se publican bandejas', () => {
+  const S = crear(); A.ok(S.enviar('colBeto', CLAVE.beto).ok);
+  for (const a of ['list', 'get', 'ack', 'recuperar', 'aviso_hoy']) for (const n of [a, 'sync_inf_' + a]) for (const eq of ['', SECRETO, CLAVE.ana]) { const t = JSON.stringify(S.get({ action: n, secreto: SECRETO, clave: CLAVE.ana, eq, id: 'inf_colBeto' })); A.ok(t.includes('"ok":false'), n); A.ok(!t.includes('INFORME-DE') && !t.includes('colBeto'), n); }
+  for (const accion of ['bandeja', 'sync_bandeja']) A.equal(S.post({ secreto: SECRETO, accion, token: 'colBeto', mensajes: [{ id: 'FALSO' }] }).ok, false);
+  A.ok(!JSON.stringify(S.bandeja('colBeto', CLAVE.beto)).includes('FALSO'));
+  for (const accion of ['push_alta', 'push_baja']) A.equal(S.post({ secreto: SECRETO, accion, token: '_arq', sub: { endpoint: 'https://x/1' } }).ok, false);
+});
+test('el estudio lista, lee y saca informes desde un equipo vinculado', () => {
+  const S = crear(); S.enviar('colAna', CLAVE.ana); A.equal(S.informes('list').informes.length, 1); A.equal(S.informes('get', { id: 'inf_colAna' }).payload.mensajeGeneral, 'INFORME-DE-colAna');
+  A.ok(S.informes('ack', { id: 'inf_colAna' }).ok); A.equal(S.informes('list').informes.length, 0); A.equal(S.informes('recuperar', { id: 'inf_colAna' }).payload.mensajeGeneral, 'INFORME-DE-colAna'); A.ok(S.informes('aviso_hoy').ok); A.ok(S.post({ accion: 'sync_push_alta', eq: EQUIPO, sub: { endpoint: 'https://x/1' } }).ok);
+});
+test('link viejo sigue andando; al anularlo solo entra el nuevo', () => {
+  const S = crear(); A.ok(S.bandeja('colAna').ok); A.ok(S.enviar('colAna').ok);
+  S.guardar(d => { d.colaboradores[0].segClave = 'd4'.repeat(24); d.colaboradores[0].soloClave = true; });
+  for (const k of [undefined, '', CLAVE.ana, CLAVE.beto, 'z'.repeat(48)]) { A.equal(S.bandeja('colAna', k).sinAcceso, 'anulado'); A.equal(S.enviar('colAna', k).sinAcceso, 'anulado'); A.equal(S.get({ action: 'archivo', secreto: SECRETO, token: 'colAna', clave: k, id: S.f.a1.id }).sinAcceso, 'anulado'); }
+  A.ok(S.prop(CLAVE.ana, 'ver').sinAcceso); A.ok(S.bandeja('colAna', 'd4'.repeat(24)).ok); A.ok(S.enviar('colAna', 'd4'.repeat(24)).ok); A.ok(S.prop('d4'.repeat(24), 'ver').ok); A.ok(S.bandeja('colBeto').ok);
+});
+test('dado de baja no lee ni manda; también si se guardó por Google', () => {
+  const S = crear(); A.ok(S.bandeja('colAna', CLAVE.ana).ok);
+  const d = S.leer(); d.colaboradores[0].estado = 'revocado'; [...S.archivos.values()].find(f => f.nom === 'ObraControl_datos.json').setContent(JSON.stringify(d)); // sin pasar por el script
+  A.equal(S.bandeja('colAna', CLAVE.ana).sinAcceso, 'baja'); A.equal(S.enviar('colAna', CLAVE.ana).sinAcceso, 'baja'); A.ok(S.prop(CLAVE.ana, 'ver').sinAcceso);
+});
+test('nadie pisa el informe de otro; una persona nueva sin sincronizar puede mandar pero no leer', () => {
+  const S = crear(); S.enviar('colAna'); S.enviar('colBeto', '', { id: 'inf_colAna' }); A.equal(S.informes('get', { id: 'inf_colAna' }).payload.token, 'colAna'); A.equal(S.informes('list').informes.length, 2);
+  S.enviar('colAna'); A.equal(S.informes('list').informes.length, 2); A.ok(S.enviar('recienCreado', 'x'.repeat(48)).ok); A.equal(S.bandeja('recienCreado', 'x'.repeat(48)).ok, false);
 });

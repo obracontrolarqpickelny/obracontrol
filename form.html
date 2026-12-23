@@ -419,14 +419,27 @@ function _apiParams(){
   return (API_URL?'&api='+encodeURIComponent(API_URL):'')+(API_SEC?'&sec='+encodeURIComponent(API_SEC):'');
 }
 
-// Seguimiento de obra: clave propia del propietario. Llega en el link después de #
-// y queda en este teléfono; no se manda con los informes.
+// Clave propia de esta persona. Llega en el link después de # y queda en este
+// teléfono. La del propietario («sg») abre además el Seguimiento de obra.
 var _SEG_KEY='oc_seg_'+(TOKEN||'anon'),SEG_CLAVE='';
 try{
   var _sg=/[#&]sg=([\w-]{32,})/.exec(location.hash);
   if(_sg&&TOKEN){localStorage.setItem(_SEG_KEY,_sg[1]);history.replaceState(null,'',location.pathname+location.search);}
   SEG_CLAVE=localStorage.getItem(_SEG_KEY)||(_sg?_sg[1]:'');
 }catch(_){}
+var _CL_KEY='oc_cl_'+(TOKEN||'anon'),MI_CLAVE=SEG_CLAVE;
+try{
+  var _cl=/[#&]cl=([\w-]{32,})/.exec(location.hash);
+  if(_cl&&TOKEN){localStorage.setItem(_CL_KEY,_cl[1]);localStorage.removeItem(_SEG_KEY);SEG_CLAVE='';history.replaceState(null,'',location.pathname+location.search);}
+  MI_CLAVE=SEG_CLAVE||localStorage.getItem(_CL_KEY)||(_cl?_cl[1]:'');
+}catch(_){}
+// El estudio anuló este link o dio de baja el acceso
+function _sinAcceso(j){
+  if(!j||(j.sinAcceso!=='anulado'&&j.sinAcceso!=='baja')||$('linkAnulado'))return;
+  var el=document.createElement('div');el.id='linkAnulado';el.setAttribute('role','alert');el.textContent=j.error;
+  el.style.cssText='background:#fef3c7;color:#92400e;border-bottom:1px solid #fbbf24;padding:12px 16px;font-size:14px;font-weight:600;text-align:center';
+  document.body.insertBefore(el,document.body.firstChild);
+}
 function abrirSeguimiento(){
   try{sessionStorage.setItem('seg_prop',JSON.stringify({clave:SEG_CLAVE,api:API_URL,obra:OBRA_ID,volver:location.search}));}catch(_){}
   location.href='seguimiento.html?obra='+encodeURIComponent(OBRA_ID);
@@ -562,7 +575,7 @@ async function _pushSuscribir(){
   try{
     if(_pushHecho||!API_URL||!TOKEN||!('serviceWorker' in navigator)||!('PushManager' in window)||!('Notification' in window)||Notification.permission!=='granted')return;
     _pushHecho=true;
-    await _idbMeta('push',{api:API_URL,sec:API_SEC,token:TOKEN,url:location.href});
+    await _idbMeta('push',{api:API_URL,sec:API_SEC,token:TOKEN,clave:MI_CLAVE,url:location.href});
     var reg=await navigator.serviceWorker.ready;
     var sub=await reg.pushManager.getSubscription();
     if(!sub){
@@ -570,7 +583,7 @@ async function _pushSuscribir(){
       if(!j||!j.ok||!j.clave){_pushHecho=false;return;}
       sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:_b64uBytes(j.clave)});
     }
-    await fetch(API_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({secreto:API_SEC,accion:'push_alta',token:TOKEN,sub:sub.toJSON()})});
+    await fetch(API_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({secreto:API_SEC,accion:'push_alta',token:TOKEN,clave:MI_CLAVE,sub:sub.toJSON()})});
   }catch(e){_pushHecho=false;}
 }
 // Lo que este teléfono ya vio, para que el aviso cuente igual que la app
@@ -600,8 +613,9 @@ function _actualizarBadgeBandeja(){
 }
 function _traerBandejaServidor(){
   if(!API_URL||!TOKEN)return;
-  var u=API_URL+(API_URL.indexOf('?')<0?'?':'&')+'action=bandeja&token='+encodeURIComponent(TOKEN)+'&secreto='+encodeURIComponent(API_SEC);
+  var u=API_URL+(API_URL.indexOf('?')<0?'?':'&')+'action=bandeja&token='+encodeURIComponent(TOKEN)+'&secreto='+encodeURIComponent(API_SEC)+'&clave='+encodeURIComponent(MI_CLAVE);
   fetch(u).then(function(r){return r.json();}).then(function(j){
+    _sinAcceso(j);
     if(!j||!j.ok||!j.mensajes)return;
     // La lista del servidor es la vigente: reemplaza a la guardada en el teléfono
     // (antes sólo se sumaba y quedaban avisos viejos o duplicados para siempre)
@@ -1740,7 +1754,7 @@ async function bibDescargarIds(ids){
     var a=lista[i];
     _bibAviso('Bajando '+(i+1)+' de '+lista.length+'...');
     try{
-      var u=API_URL+(API_URL.indexOf('?')<0?'?':'&')+'action=archivo&token='+encodeURIComponent(TOKEN)+'&id='+encodeURIComponent(a.driveId||'')+'&secreto='+encodeURIComponent(API_SEC);
+      var u=API_URL+(API_URL.indexOf('?')<0?'?':'&')+'action=archivo&token='+encodeURIComponent(TOKEN)+'&id='+encodeURIComponent(a.driveId||'')+'&secreto='+encodeURIComponent(API_SEC)+'&clave='+encodeURIComponent(MI_CLAVE);
       var j=await fetch(u).then(function(r){return r.json();});
       if(!j||!j.ok){
         if(j&&/desconocida/i.test(j.error||'')){_bibAviso('');abrirLinks();return;}
@@ -2871,7 +2885,7 @@ function _postServidor(payload){
     fetch(API_URL,{
       method:'POST',
       headers:{'Content-Type':'text/plain;charset=utf-8'},
-      body:JSON.stringify({secreto:API_SEC,payload:payload}),
+      body:JSON.stringify({secreto:API_SEC,clave:MI_CLAVE,payload:payload}),
       redirect:'follow',
       signal:ctrl?ctrl.signal:undefined
     }).then(function(r){return r.json();})

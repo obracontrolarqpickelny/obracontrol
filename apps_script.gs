@@ -109,35 +109,25 @@ function doPost(e) {
       return _json({ ok: false, error: 'Clave incorrecta.' });
     }
 
-    // El arquitecto publica la bandeja de un colaborador (no es un informe).
-    if (body.accion === 'bandeja') {
-      var tk = String(body.token || '');
-      if (!tk) return _json({ ok: false, error: 'Falta el colaborador.' });
-      var carpBandeja = _carpetaBandejaColab();
-      var nombreB = tk + '.json';
-      var viejoB = _archivoPorNombre(carpBandeja, nombreB);
-      if (viejoB) viejoB.setTrashed(true);
-      carpBandeja.createFile(Utilities.newBlob(
-        JSON.stringify({ token: tk, mensajes: body.mensajes || [], actualizado: new Date().toISOString() }),
-        'application/json', nombreB
-      ));
-      var avisados = 0;
-      try { avisados = _pushAvisar(tk, body.mensajes || []); } catch (err) { console.warn('avisos: ' + err); }
-      return _json({ ok: true, guardados: (body.mensajes || []).length, avisados: avisados });
-    }
+    if (body.accion === 'bandeja') return _json({ ok: false, soloEstudio: true, error: 'Hace falta un equipo vinculado del estudio.' });
 
     // El teléfono del cliente activa o quita los avisos
     if (body.accion === 'push_alta' || body.accion === 'push_baja') {
-      var tkp = String(body.token || ''), sp = body.sub || {};
-      if (!tkp || !sp.endpoint || String(sp.endpoint).indexOf('https://') !== 0) return _json({ ok: false, error: 'Faltan datos.' });
-      var ls = _pushSubs(tkp).filter(function (x) { return x.endpoint !== sp.endpoint; });
-      if (body.accion === 'push_alta') ls.push({ endpoint: String(sp.endpoint), alta: new Date().toISOString() });
-      _pushGuardarSubs(tkp, ls);
-      return _json({ ok: true, telefonos: ls.length });
+      var tkp = String(body.token || '');
+      if (tkp.charAt(0) === '_') return _json({ ok: false, soloEstudio: true, error: 'Hace falta un equipo vinculado del estudio.' });
+      var accP = _colabAcceso(tkp, body.clave);
+      if (accP !== 'ok') return _colabNo(accP);
+      return _pushAnotar(tkp, body.sub, body.accion === 'push_alta');
     }
 
     var payload = body.payload;
     if (!payload) return _json({ ok: false, error: 'Falta el informe.' });
+
+    // Quien fue dado de baja, o usa un link anulado, no manda más. Si no se pueden
+    // leer los datos el informe se guarda igual: no se pierde nada.
+    var accI = 'ok';
+    try { accI = _colabAcceso(payload.token, body.clave); } catch (err) { console.warn('acceso: ' + err); }
+    if (accI === 'baja' || accI === 'anulado') return _colabNo(accI);
 
     var id = String(payload.id || Date.now().toString(36) + Math.random().toString(36).slice(2, 7));
     var obraName = payload.obraName || payload.obraId || 'Obra';
@@ -147,6 +137,13 @@ function doPost(e) {
     // 1. Guardar el informe completo (con fotos base64 adentro) en la bandeja.
     //    La app lo consume tal cual: es exactamente el mismo formato que ya entiende.
     var inbox = _inbox();
+    // Reenviar el mismo informe lo reemplaza, pero nadie pisa el de otra persona
+    var deOtro = _archivoPorNombre(inbox, id + '.meta.json');
+    if (deOtro) {
+      var tkOtro = '';
+      try { tkOtro = String(_dotLeerJSON(deOtro).token || ''); } catch (err) {}
+      if (tkOtro !== String(payload.token || '')) id += '_' + Utilities.getUuid().slice(0, 8);
+    }
     var nombreData = id + '.data.json';
     var viejo = _archivoPorNombre(inbox, nombreData);
     if (viejo) viejo.setTrashed(true); // reenvío del mismo informe → reemplazar
@@ -483,6 +480,137 @@ function _avisoManana() {
   if (t) _pushMandarArq();
 }
 
+// ─── QUIÉN PUEDE QUÉ ──────────────────────────────────────────────
+// SECRETO viaja en todos los links, así que solo no abre nada:
+//  - Leer o sacar informes y publicar bandejas: solo equipos vinculados del estudio
+//    (acciones sync_inf_* y sync_bandeja, con el permiso de SYNC_EQUIPOS.json).
+//  - Cada persona lee SU bandeja y SUS archivos: con la clave propia de su link, o
+//    con el id de su link viejo mientras el estudio no lo anule (soloClave).
+/** Colaboradores según los datos de la app: { id: {h: huella, p: obra, r: propietario, b: baja, s: solo con clave} }.
+ *  Se guarda junto con la versión del archivo: una baja vale desde el guardado. */
+function _colabs() {
+  var f = _dotArchivoDatos(), ver = _syncVersion(f), c = CacheService.getScriptCache(), v = null;
+  try { v = JSON.parse(c.get('colabs') || 'null'); } catch (err) {}
+  if (v && v.ver === ver) return v.m;
+  var d = _dotLeerJSON(f), obras = {}, m = {};
+  (d.projects || []).forEach(function (p) { if (p && p.id) obras[p.id] = 1; });
+  (d.colaboradores || []).forEach(function (co) {
+    if (!co || !co.id) return;
+    var k = String(co.segClave || '');
+    m['c_' + co.id] = {
+      h: k.length >= 32 ? _syncHuella(k) : '', p: obras[co.projectId] ? co.projectId : '',
+      r: /^(cliente|propietario)$/i.test(String(co.role || '').trim()) ? 1 : 0,
+      b: (co.deletedAt || co.estado === 'revocado') ? 1 : 0, s: co.soloClave ? 1 : 0
+    };
+  });
+  try { c.put('colabs', JSON.stringify({ ver: ver, m: m }), 21600); } catch (err) {} // si no entra, se lee cada vez
+  return m;
+}
+/** 'ok', 'nuevo' (todavía no llegó a los datos), 'baja' o 'anulado' (link viejo). */
+function _colabAcceso(token, clave) {
+  var co = _colabs()['c_' + String(token || '')];
+  if (!co) return 'nuevo';
+  if (co.b) return 'baja';
+  if (co.h && String(clave || '').length >= 32 && _syncHuella(clave) === co.h) return 'ok';
+  return co.s ? 'anulado' : 'ok';
+}
+function _colabNo(a) {
+  return _json({ ok: false, sinAcceso: a, error: a === 'anulado' ? 'Este link ya no vale. Pedile al estudio el link nuevo.' : 'Este acceso no está habilitado.' });
+}
+
+/** Informes recibidos. Llega con el equipo del estudio ya comprobado. */
+function _informesGet(accion, p) {
+  // El teléfono del arquitecto pregunta qué dice el aviso de hoy
+  if (accion === 'aviso_hoy') {
+    var pA = PropertiesService.getScriptProperties(), dA = {};
+    try { dA = JSON.parse(pA.getProperty('aviso_dia') || '{}'); } catch (err) {}
+    return _json({ ok: true, dia: (dA.t && dA.f === _dotHoy()) ? dA : null, bdj: parseInt(pA.getProperty('aviso_bdj') || '0', 10) || 0 });
+  }
+
+  // Lista liviana de informes pendientes (sin fotos).
+  if (accion === 'list') {
+    var inbox = _inbox();
+    var it = inbox.getFilesByType('application/json');
+    var out = [];
+    while (it.hasNext()) {
+      var f = it.next();
+      if (f.getName().indexOf('.meta.json') < 0) continue;
+      try {
+        out.push(JSON.parse(f.getBlob().getDataAsString()));
+      } catch (err) {}
+    }
+    out.sort(function (a, b) { return String(a.recibido).localeCompare(String(b.recibido)); });
+    return _json({ ok: true, informes: out });
+  }
+
+  // Un informe completo, con sus fotos adentro.
+  if (accion === 'get') {
+    var inbox2 = _inbox();
+    var fd = _archivoPorNombre(inbox2, String(p.id || '') + '.data.json');
+    if (!fd) return _json({ ok: false, error: 'Informe no encontrado.' });
+    var texto = fd.getBlob().getDataAsString();
+    if (texto.length > TOPE_RESPUESTA) {
+      return _json({ ok: false, error: 'Informe demasiado grande.', grande: true });
+    }
+    return _json({ ok: true, payload: JSON.parse(texto) });
+  }
+
+  // Recuperar un informe ya incorporado, con sus fotos: se usa cuando en la app
+  // las fotos quedaron como "no sincronizadas". Busca la copia que se guardó al
+  // recibirlo (ObraControl_Datos/<obra>/<colaborador>/..._informe_<id>.json) y,
+  // si no está, el original que quedó en la papelera de la bandeja.
+  if (accion === 'recuperar') {
+    var idR = String(p.id || '').replace(/["'\\]/g, '');
+    if (!idR) return _json({ ok: false, error: 'Falta el id.' });
+    var cand = DriveApp.searchFiles('title contains "_informe_' + idR + '.json" and trashed = false');
+    var fR = cand.hasNext() ? cand.next() : null;
+    if (!fR) {
+      var cand2 = DriveApp.searchFiles('title = "' + idR + '.data.json"');
+      fR = cand2.hasNext() ? cand2.next() : null;
+    }
+    if (!fR) return _json({ ok: false, error: 'No encontré la copia de ese informe.' });
+    var txtR = fR.getBlob().getDataAsString();
+    if (txtR.length > TOPE_RESPUESTA) return _json({ ok: false, error: 'Informe demasiado grande.', grande: true });
+    return _json({ ok: true, payload: JSON.parse(txtR) });
+  }
+
+  // Marcar como incorporado: sale de la bandeja (la copia navegable queda).
+  if (accion === 'ack') {
+    var inbox3 = _inbox();
+    var id3 = String(p.id || '');
+    ['.data.json', '.meta.json'].forEach(function (suf) {
+      var f = _archivoPorNombre(inbox3, id3 + suf);
+      if (f) f.setTrashed(true);
+    });
+    return _json({ ok: true });
+  }
+
+  return _json({ ok: false, error: 'Acción desconocida: ' + accion });
+}
+function _bandejaPublicar(body) {
+  // El arquitecto publica la bandeja de un colaborador (no es un informe).
+  var tk = String(body.token || '');
+  if (!tk) return _json({ ok: false, error: 'Falta el colaborador.' });
+  var carpBandeja = _carpetaBandejaColab();
+  var nombreB = tk + '.json';
+  var viejoB = _archivoPorNombre(carpBandeja, nombreB);
+  if (viejoB) viejoB.setTrashed(true);
+  carpBandeja.createFile(Utilities.newBlob(
+    JSON.stringify({ token: tk, mensajes: body.mensajes || [], actualizado: new Date().toISOString() }),
+    'application/json', nombreB
+  ));
+  var avisados = 0;
+  try { avisados = _pushAvisar(tk, body.mensajes || []); } catch (err) { console.warn('avisos: ' + err); }
+  return _json({ ok: true, guardados: (body.mensajes || []).length, avisados: avisados });
+}
+function _pushAnotar(tkp, sp, alta) {
+  if (!tkp || !sp || !sp.endpoint || String(sp.endpoint).indexOf('https://') !== 0) return _json({ ok: false, error: 'Faltan datos.' });
+  var ls = _pushSubs(tkp).filter(function (x) { return x.endpoint !== sp.endpoint; });
+  if (alta) ls.push({ endpoint: String(sp.endpoint), alta: new Date().toISOString() });
+  _pushGuardarSubs(tkp, ls);
+  return _json({ ok: true, telefonos: ls.length });
+}
+
 // ─── CONSULTA (lo que hace tu app) ────────────────────────────────
 
 function doGet(e) {
@@ -505,12 +633,7 @@ function doGet(e) {
       return _json({ ok: false, error: 'Clave incorrecta.' });
     }
 
-    // El teléfono del arquitecto pregunta qué dice el aviso de hoy
-    if (accion === 'aviso_hoy') {
-      var pA = PropertiesService.getScriptProperties(), dA = {};
-      try { dA = JSON.parse(pA.getProperty('aviso_dia') || '{}'); } catch (err) {}
-      return _json({ ok: true, dia: (dA.t && dA.f === _dotHoy()) ? dA : null, bdj: parseInt(pA.getProperty('aviso_bdj') || '0', 10) || 0 });
-    }
+    if (['list', 'get', 'recuperar', 'ack', 'aviso_hoy'].indexOf(accion) >= 0) return _json({ ok: false, soloEstudio: true, error: 'Hace falta un equipo vinculado del estudio.' });
 
     // Clave pública para que el teléfono active los avisos
     if (accion === 'push_clave') return _json({ ok: true, clave: _pushClaves().pub });
@@ -519,6 +642,8 @@ function doGet(e) {
     if (accion === 'bandeja') {
       var tkg = String(p.token || '');
       if (!tkg) return _json({ ok: false, error: 'Falta el colaborador.' });
+      var accB = _colabAcceso(tkg, p.clave);
+      if (accB !== 'ok') return _colabNo(accB);
       var fb = _archivoPorNombre(_carpetaBandejaColab(), tkg + '.json');
       if (!fb) return _json({ ok: true, mensajes: [] });
       try {
@@ -535,6 +660,8 @@ function doGet(e) {
     if (accion === 'archivo') {
       var tka = String(p.token || ''), ida = String(p.id || '');
       if (!tka || !ida) return _json({ ok: false, error: 'Faltan datos.' });
+      var accA = _colabAcceso(tka, p.clave);
+      if (accA !== 'ok') return _colabNo(accA);
       var fbA = _archivoPorNombre(_carpetaBandejaColab(), tka + '.json');
       if (!fbA) return _json({ ok: false, error: 'Sin biblioteca.' });
       var permitido = false;
@@ -550,64 +677,6 @@ function doGet(e) {
       var b64A = Utilities.base64Encode(blobA.getBytes());
       if (b64A.length > TOPE_RESPUESTA) return _json({ ok: false, error: 'Archivo demasiado grande.', grande: true });
       return _json({ ok: true, nombre: fileA.getName(), mime: blobA.getContentType(), b64: b64A });
-    }
-
-    // Lista liviana de informes pendientes (sin fotos).
-    if (accion === 'list') {
-      var inbox = _inbox();
-      var it = inbox.getFilesByType('application/json');
-      var out = [];
-      while (it.hasNext()) {
-        var f = it.next();
-        if (f.getName().indexOf('.meta.json') < 0) continue;
-        try {
-          out.push(JSON.parse(f.getBlob().getDataAsString()));
-        } catch (err) {}
-      }
-      out.sort(function (a, b) { return String(a.recibido).localeCompare(String(b.recibido)); });
-      return _json({ ok: true, informes: out });
-    }
-
-    // Un informe completo, con sus fotos adentro.
-    if (accion === 'get') {
-      var inbox2 = _inbox();
-      var fd = _archivoPorNombre(inbox2, String(p.id || '') + '.data.json');
-      if (!fd) return _json({ ok: false, error: 'Informe no encontrado.' });
-      var texto = fd.getBlob().getDataAsString();
-      if (texto.length > TOPE_RESPUESTA) {
-        return _json({ ok: false, error: 'Informe demasiado grande.', grande: true });
-      }
-      return _json({ ok: true, payload: JSON.parse(texto) });
-    }
-
-    // Recuperar un informe ya incorporado, con sus fotos: se usa cuando en la app
-    // las fotos quedaron como "no sincronizadas". Busca la copia que se guardó al
-    // recibirlo (ObraControl_Datos/<obra>/<colaborador>/..._informe_<id>.json) y,
-    // si no está, el original que quedó en la papelera de la bandeja.
-    if (accion === 'recuperar') {
-      var idR = String(p.id || '').replace(/["'\\]/g, '');
-      if (!idR) return _json({ ok: false, error: 'Falta el id.' });
-      var cand = DriveApp.searchFiles('title contains "_informe_' + idR + '.json" and trashed = false');
-      var fR = cand.hasNext() ? cand.next() : null;
-      if (!fR) {
-        var cand2 = DriveApp.searchFiles('title = "' + idR + '.data.json"');
-        fR = cand2.hasNext() ? cand2.next() : null;
-      }
-      if (!fR) return _json({ ok: false, error: 'No encontré la copia de ese informe.' });
-      var txtR = fR.getBlob().getDataAsString();
-      if (txtR.length > TOPE_RESPUESTA) return _json({ ok: false, error: 'Informe demasiado grande.', grande: true });
-      return _json({ ok: true, payload: JSON.parse(txtR) });
-    }
-
-    // Marcar como incorporado: sale de la bandeja (la copia navegable queda).
-    if (accion === 'ack') {
-      var inbox3 = _inbox();
-      var id3 = String(p.id || '');
-      ['.data.json', '.meta.json'].forEach(function (suf) {
-        var f = _archivoPorNombre(inbox3, id3 + suf);
-        if (f) f.setTrashed(true);
-      });
-      return _json({ ok: true });
     }
 
     return _json({ ok: false, error: 'Acción desconocida: ' + accion });
@@ -1040,6 +1109,7 @@ function _syncGet(p) {
   var eq = _syncEquipo(p.eq);
   if (!eq) return _json({ ok: false, sinPermiso: true, error: 'Este equipo no está vinculado.' });
   var a = p.action;
+  if (String(a).indexOf('sync_inf_') === 0) return _informesGet(String(a).slice(9), p);
   if (a === 'sync_ping') return _json({ ok: true, equipo: eq.nombre });
   if (a === 'sync_respaldos') return _json({ ok: true, lista: _syncRespaldos() });
   if (a === 'sync_respaldo') {
@@ -1062,6 +1132,8 @@ function _syncPost(b) {
   if (!eq) return _json({ ok: false, sinPermiso: true, error: 'Este equipo no está vinculado.' });
   if (b.accion === 'sync_escribir') return _syncEscribir(b, eq);
   if (String(b.accion).indexOf('sync_seg_') === 0) { try { return _segEstudio(b); } catch (err) { return _json({ ok: false, error: String(err && err.message || err) }); } }
+  if (b.accion === 'sync_bandeja') return _bandejaPublicar(b);
+  if (b.accion === 'sync_push_alta') return _pushAnotar('_arq', b.sub, true);
   if (b.accion === 'sync_foto') return _syncFoto(b);
   // Foto que se sacó y después se quitó: va a «Eliminado en la app» de su obra
   if (b.accion === 'sync_foto_elim') { b.modulo = 'eliminados'; b.carpetaId = ''; return _syncFoto(b); }
@@ -1093,7 +1165,7 @@ function _syncEscribir(b, eq) {
   // Drive no acepta reemplazar de una vez más de 10 MB: la app sigue por Google
   if (String(b.datos).length > 9.5 * 1024 * 1024) return _json({ ok: false, grande: true, error: 'Los datos superan lo que acepta el script.' });
   f.setContent(String(b.datos));
-  CacheService.getScriptCache().remove('seg_accesos'); // una baja corta el Seguimiento en el momento
+  CacheService.getScriptCache().remove('colabs'); // una baja vale en el momento
   return _json({ ok: true, version: _syncVersion(f) });
 }
 
@@ -1369,20 +1441,9 @@ function _segId(pid) { return String(pid || '').replace(/[^\w-]/g, ''); }
 
 /** Propietarios activos con clave: { huella: idDeObra }. */
 function _segAccesos() {
-  var c = CacheService.getScriptCache(), v = c.get('seg_accesos');
-  if (v === null) {
-    var d = _dotDatos(), obras = {}, m = {};
-    (d.projects || []).forEach(function (p) { if (p && p.id) obras[p.id] = 1; });
-    (d.colaboradores || []).forEach(function (co) {
-      if (!co || co.deletedAt || co.estado === 'revocado' || !obras[co.projectId]) return;
-      if (!/^(cliente|propietario)$/i.test(String(co.role || '').trim())) return;
-      if (String(co.segClave || '').length < 32) return;
-      m[_syncHuella(co.segClave)] = co.projectId;
-    });
-    v = JSON.stringify(m);
-    c.put('seg_accesos', v, 30);
-  }
-  return JSON.parse(v);
+  var t = _colabs(), m = {};
+  Object.keys(t).forEach(function (k) { var c = t[k]; if (c.r && !c.b && c.h && c.p) m[c.h] = c.p; });
+  return m;
 }
 function _segObraDe(clave) {
   clave = String(clave || '');

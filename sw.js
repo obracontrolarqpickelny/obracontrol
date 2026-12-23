@@ -106,10 +106,10 @@ function metaGuardar(k, v) {
 // Aviso de la mañana: el servidor dice el texto de hoy; cada teléfono lo muestra
 // una sola vez. Si no contesta, sale el aviso común de la Bandeja.
 async function avisoDelDia(arq) {
-  if (!arq.api || !arq.sec) return null;
+  if (!arq.api || !arq.eq) return null;
   try {
     const corte = new AbortController(), reloj = setTimeout(() => corte.abort(), 20000);
-    const u = arq.api + (arq.api.indexOf('?') >= 0 ? '&' : '?') + 'action=aviso_hoy&secreto=' + encodeURIComponent(arq.sec);
+    const u = arq.api + (arq.api.indexOf('?') >= 0 ? '&' : '?') + 'action=sync_inf_aviso_hoy&eq=' + encodeURIComponent(arq.eq);
     const j = await (await fetch(u, { signal: corte.signal })).json();
     clearTimeout(reloj);
     if (!j || !j.ok || !j.dia || !j.dia.t || (await metaLeer('diaVisto')) === j.dia.f) return null;
@@ -143,7 +143,7 @@ self.addEventListener('push', (e) => {
     const cfg = await metaLeer('push');
     if (!n && cfg && cfg.api) {
       try {
-        const u = cfg.api + (cfg.api.indexOf('?') >= 0 ? '&' : '?') + 'action=bandeja&token=' + encodeURIComponent(cfg.token) + '&secreto=' + encodeURIComponent(cfg.sec);
+        const u = cfg.api + (cfg.api.indexOf('?') >= 0 ? '&' : '?') + 'action=bandeja&token=' + encodeURIComponent(cfg.token) + '&secreto=' + encodeURIComponent(cfg.sec) + '&clave=' + encodeURIComponent(cfg.clave || '');
         const j = await (await fetch(u)).json();
         if (j && j.ok) n = contarNoLeidos(j.mensajes, await metaLeer('vistos'));
       } catch (_) {}

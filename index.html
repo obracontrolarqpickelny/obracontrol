@@ -1297,6 +1297,8 @@ async function eqVincular(){
     document.getElementById('drvPanel')?.remove();
     updateSyncIndicator('ok');
     toast('Equipo vinculado ✓ Desde ahora se sincroniza solo, sin Google','var(--green)',4500);
+    GD._bibSig=null;GD._avisoSinVinc=false;render();
+    setTimeout(revisarServidor,35000); // el script tarda hasta medio minuto en enterarse
   }catch(e){toast('No se pudo vincular: '+((e&&e.message)||e),'var(--red)',5000);}
 }
 async function eqDesvincular(id,nombre){
@@ -1313,6 +1315,11 @@ async function eqDesvincular(id,nombre){
     if(esEste&&confirm('No se pudo avisar a Drive ('+((e&&e.message)||e)+'). ¿Lo desvinculo solo en este equipo?')){localStorage.removeItem(EQ_KEY);GD._eqUlt=null;document.getElementById('drvPanel')?.remove();updateSyncIndicator(GD.accessToken?'ok':'noauth');}
     else if(!esEste)toast('No se pudo desvincular: '+((e&&e.message)||e),'var(--red)',5000);
   }
+}
+// Cartel donde se usan los informes: sin vincular no se reciben ni se comparten
+function _eqAvisoHtml(){
+  if(!_apiCfg()||_eqOk())return '';
+  return '<div style="background:#fef3c7;border:1px solid #fbbf24;border-radius:8px;padding:10px 12px;margin-bottom:10px;display:flex;align-items:center;gap:10px"><div style="flex:1;font-size:12px;color:#92400e"><strong>Este equipo no está vinculado.</strong> No recibe informes ni les llega a otros lo que compartas desde acá.</div><button class="btn btn-s" style="background:#d97706;color:#fff;flex-shrink:0" onclick="eqVincular()">Vincular</button></div>';
 }
 function _eqTarjetaHtml(){
   var e=_eqDatos(),txt,btn;
@@ -16456,7 +16463,7 @@ function rColaboradores(mc,p){
   var colG='#16a34a';
   mc.innerHTML=modHeader('colaboradores','Colaboradores','<button class="btn btn-s bt" style="--c:'+colG+'" onclick="openM(\'newColabM\')">'+ I.plus+' Agregar</button>')
   +((SYNC.apiUrl&&SYNC.apiSecret)?'':'<div style="background:#fef3c7;border:1px solid #fbbf24;border-radius:8px;padding:10px 12px;margin-bottom:10px;display:flex;align-items:center;gap:10px"><span style="font-size:18px">⚠️</span><div style="flex:1;font-size:11px;color:#92400e"><strong>Servidor sin configurar.</strong> Los informes dependen de que el colaborador los mande por WhatsApp, y las fotos no van a llegar. Configuralo en Configuración → Servidor propio.</div><button class="btn btn-s" style="background:#d97706;color:#fff;flex-shrink:0;font-size:10px" onclick="S.mod=\'config\';render()">Ir</button></div>')
-  +_colabNovedadesTop(colabs)
+  +_eqAvisoHtml()+_colabNovedadesTop(colabs)
   +(colabs.length?colabs.map(function(co){
     var _rev=co.estado==='revocado';
     var stCol=co.estado==='aceptado'?'var(--green)':_rev?'var(--red)':'var(--orange)';
@@ -16539,6 +16546,7 @@ function _colabMenu(id){
     +(co.phone||co.email?'<div class="txxs tc3 mb-8">'+esc([co.phone,co.email].filter(Boolean).join(' · '))+(co.ultimoAcceso?'<br>Abrió su link el '+fmts(co.ultimoAcceso):'')+'</div>':'')
     +op('✏️ Editar datos','editColab(\''+id+'\')')
     +(rev?'':op('🔗 Volver a enviarle su link','shareFormColaborador(\''+id+'\')'))
+    +(rev||!_apiCfg()?'':op('🔒 Anular links anteriores','anularLinksColab(\''+id+'\')'))
     +op(rev?'↩️ Reactivar':'🚫 Dar de baja',(rev?'reactivateColab':'revokeColab')+'(\''+id+'\')',rev?'':'color:var(--red)')
     +op('🗑️ Eliminar','if(confirmDel())delI(\'colaboradores\',\''+id+'\')','color:var(--red)')+'</div>';
   document.body.appendChild(m);
@@ -16552,7 +16560,7 @@ function saveColab(method,p){
   if(!D.colaboradores)D.colaboradores=[];
   const shareToken=btoa(S.proj+':'+SK).replace(/=/g,'').slice(0,16);
   const shareURL=window.location.href.split('?')[0]+'?access='+shareToken+'&proj='+S.proj;
-  const co={id:uid(),projectId:S.proj,name:n,email:e,phone:ph,role:$('nc_role')?.value||'Colaborador',estado:'pendiente',shareURL,date:td(),updatedAt:nw()};
+  const co={id:uid(),projectId:S.proj,name:n,email:e,phone:ph,role:$('nc_role')?.value||'Colaborador',estado:'pendiente',shareURL,segClave:_claveNueva(),soloClave:true,date:td(),updatedAt:nw()};
   D.colaboradores.push(co);
   audit('colaboradores','create',(n||e||'').slice(0,30));sv();closeM('newColabM');render();
   // Send invite
@@ -16583,6 +16591,13 @@ function editColab(id){
 function revokeColab(id){
   var co=(D.colaboradores||[]).find(function(x){return x.id===id;});if(!co)return;
   co.estado='revocado';co.updatedAt=nw();sv();render();toast('Colaborador dado de baja — su link ya no aceptará envíos','var(--orange)');
+}
+// Clave nueva: los links que ya tenga (o que haya reenviado) dejan de servir
+function anularLinksColab(id){
+  var co=(D.colaboradores||[]).find(function(x){return x.id===id;});if(!co)return;
+  if(!confirm('¿Anular todos los links que ya le mandaste a '+(co.name||'esta persona')+'? Para seguir entrando va a necesitar el link nuevo.'))return;
+  co.segClave=_claveNueva();co.soloClave=true;co.updatedAt=nw();sv();render();
+  toast('Links anteriores anulados. Mandale ahora el link nuevo','var(--green)',4500);
 }
 function reactivateColab(id){
   var co=(D.colaboradores||[]).find(function(x){return x.id===id;});if(!co)return;
@@ -17385,7 +17400,7 @@ function shareCarpetaUrl(colabId){
   if(!co.phone){toast('Agregá un teléfono al colaborador primero','var(--orange)');return;}
   var p=(D.projects||[]).find(function(x){return x.id===S.proj;});
   var base=window.location.origin+window.location.pathname.replace(/\/[^/]*$/,'/form.html');
-  var url=base+'?mode=carpeta&obra='+encodeURIComponent(S.proj)+'&obraName='+encodeURIComponent(p&&p.name||'')+'&token='+encodeURIComponent(colabId)+(SYNC.archTel?'&tel='+encodeURIComponent(SYNC.archTel):'')+_apiUrlParams();
+  var url=base+'?mode=carpeta&obra='+encodeURIComponent(S.proj)+'&obraName='+encodeURIComponent(p&&p.name||'')+'&token='+encodeURIComponent(colabId)+(SYNC.archTel?'&tel='+encodeURIComponent(SYNC.archTel):'')+_apiUrlParams()+_segEnLink(co);
   var msg='Hola '+esc(co.name||'')+'! Podés subir fotos y archivos a la carpeta compartida de la obra '+(p?p.name:'')+' desde este link: '+url;
   window.open('whatsapp://send?phone='+co.phone.replace(/[^0-9]/g,'')+'&text='+encodeURIComponent(msg),'_blank');
 }
@@ -19309,7 +19324,7 @@ function _iconoGlobito(){
 var _pushArqHecho=false;
 function _avisosArqHtml(){
   try{
-    if(!SYNC.apiUrl||!SYNC.apiSecret||!('Notification' in window)||!('PushManager' in window))return '';
+    if(!_eqOk()||!('Notification' in window)||!('PushManager' in window))return '';
     if(Notification.permission!=='default'||localStorage.getItem('oc_avisos_arq_no'))return '';
     var b='border:none;border-radius:8px;padding:7px 12px;font-size:13px;font-weight:800;cursor:pointer;';
     return '<div style="background:#eff6ff;border:1px solid #bfdbfe;border-radius:12px;padding:10px 12px;margin-bottom:10px;font-size:14px;line-height:1.45">🔔 ¿Querés que el ícono te avise cuando te escriben, aunque la app esté cerrada?'
@@ -19322,10 +19337,10 @@ function _avisosArqActivar(){
 }
 async function _pushArqSuscribir(aviso){
   try{
-    if(_pushArqHecho||!SYNC.apiUrl||!SYNC.apiSecret||!('serviceWorker' in navigator)||!('PushManager' in window)||!('Notification' in window)||Notification.permission!=='granted')return;
+    if(_pushArqHecho||!_eqOk()||!SYNC.apiUrl||!SYNC.apiSecret||!('serviceWorker' in navigator)||!('PushManager' in window)||!('Notification' in window)||Notification.permission!=='granted')return;
     _pushArqHecho=true;
     var db=await _foDB();
-    await new Promise(function(ok){try{var tx=db.transaction('meta','readwrite');tx.objectStore('meta').put({url:location.href.split('?')[0].split('#')[0],api:SYNC.apiUrl,sec:SYNC.apiSecret},'pushArq');tx.oncomplete=function(){db.close();ok();};tx.onerror=function(){ok();};}catch(_){ok();}});
+    await new Promise(function(ok){try{var tx=db.transaction('meta','readwrite');tx.objectStore('meta').put({url:location.href.split('?')[0].split('#')[0],api:SYNC.apiUrl,eq:_eqDatos().clave},'pushArq');tx.oncomplete=function(){db.close();ok();};tx.onerror=function(){ok();};}catch(_){ok();}});
     var reg=await navigator.serviceWorker.ready;
     var sub=await reg.pushManager.getSubscription();
     var api=SYNC.apiUrl;
@@ -19336,7 +19351,7 @@ async function _pushArqSuscribir(aviso){
       var bs=atob(t),u=new Uint8Array(bs.length);for(var i=0;i<bs.length;i++)u[i]=bs.charCodeAt(i);
       sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:u});
     }
-    var r=await (await fetch(api,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({secreto:SYNC.apiSecret,accion:'push_alta',token:'_arq',sub:sub.toJSON()})})).json();
+    var r=await _eqApi('sync_push_alta',{sub:sub.toJSON()});
     if(aviso)toast(r&&r.ok?'🔔 Listo: te va a avisar cuando te escriban':'No pude activar los avisos','var(--green)',3000);
   }catch(e){_pushArqHecho=false;if(aviso)toast('No pude activar los avisos','var(--orange)',3000);}
 }
@@ -19523,7 +19538,7 @@ function rBandeja(mc,p){
   var searchBox=(tab==='toca'||tab==='historial'||tab==='papelera')
     ?'<div class="flex gap-6 mb-10 items-center"><input class="fi" style="margin:0;flex:1" placeholder="🔎 Buscar en las conversaciones…" value="'+esc(S.bandejaSearch)+'" oninput="bandejaSearchInput(this.value)">'+(q?'<button class="btn btn-g btn-s" onclick="S.bandejaSearch=\'\';render()">✕</button>':'')+'</div>'
     :'';
-  mc.innerHTML=_avisosArqHtml()+modHeader('bandeja','Bandeja',(SYNC.apiUrl&&SYNC.apiSecret)?'<button class="btn btn-s bt" style="--c:#0d9488" onclick="revisarServidor(true)">'+IB.bandeja+' Buscar informes</button>':'')
+  mc.innerHTML=_eqAvisoHtml()+_avisosArqHtml()+modHeader('bandeja','Bandeja',(SYNC.apiUrl&&SYNC.apiSecret)?'<button class="btn btn-s bt" style="--c:#0d9488" onclick="revisarServidor(true)">'+IB.bandeja+' Buscar informes</button>':'')
     +'<div style="display:flex;gap:6px;margin-bottom:12px">'
     +(function(){var _nt=_bdjTocaN(),on=tab==='toca';
       var b=function(id,txt,act,col,flex){return '<button onclick="S.bandejaTab=\''+id+'\';saveUIState();render()" style="flex:'+flex+';min-width:0;border:none;border-radius:10px;padding:9px 6px;font-size:14px;font-weight:800;cursor:pointer;white-space:nowrap;'+(act?'background:'+col+';color:#fff':'background:var(--gray-ll);color:var(--text2)')+'">'+txt+'</button>';};
@@ -21454,15 +21469,17 @@ function _segVuelta(pid){
   try{var v=JSON.parse(sessionStorage.getItem('seg_vuelta')||'null');sessionStorage.removeItem('seg_vuelta');
     if(v&&v.pid===pid){S.mod=v.mod||'dashboard';S.visitaDetail=v.vis||null;}}catch(_){}
 }
-// Clave propia del propietario para el Seguimiento. Va en el link después de #, que
+function _claveNueva(){return Array.from(crypto.getRandomValues(new Uint8Array(24))).map(function(b){return ('0'+b.toString(16)).slice(-2);}).join('');}
+// Clave propia de cada persona: abre su bandeja y, si es propietario, el Seguimiento
+// («sg»; el resto lleva «cl»). Va en el link después de #, que
 // no viaja a GitHub, y el servidor la compara con la guardada acá.
 function _segEnLink(co){
-  if(!_esPropietario(co)||!SYNC.apiUrl||!SYNC.apiSecret)return '';
+  if(!co||!SYNC.apiUrl||!SYNC.apiSecret)return '';
   if(!co.segClave){
-    co.segClave=Array.from(crypto.getRandomValues(new Uint8Array(24))).map(function(b){return ('0'+b.toString(16)).slice(-2);}).join('');
+    co.segClave=_claveNueva();
     co.updatedAt=nw();sv();
   }
-  return '#sg='+co.segClave;
+  return (_esPropietario(co)?'#sg=':'#cl=')+co.segClave;
 }
 function _esPropietario(co){return !!(co&&/^(cliente|propietario)$/i.test(String(co.role||'').trim()));}
 function _propietariosObra(pid){return (D.colaboradores||[]).filter(function(c){return c.projectId===pid&&_esPropietario(c)&&c.estado!=='revocado';});}
@@ -21844,12 +21861,12 @@ function _publicarBandejaColab(colabId,pid){
   try{
     if(!SYNC.apiUrl||!SYNC.apiSecret||!colabId)return;
     if(_limpiarDuplicadosColab())sv();
-    return fetch(SYNC.apiUrl,{
-      method:'POST',
-      headers:{'Content-Type':'text/plain;charset=utf-8'}, // evita el preflight CORS
-      body:JSON.stringify({secreto:SYNC.apiSecret,accion:'bandeja',token:colabId,
-        mensajes:_msgsColabEnriquecidos(colabId,pid)}),
-    }).then(function(r){return r.json();}).then(function(j){return !!(j&&j.ok);}).catch(function(){return false;});
+    if(!_eqOk()){
+      if(!GD._avisoSinVinc){GD._avisoSinVinc=true;toast('Este equipo no está vinculado: lo que compartas no le llega a nadie hasta que lo vincules','var(--orange)',6000);}
+      return Promise.resolve(false);
+    }
+    return _eqApi('sync_bandeja',{token:colabId,mensajes:_msgsColabEnriquecidos(colabId,pid)})
+      .then(function(j){return !!(j&&j.ok);}).catch(function(){return false;});
   }catch(_){}
 }
 // soloMsgs: los avisos que se acaban de compartir. Si viene, el WhatsApp nombra
@@ -21907,7 +21924,10 @@ function _apiCfg(){
 function _apiGet(accion,extra,timeoutMs){
   var c=_apiCfg();
   if(!c)return Promise.reject(new Error('Servidor no configurado'));
-  var u=c.url+'?action='+encodeURIComponent(accion)+'&secreto='+encodeURIComponent(c.sec)+(extra||'');
+  // Los informes solo se leen desde un equipo vinculado: la clave de los links no alcanza
+  var e=_eqDatos();
+  if(accion!=='ping'&&!_eqOk())return Promise.reject(new Error('vinculá este equipo'));
+  var u=c.url+(accion==='ping'?'?action=ping&secreto='+encodeURIComponent(c.sec):'?action=sync_inf_'+encodeURIComponent(accion)+'&eq='+encodeURIComponent(e.clave))+(extra||'');
   var ctrl=(typeof AbortController!=='undefined')?new AbortController():null;
   var timer=setTimeout(function(){if(ctrl)ctrl.abort();},timeoutMs||45000);
   return fetch(u,{method:'GET',redirect:'follow',signal:ctrl?ctrl.signal:undefined})
@@ -22008,6 +22028,7 @@ async function revisarServidor(manual){
   if(_revisandoServidor)return;
   var c=_apiCfg();
   if(!c){if(manual)toast('Configurá el servidor en Configuración → Informes de campo','var(--orange)',4000);return;}
+  if(!_eqOk()){if(manual)toast('Para recibir informes vinculá este equipo: tocá «Vincular»','var(--orange)',4500);return;}
   _revisandoServidor=true;
   if(manual)toast('Buscando informes...','var(--pri)',1500);
   try{

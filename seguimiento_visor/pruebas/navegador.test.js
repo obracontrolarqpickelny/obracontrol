@@ -67,8 +67,22 @@ test('estudio y propietarios, de punta a punta', { timeout: 110000 }, async t =>
     A.equal(await e.evaluate(() => S.mod + ':' + S.visitaDetail), 'visitas:visA'); await e.waitForFunction(() => D.projects.find(p => p.id === 'obraA1').name === 'NOMBRE NUEVO', null, { timeout: 45000 });
     await e.evaluate(() => _segAbrir('obraA1')); await e.waitForURL(/seguimiento/); await listo(e); await e.getByRole('button', { name: /Volver a Obra Control/ }).click(); await e.waitForFunction(() => typeof S !== 'undefined' && S.proj === 'obraA1');
   });
+  await t.test('informes con claves propias: enviar, recibir, anular el link viejo', async () => {
+    const viejo = await propietario('colCapataz', 'obraA1', null, true); await viejo.waitForFunction(() => typeof _postServidor === 'function'); A.equal(await viejo.locator('#linkAnulado').count(), 0); A.ok(!await viejo.locator('#tab-seg').isVisible());
+    A.ok((await viejo.evaluate(() => _postServidor({ id: 'nav1', token: TOKEN, obraId: OBRA_ID, obraName: 'Obra', ayudante: 'Capataz', mensajeGeneral: 'MENSAJE-DEL-CAPATAZ', fecha: new Date().toISOString() }))).ok);
+    await e.evaluate(() => revisarServidor(true)); await e.waitForFunction(() => JSON.stringify(D.formulariosPendientes).includes('MENSAJE-DEL-CAPATAZ')); A.ok(!S.informes('list').informes.some(i => i.id === 'nav1'));
+    A.equal(await e.evaluate(() => _publicarBandejaColab('colCapataz', 'obraA1')), true);
+    await e.evaluate(async () => { anularLinksColab('colCapataz'); await saveToDrive(); }); await viejo.reload(); await viejo.locator('#linkAnulado').waitFor(); await foto(viejo, '7_link_anulado'); await viejo.context().close();
+    const h = await e.evaluate(() => _segEnLink(D.colaboradores.find(c => c.id === 'colCapataz'))), q = await pagina(devices['Pixel 7']); await q.goto(link('colCapataz', 'obraA1') + h);
+    A.ok(!q.url().includes('cl=')); const r = q.waitForResponse(x => x.url().includes('action=bandeja')); await q.reload(); A.ok((await (await r).json()).ok); A.equal(await q.locator('#linkAnulado').count(), 0); A.ok(!await q.locator('#tab-seg').isVisible()); await q.context().close();
+  });
+  await t.test('equipo sin vincular: avisa y no recibe nada', async () => {
+    const q = await e.context().newPage(); await q.goto(U + '/index.html?proj=obraA1'); await q.waitForFunction(() => typeof S !== 'undefined' && S.proj === 'obraA1');
+    await q.evaluate(() => { const v = _eqDatos; window._eqDatos = () => null; S.mod = 'colaboradores'; render(); window.__v = v; }); await q.getByText('Este equipo no está vinculado.').waitFor(); await foto(q, '8_sin_vincular');
+    A.equal(await q.evaluate(() => _publicarBandejaColab('colAna', 'obraA1')), false); await q.close();
+  });
   await t.test('el link nuevo lleva clave propia y la baja corta el acceso', async () => {
-    const h = await e.evaluate(() => _segEnLink(D.colaboradores.find(c => c.id === 'colAna'))); A.equal(h, '#sg=' + CLAVE.ana); A.equal(await e.evaluate(() => _segEnLink(D.colaboradores.find(c => c.id === 'colCapataz'))), '');
+    const h = await e.evaluate(() => _segEnLink(D.colaboradores.find(c => c.id === 'colAna'))); A.equal(h, '#sg=' + CLAVE.ana); A.match(await e.evaluate(() => _segEnLink(D.colaboradores.find(c => c.id === 'colCapataz'))), /^#cl=[0-9a-f]{48}$/);
     const p = await propietario('colAna', 'obraA1', CLAVE.ana, true); await abrir(p); await listo(p);
     await e.evaluate(async () => { revokeColab('colAna'); await saveToDrive(); }); await p.reload(); await p.getByText('Este acceso no está habilitado').waitFor(); await p.context().close();
   });

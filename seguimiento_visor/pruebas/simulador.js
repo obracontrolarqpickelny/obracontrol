@@ -40,7 +40,7 @@ function crear() {
   const firma = b => [...b].map(x => x > 127 ? x - 256 : x);
   const ctx = {
     console, BigInt, JSON, Date, Math,
-    DriveApp: { getFoldersByName: x => raiz.getFoldersByName(x), createFolder: x => raiz.createFolder(x), getFileById: i => { if (!archivos.has(i)) throw new Error('no existe'); return archivos.get(i); }, getFolderById: () => raiz, Access: {}, Permission: {} },
+    DriveApp: { getFoldersByName: x => raiz.getFoldersByName(x), createFolder: x => raiz.createFolder(x), getFileById: i => { if (!archivos.has(i)) throw new Error('no existe'); return archivos.get(i); }, getFolderById: () => raiz, searchFiles: q => { const x = /"([^"]*)"/.exec(q)[1]; return lista([...archivos.values()].filter(a => q.startsWith('title =') ? a.nom === x : a.nom.includes(x) && !a.t)); }, Access: {}, Permission: {} },
     CacheService: { getScriptCache: () => ({ get: k => cache.has(k) ? cache.get(k) : null, put: (k, v) => cache.set(k, v), remove: k => cache.delete(k) }) },
     PropertiesService: { getScriptProperties: () => ({ getProperty: k => props.has(k) ? props.get(k) : null, setProperty: (k, v) => props.set(k, v) }) },
     LockService: { getScriptLock: () => ({ waitLock() { ctx.__locks++; }, tryLock: () => true, releaseLock() { } }) }, __locks: 0,
@@ -74,6 +74,9 @@ function crear() {
     ctx, raiz, f, D, archivos,
     post: b => JSON.parse(ctx.doPost({ postData: { contents: typeof b === 'string' ? b : JSON.stringify(b) } }).t),
     get: p => JSON.parse(ctx.doGet({ parameter: p }).t),
+    informes: (a, x) => S.get({ action: 'sync_inf_' + a, eq: EQUIPO, ...x }),
+    enviar: (token, clave, x) => S.post({ secreto: SECRETO, clave, payload: { id: 'inf_' + token, token, obraName: 'x', ayudante: 'y', mensajeGeneral: 'INFORME-DE-' + token, ...x } }),
+    bandeja: (token, clave) => S.get({ action: 'bandeja', secreto: SECRETO, token, clave }),
     estudio: (a, pid, x) => S.post({ accion: 'sync_seg_' + a, eq: EQUIPO, pid, ...x }),
     prop: (clave, a, x) => S.post({ accion: 'seg_' + a, clave, ...x }),
     leer: () => JSON.parse(datos.d.toString()),
@@ -82,7 +85,7 @@ function crear() {
     seguimiento: () => { const o = raiz.cs.find(c => c.nom === 'ObraControl_Datos'); return o ? o.cs.find(c => c.nom === '_SEGUIMIENTO') : null; }
   };
   // la bandeja que la app ya le publica a cada propietario («Mi obra»)
-  for (const [t, o] of [['colAna', 'Casa Prueba Norte'], ['colBeto', 'Casa Prueba Sur']]) S.post({ secreto: SECRETO, accion: 'bandeja', token: t, mensajes: [{ id: '_miObra', tipo: 'miobra', titulo: 'Mi obra', resumen: { v: 1, obra: o, cfg: {}, avance: null }, fechaEnvio: '2026-12-10T10:00:00Z' }] });
+  for (const [t, o] of [['colAna', 'Casa Prueba Norte'], ['colBeto', 'Casa Prueba Sur']]) S.post({ accion: 'sync_bandeja', eq: EQUIPO, token: t, mensajes: [{ id: '_miObra', tipo: 'miobra', titulo: 'Mi obra', resumen: { v: 1, obra: o, cfg: {}, avance: null }, fechaEnvio: '2026-12-10T10:00:00Z' }] });
   return S;
 }
 
