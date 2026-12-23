@@ -92,3 +92,26 @@ test('nadie pisa el informe de otro; una persona nueva sin sincronizar puede man
   const S = crear(); S.enviar('colAna'); S.enviar('colBeto', '', { id: 'inf_colAna' }); A.equal(S.informes('get', { id: 'inf_colAna' }).payload.token, 'colAna'); A.equal(S.informes('list').informes.length, 2);
   S.enviar('colAna'); A.equal(S.informes('list').informes.length, 2); A.ok(S.enviar('recienCreado', 'x'.repeat(48)).ok); A.equal(S.bandeja('recienCreado', 'x'.repeat(48)).ok, false);
 });
+const conWa = (S, wa, pid = 'obraA1', id = 'visA') => S.estudio('vinculo', pid, { tbl: 'visitas', id, vinculo: { ...vinc, fotos: [], wa } });
+test('Fotos WhatsApp: el estudio las ve por día, sin videos y solo las de esa obra', () => {
+  const S = publicada(), l = S.estudio('wa', 'obraA1'); A.deepEqual(l.dias, [{ dia: '2026-12-14', n: 1 }, { dia: '2026-12-10', n: 2 }]); A.equal(l.fuera, 1);
+  S.f.w2.sinMini = true; const d = S.estudio('wa', 'obraA1', { dia: '2026-12-10' }).fotos; A.deepEqual(d.map(x => x.id), [S.f.w1.id, S.f.w2.id]); A.match(d[0].mini, /^data:image\/png;base64,/); A.equal(d[1].mini, '');
+  A.ok(S.estudio('foto', 'obraA1', { wa: S.f.w1.id }).b64); for (const x of [S.f.wb.id, S.f.a1.id]) A.equal(S.estudio('foto', 'obraA1', { wa: x }).ok, false);
+  for (const eq of [SECRETO, CLAVE.ana]) for (const accion of ['sync_seg_wa', 'sync_fw_listar']) A.ok(S.post({ accion, eq, secreto: SECRETO, pid: 'obraA1' }).sinPermiso);
+});
+test('Fotos WhatsApp: el propietario ve solo las elegidas y publicadas, sin ids de Drive ni copias', () => {
+  const S = publicada(), n = S.archivos.size, d0 = JSON.stringify(S.leer()); const antes = JSON.stringify(S.prop(CLAVE.ana, 'ver'));
+  A.equal(conWa(S, [{ id: S.f.w2.id }, { id: S.f.w3.id }]).perdidas, 0); A.equal(JSON.stringify(S.prop(CLAVE.ana, 'ver')), antes, 'el borrador se vio');
+  const fw2 = S.estudio('wa', 'obraA1', { dia: '2026-12-10' }).fotos[1].fid; A.ok(S.prop(CLAVE.ana, 'foto', { foto: fw2 }).sinAcceso);
+  A.ok(S.estudio('publicar', 'obraA1', { tbl: 'visitas', id: 'visA' }).ok); const j = S.prop(CLAVE.ana, 'ver'), t = JSON.stringify(j);
+  A.deepEqual(j.avances[0].fotos.map(x => x.titulo), ['', 'Foto del 14/12/2026']); for (const x of ['DRIVE_', S.f.w2.id, 'prueba/', 'NORTE 0']) A.ok(!t.includes(x), x);
+  for (const x of j.avances[0].fotos) { A.ok(S.prop(CLAVE.ana, 'foto', { foto: x.fid }).b64); A.ok(S.prop(CLAVE.beto, 'foto', { foto: x.fid }).sinAcceso); }
+  const w1 = S.estudio('wa', 'obraA1', { dia: '2026-12-10' }).fotos[0]; for (const x of [w1.fid, w1.id, S.f.w2.id]) A.ok(S.prop(CLAVE.ana, 'foto', { foto: x }).sinAcceso);
+  A.equal(S.archivos.size, n, 'se copió un archivo'); A.equal(JSON.stringify(S.leer()), d0);
+  S.estudio('despublicar', 'obraA1', { tbl: 'visitas', id: 'visA' }); A.ok(S.prop(CLAVE.ana, 'foto', { foto: fw2 }).sinAcceso);
+});
+test('Fotos WhatsApp: no entran las de otra obra, los videos ni las que ya no están', () => {
+  const S = publicada(); A.equal(conWa(S, [S.f.wb.id, S.f.wv.id, S.f.a1.id, 'inventado', S.f.w1.id, S.f.w1.id]).perdidas, 5);
+  const v = S.estudio('ver', 'obraA1').registros.find(r => r.id === 'visA').vinculo; A.deepEqual(v.wa.map(x => x.id), [S.f.w1.id]);
+  S.f.w1.setTrashed(true); const r = S.estudio('publicar', 'obraA1', { tbl: 'visitas', id: 'visA' }); A.equal(r.ok, false); A.match(r.error, /ya no están/);
+});

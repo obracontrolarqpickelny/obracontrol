@@ -25,41 +25,63 @@ function casa(nombre, ancho) {
   };
 }
 
+// Foto inventada (PNG de 48x36): el mismo dibujo con otra «nota» da otros bytes
+function dibujo(semilla, nota) {
+  const an = 48, al = 36, filas = [], v = i => crypto.createHash('md5').update(semilla + '|' + i).digest()[0];
+  for (let y = 0; y < al; y++) { const f = [0]; for (let x = 0; x < an; x++) { const g = v(Math.floor(x / 3) + '-' + Math.floor(y / 3)); f.push(g, g, 255 - g); } filas.push(Buffer.from(f)); }
+  const tabla = [...Array(256)].map((_, n) => { for (let k = 0; k < 8; k++) n = n & 1 ? 0xedb88320 ^ (n >>> 1) : n >>> 1; return n >>> 0; });
+  const parte = (t, d) => { const c = Buffer.concat([Buffer.from(t), d]), l = Buffer.alloc(4), r = Buffer.alloc(4); l.writeUInt32BE(d.length); let z = 0xffffffff; for (const b of c) z = tabla[(z ^ b) & 255] ^ (z >>> 8); r.writeUInt32BE((z ^ 0xffffffff) >>> 0); return Buffer.concat([l, c, r]); };
+  const cab = Buffer.alloc(13); cab.writeUInt32BE(an, 0); cab.writeUInt32BE(al, 4); cab[8] = 8; cab[9] = 2;
+  return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), parte('IHDR', cab), parte('tEXt', Buffer.from('nota\0' + (nota || ''))), parte('IDAT', require('zlib').deflateSync(Buffer.concat(filas))), parte('IEND', Buffer.alloc(0))]);
+}
+
 function crear() {
   let reloj = Date.now(), n = 0;
-  const archivos = new Map();
+  const archivos = new Map(), carpetas = new Map();
   const lista = a => { let i = 0; return { hasNext: () => i < a.length, next: () => a[i++] }; };
   const blob = (d, m, nom) => ({ getBytes: () => [...Buffer.isBuffer(d) ? d : Buffer.from(d)].map(x => x > 127 ? x - 256 : x), getDataAsString: () => Buffer.from(d).toString('utf8'), getContentType: () => m, nom, d, m });
   class F { constructor(nom, m, d, p) { Object.assign(this, { id: 'DRIVE_' + (++n) + '_' + crypto.randomBytes(8).toString('hex'), nom, m, d: Buffer.from(d), p, u: ++reloj, publico: false }); archivos.set(this.id, this); }
     getId() { return this.id; } getName() { return this.nom; } setName(x) { this.nom = x; } getBlob() { return blob(this.d, this.m, this.nom); } setContent(t) { this.d = Buffer.from(t); this.u = ++reloj; } getLastUpdated() { return new Date(this.u); } getDateCreated() { return new Date(this.u); }
     getSize() { return this.d.length; } getMimeType() { return this.m; } setTrashed(x) { this.t = x; } isTrashed() { return !!this.t; } setSharing() { this.publico = true; } getParents() { return lista([this.p]); } }
-  class C { constructor(nom, p) { Object.assign(this, { id: 'CARP_' + (++n), nom, p, cs: [], fs: [] }); }
+  class C { constructor(nom, p) { Object.assign(this, { id: 'CARP_' + (++n), nom, p, cs: [], fs: [] }); carpetas.set(this.id, this); }
     getId() { return this.id; } getName() { return this.nom; } getFoldersByName(x) { return lista(this.cs.filter(c => c.nom === x)); } createFolder(x) { const c = new C(x, this); this.cs.push(c); return c; } getFolders() { return lista(this.cs); }
     getFilesByName(x) { return lista(this.fs.filter(f => f.nom === x && !f.t)); } getFiles() { return lista(this.fs.filter(f => !f.t)); } getFilesByType() { return this.getFiles(); } createFile(b) { const f = new F(b.nom, b.m, b.d, this); this.fs.push(f); return f; } setSharing() { this.publico = true; } }
   const raiz = new C('Mi unidad'), cache = new Map(), props = new Map();
   const firma = b => [...b].map(x => x > 127 ? x - 256 : x);
+  // Lo justo de la API de Drive: listar una carpeta y bajar miniaturas
+  const respuesta = (c, b) => ({ getResponseCode: () => c, getBlob: () => b, getContentText: () => b.getDataAsString() });
+  function apiDrive(url) {
+    const mini = /^https:\/\/mini\.prueba\/(.+)=s320$/.exec(url); if (mini) return respuesta(200, archivos.get(mini[1]).getBlob());
+    const u = new URL(url), en = /^'([^']+)' in parents and trashed=false/.exec(u.searchParams.get('q') || '');
+    if (u.pathname !== '/drive/v3/files' || !en) throw new Error('sin red: ' + url);
+    const fs = carpetas.get(en[1]).fs.filter(f => !f.t).map(f => ({ id: f.id, name: f.nom, mimeType: f.m, size: String(f.d.length), appProperties: f.ap, createdTime: '2026-12-01T10:00:00Z', thumbnailLink: f.sinMini ? undefined : 'https://mini.prueba/' + f.id + '=s220' }));
+    return respuesta(200, blob(JSON.stringify({ files: fs }), 'application/json', ''));
+  }
   const ctx = {
     console, BigInt, JSON, Date, Math,
-    DriveApp: { getFoldersByName: x => raiz.getFoldersByName(x), createFolder: x => raiz.createFolder(x), getFileById: i => { if (!archivos.has(i)) throw new Error('no existe'); return archivos.get(i); }, getFolderById: () => raiz, searchFiles: q => { const x = /"([^"]*)"/.exec(q)[1]; return lista([...archivos.values()].filter(a => q.startsWith('title =') ? a.nom === x : a.nom.includes(x) && !a.t)); }, Access: {}, Permission: {} },
+    DriveApp: { getFoldersByName: x => raiz.getFoldersByName(x), createFolder: x => raiz.createFolder(x), getFileById: i => { if (!archivos.has(i)) throw new Error('no existe'); return archivos.get(i); }, getFolderById: i => carpetas.get(i) || raiz, searchFiles: q => { const x = /"([^"]*)"/.exec(q)[1]; return lista([...archivos.values()].filter(a => q.startsWith('title =') ? a.nom === x : a.nom.includes(x) && !a.t)); }, Access: {}, Permission: {} },
     CacheService: { getScriptCache: () => ({ get: k => cache.has(k) ? cache.get(k) : null, put: (k, v) => cache.set(k, v), remove: k => cache.delete(k) }) },
     PropertiesService: { getScriptProperties: () => ({ getProperty: k => props.has(k) ? props.get(k) : null, setProperty: (k, v) => props.set(k, v) }) },
     LockService: { getScriptLock: () => ({ waitLock() { ctx.__locks++; }, tryLock: () => true, releaseLock() { } }) }, __locks: 0,
     ContentService: { MimeType: { JSON: 'j' }, createTextOutput: t => ({ t, setMimeType() { return this; } }) },
     Utilities: { DigestAlgorithm: { SHA_256: 1 }, Charset: {}, computeDigest: (_, s) => firma(crypto.createHash('sha256').update(String(s)).digest()), base64Encode: b => Buffer.from(b.map(x => x & 255)).toString('base64'), base64Decode: s => firma(Buffer.from(s, 'base64')), newBlob: (d, m, nom) => blob(Array.isArray(d) ? Buffer.from(d.map(x => x & 255)) : d, m, nom), getUuid: () => crypto.randomUUID(), formatDate: () => '2026-12-22', sleep() { } },
-    UrlFetchApp: { fetch() { throw new Error('sin red'); } }, ScriptApp: {}, Session: { getScriptTimeZone: () => 'x' }, Logger: { log() { } }
+    UrlFetchApp: { fetch: u => apiDrive(u), fetchAll: l => l.map(x => apiDrive(x.url)) }, ScriptApp: { getOAuthToken: () => 'ficha' }, Session: { getScriptTimeZone: () => 'x' }, Logger: { log() { } }
   };
   vm.createContext(ctx);
   vm.runInContext(fs.readFileSync(path.join(RAIZ, 'apps_script.gs'), 'utf8').replace(/var SECRETO = .*;/, () => "var SECRETO = '" + SECRETO + "';"), ctx);
 
   // ---- datos inventados
   const sis = raiz.createFolder('SISTEMA_GESTION_OBRAS'), obras = raiz.createFolder('fotos');
-  const png = fs.readFileSync(path.join(RAIZ, 'icono-192.png')), foto = nom => obras.createFile(blob(png, 'image/png', nom));
-  const f = { a1: foto('a1.png'), a2: foto('a2.png'), a3: foto('a3-no-publicada.png'), b1: foto('b1.png') };
+  const foto = nom => obras.createFile(blob(dibujo(nom), 'image/png', nom));
+  const cA = obras.createFolder('A'), cB = obras.createFolder('B'), fwA = cA.createFolder('📷 Fotos WhatsApp'), fwB = cB.createFolder('📷 Fotos WhatsApp');
+  const fw = (c, nom, sem, ap, m) => Object.assign(c.createFile(blob(dibujo(sem, 'fecha y lugar'), m || 'image/png', nom)), { ap });
+  const f = { a1: foto('a1.png'), a2: foto('a2.png'), a3: foto('a3-no-publicada.png'), b1: foto('b1.png'),
+    w1: fw(fwA, '2026-12-10 NORTE 001.png', 'a1.png', { ocFecha: '2026-12-10' }), w2: fw(fwA, '2026-12-10 NORTE 002.png', 'w2', { ocFecha: '2026-12-10' }), w3: fw(fwA, '2026-12-14 NORTE 003.png', 'w3'), wv: fw(fwA, '2026-12-10 NORTE 004.mp4', 'v', {}, 'video/mp4'), wb: fw(fwB, '2026-12-10 SUR 001.png', 'wb', {}) };
   const ph = (x, c) => ({ id: 'ph' + x.id.slice(0, 8), url: 'https://drive.google.com/thumbnail?id=' + x.id + '&sz=w800', driveId: x.id, caption: c, comments: [{ text: 'COMENTARIO-INTERNO' }] });
   const base = { updatedAt: '2026-12-10T10:00:00.000Z' };
   const D = {
     user: { name: 'Prueba' }, _revs: [], tombstones: [], tareas: [], materiales: [], matIngresos: [], alertas: [], checklists: [], documentos: [], enlaces: [], comentarios: [], mensajesColab: [], formulariosPendientes: [], carpetas: [], auditLog: [],
-    projects: [{ id: 'obraA1', name: 'Casa Prueba Norte', status: 'En ejecucion', ...base }, { id: 'obraB2', name: 'Casa Prueba Sur', status: 'En ejecucion', ...base }],
+    projects: [{ id: 'obraA1', name: 'Casa Prueba Norte', driveFolderId: cA.id, status: 'En ejecucion', ...base }, { id: 'obraB2', name: 'Casa Prueba Sur', driveFolderId: cB.id, status: 'En ejecucion', ...base }],
     colaboradores: [{ id: 'colAna', projectId: 'obraA1', name: 'Ana Prueba', role: 'Propietario', estado: 'aceptado', phone: '1', segClave: CLAVE.ana, ...base }, { id: 'colBeto', projectId: 'obraB2', name: 'Beto Prueba', role: 'Cliente', estado: 'aceptado', phone: '2', segClave: CLAVE.beto, ...base }, { id: 'colCapataz', projectId: 'obraA1', name: 'Capataz', role: 'Capataz', estado: 'aceptado', segClave: 'c3'.repeat(24), ...base }],
     visitas: [{ id: 'visA', projectId: 'obraA1', title: 'Muros de la cocina', date: '2026-12-10', description: 'Se levantaron los muros de la cocina.', observations: 'OBSERVACION-PRIVADA', estado: 'finalizada', photos: [ph(f.a1, 'Muro oeste'), ph(f.a2, 'Vista general'), ph(f.a3, 'FOTO-NO-ELEGIDA')], ...base },
       { id: 'visA2', projectId: 'obraA1', title: 'Losa', date: '2026-12-15', description: 'BORRADOR-SECRETO de la losa.', observations: '', estado: 'borrador', photos: [], ...base },
@@ -102,5 +124,5 @@ function servir(S, puerto) {
   });
   return new Promise(ok => srv.listen(puerto || 0, '127.0.0.1', () => ok(srv)));
 }
-module.exports = { crear, servir, casa, SECRETO, EQUIPO, CLAVE };
+module.exports = { dibujo, crear, servir, casa, SECRETO, EQUIPO, CLAVE };
 if (require.main === module) servir(crear(), +process.argv[2] || 8815).then(s => console.log('http://127.0.0.1:' + s.address().port));

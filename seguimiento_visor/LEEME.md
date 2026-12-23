@@ -36,6 +36,12 @@ Dos aplicaciones separadas que se abren una a la otra en la misma ventana, por e
 - No se publican notas personales ni textos con montos. No se usa el porcentaje de avance, certificados ni presupuesto.
 - Si un elemento cambia de geometría y no trae `id` propio, cambia su id: hay que volver a vincularlo (el servidor avisa).
 
+## Fotos WhatsApp
+- No están en los datos de la app: se leen de la carpeta «📷 Fotos WhatsApp» de la obra (`sync_seg_wa`: días; con `dia`, las fotos y sus miniaturas). No se copian: el vínculo guarda `wa: [{fid, id, dia}]`.
+- El servidor comprueba que cada foto elegida esté en la carpeta de **esa** obra, al guardar y al publicar. Al propietario le llega solo `fid`.
+- Los videos, los HEIC y las fotos de más de 12 MB no se ofrecen; se avisa cuántos quedaron afuera.
+- Repetidas: se compara la imagen reducida con las fotos del registro abierto (`TOPE_IGUAL`). Avisa, no bloquea.
+
 ## Para publicar
 1. Pegar `apps_script.gs` en Google, con la clave real, y «Nueva versión». Va **antes** que la web.
 2. Unir la rama `seguimiento-3d` a `main` y subir.

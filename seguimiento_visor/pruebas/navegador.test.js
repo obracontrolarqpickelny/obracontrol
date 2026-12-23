@@ -42,6 +42,15 @@ test('estudio y propietarios, de punta a punta', { timeout: 110000 }, async t =>
     await e.getByRole('button', { name: 'Guardar borrador' }).click(); await e.getByText('Borrador guardado').waitFor(); await foto(e, '3_estudio_borrador');
     const p = await propietario('colAna', 'obraA1', CLAVE.ana); await abrir(p); await listo(p); await p.getByText('Todavía no hay avances publicados').first().waitFor(); A.ok(!(await p.content()).includes('Muros de la cocina')); await p.context().close();
   });
+  await t.test('Fotos WhatsApp: se eligen por día, avisa las repetidas y llegan al propietario', async () => {
+    const caja = e.locator('#segWa'); await caja.getByText('día de este registro').waitFor({ state: 'attached' }); await e.waitForFunction(() => document.querySelectorAll('#segWa [data-wa]').length === 2);
+    A.equal(await caja.getByText('Repetida: ya está en este registro').count(), 1); A.ok((await caja.locator('label').first().innerText()).includes('Repetida')); await caja.getByText('Hay 1 video').waitFor();
+    await caja.locator('[data-wa]').nth(1).check(); await caja.locator('#segWaDia').selectOption('2026-12-14'); await caja.getByText('Elegidas de otros días').waitFor(); await e.waitForFunction(() => document.querySelectorAll('#segWa [data-wa]').length === 2);
+    await caja.locator('[data-wa]').first().check(); await e.getByRole('button', { name: 'Guardar borrador' }).click(); await e.getByText('Borrador guardado').waitFor();
+    A.deepEqual(S.estudio('ver', 'obraA1').registros.find(r => r.id === 'visA').vinculo.wa.map(x => x.id), [S.f.w2.id, S.f.w3.id]);
+    await e.waitForFunction(() => document.querySelectorAll('#informe img[data-fid]').length === 3 && [...document.querySelectorAll('#informe img[data-fid]')].every(i => i.src.startsWith('blob:')));
+    await caja.scrollIntoViewIfNeeded(); await foto(e, '9_fotos_whatsapp');
+  });
   await t.test('publicar dos veces no duplica', async () => {
     await e.getByRole('button', { name: 'Publicar avance' }).click(); await e.getByRole('button', { name: 'Volver a publicar' }).waitFor(); await e.getByText('Avance publicado', { exact: true }).waitFor();
     await e.getByRole('button', { name: 'Volver a publicar' }).click(); await e.waitForTimeout(600);
@@ -49,7 +58,7 @@ test('estudio y propietarios, de punta a punta', { timeout: 110000 }, async t =>
   });
   for (const movil of [false, true]) await t.test('propietario: un clic y ve el último avance' + (movil ? ' (celular)' : ''), async () => {
     const p = await propietario('colAna', 'obraA1', CLAVE.ana, movil); A.ok(!p.url().includes('sg=')); await abrir(p); await listo(p); await p.getByRole('heading', { name: 'Muros de la cocina' }).waitFor(); await p.getByText('Última actualización').waitFor();
-    await p.waitForFunction(() => [...document.querySelectorAll('#informe img[data-fid]')].every(i => i.src.startsWith('blob:') && i.naturalWidth > 10)); A.equal(await p.locator('#informe img[data-fid]').count(), 1);
+    await p.waitForFunction(() => [...document.querySelectorAll('#informe img[data-fid]')].every(i => i.src.startsWith('blob:') && i.naturalWidth > 10)); A.equal(await p.locator('#informe img[data-fid]').count(), 3); A.ok(await p.getByText('Foto del 14/12/2026').count() >= 1);
     A.ok(!p.url().includes(CLAVE.ana)); A.equal(await p.locator('#seg').count(), 0);
     const x = await p.content(); for (const m of ['OBSERVACION-PRIVADA', 'FOTO-NO-ELEGIDA', 'drive.google', '777123']) A.ok(!x.includes(m), m);
     A.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'se desborda a lo ancho'); await foto(p, movil ? '5_propietario_celular' : '4_propietario');

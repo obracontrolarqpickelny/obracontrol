@@ -1194,14 +1194,18 @@ function _fwApi(url, op) {
   if (r.getResponseCode() >= 300) throw new Error('Drive ' + r.getResponseCode() + ': ' + r.getContentText().slice(0, 200));
   return r;
 }
-function _syncFwListar(b) {
-  var fid = _fwCarpeta(String(b.pid || '')), todos = [], pag = '';
+function _fwLista(fid) {
+  var todos = [], pag = '';
   var q = "'" + fid + "' in parents and trashed=false and mimeType!='application/vnd.google-apps.folder'";
   do {
     var j = JSON.parse(_fwApi('https://www.googleapis.com/drive/v3/files?q=' + encodeURIComponent(q) + '&pageSize=1000&orderBy=name%20desc&fields=' + encodeURIComponent('nextPageToken,files(' + FW_CAMPOS + ')') + (pag ? '&pageToken=' + encodeURIComponent(pag) : '')).getContentText());
     todos = todos.concat(j.files || []); pag = j.nextPageToken || '';
   } while (pag);
-  return _json({ ok: true, fid: fid, files: todos });
+  return todos;
+}
+function _syncFwListar(b) {
+  var fid = _fwCarpeta(String(b.pid || ''));
+  return _json({ ok: true, fid: fid, files: _fwLista(fid) });
 }
 function _syncFwSubir(b) {
   var fid = _fwCarpeta(String(b.pid || ''));
@@ -1521,6 +1525,48 @@ function _segFotosDe(pid, r) {
     return { fid: did ? _segFid(pid, did) : '', driveId: did, titulo: String(x.caption || '') };
   });
 }
+// Fotos de «📷 Fotos WhatsApp»: no están en los datos de la app, solo en la carpeta
+// de la obra. Se eligen desde ahí, sin copiarlas. El permiso sale de que el archivo
+// esté en ESA carpeta: un id de otro lado no sirve.
+function _segWaDia(f) {
+  var a = f.appProperties || {}, m = /^\d{4}-\d{2}-\d{2}/.exec(String(a.ocFecha || '')) || /^\d{4}-\d{2}-\d{2}/.exec(String(f.name || ''));
+  return m ? m[0] : String(f.createdTime || '').slice(0, 10);
+}
+/** { fotos: [las que el visor puede mostrar], fuera: cuántos videos u otros archivos quedaron afuera } */
+function _segWaLista(pid) {
+  var todos = _fwLista(_fwCarpeta(pid));
+  var fotos = todos.filter(function (f) { return /^image\/(jpeg|png|webp|gif)$/.test(f.mimeType) && !(+f.size > SEG_TOPE_FOTO); });
+  return { fotos: fotos, fuera: todos.length - fotos.length };
+}
+/** De los ids pedidos, los que hoy son fotos de esa obra. */
+function _segWaElegidas(pid, ids) {
+  if (!ids.length) return [];
+  var hay = {}; _segWaLista(pid).fotos.forEach(function (f) { hay['f_' + f.id] = f; });
+  return ids.filter(function (x, i) { return ids.indexOf(x) === i && hay['f_' + x]; })
+    .map(function (x) { return { fid: _segFid(pid, x), id: x, dia: _segWaDia(hay['f_' + x]) }; });
+}
+function _segWaVer(pid, dia) {
+  var l = _segWaLista(pid);
+  if (!dia) {
+    var n = {}; l.fotos.forEach(function (f) { var k = _segWaDia(f); n[k] = (n[k] || 0) + 1; });
+    return _json({ ok: true, fuera: l.fuera, dias: Object.keys(n).sort().reverse().map(function (k) { return { dia: k, n: n[k] }; }) });
+  }
+  var del = l.fotos.filter(function (f) { return _segWaDia(f) === dia; }).sort(function (a, b) { return String(a.name) < String(b.name) ? -1 : 1; });
+  var minis = {}, con = del.filter(function (f) { return f.thumbnailLink; });
+  for (var i = 0; i < con.length; i += 30) {
+    var g = con.slice(i, i + 30);
+    try {
+      UrlFetchApp.fetchAll(g.map(function (f) {
+        return { url: String(f.thumbnailLink).replace(/=s\d+$/, '=s320'), muteHttpExceptions: true, headers: { Authorization: 'Bearer ' + ScriptApp.getOAuthToken() } };
+      })).forEach(function (r, k) {
+        if (r.getResponseCode() !== 200) return;
+        var bl = r.getBlob(), mime = String(bl.getContentType() || '');
+        if (/^image\/(jpeg|png|webp|gif)$/.test(mime)) minis[g[k].id] = 'data:' + mime + ';base64,' + Utilities.base64Encode(bl.getBytes());
+      });
+    } catch (err) { console.warn('miniaturas: ' + err); } // sin miniatura se pide la foto entera
+  }
+  return _json({ ok: true, dia: dia, fotos: del.map(function (f) { return { fid: _segFid(pid, f.id), id: f.id, dia: dia, mini: minis[f.id] || '' }; }) });
+}
 function _segPersonal(t, r) { return t === 'notas' && (r.tipo === 'personal' || /Diario personal$/.test(String(r.cuaderno || ''))); }
 function _segFecha(r) { return String(r.fecha || r.date || '').slice(0, 10); }
 /** El registro, si existe, es de esa obra y se puede publicar. */
@@ -1571,6 +1617,12 @@ function _segEstudio(b) {
       registros: regs, huerfanos: huerfanos, vista: _segPublico(pid)
     });
   }
+  if (a === 'sync_seg_wa') return _segWaVer(pid, String(b.dia || ''));
+  if (a === 'sync_seg_foto' && b.wa) {
+    var fw = DriveApp.getFileById(String(b.wa)), pa = fw.getParents(), carpW = _fwCarpeta(pid), suya = false;
+    while (pa.hasNext()) if (pa.next().getId() === carpW) suya = true;
+    return suya ? _segFotoB64(String(b.wa)) : _json({ ok: false, error: 'Esa foto no es de esta obra.' });
+  }
   if (a === 'sync_seg_foto') {
     var ft = r ? _segFotosDe(pid, r).filter(function (x) { return x.fid && x.fid === b.foto; })[0] : null;
     if (!ft) Object.keys(s.publicados).forEach(function (k) { (s.publicados[k].fotos || []).forEach(function (x) { if (x.fid === b.foto) ft = x; }); });
@@ -1611,14 +1663,16 @@ function _segEstudio(b) {
 
   if (a === 'sync_seg_vinculo') {
     var v = b.vinculo || {}, def2 = SEG_TABLAS[t], fids = _segFotosDe(pid, r).map(function (x) { return x.fid; });
+    var pedidas = (Array.isArray(v.wa) ? v.wa : []).map(function (x) { return String((x && x.id) || x || ''); }).filter(Boolean).slice(0, 100);
+    var wa = _segWaElegidas(pid, pedidas);
     s.vinculos[clave] = {
       vinculos: (v.vinculos || []).filter(function (x) { return x && x.id && (x.t === 'sector' || x.t === 'elemento'); }).slice(0, 300)
         .map(function (x) { return { t: x.t, id: String(x.id), estado: x.estado === 'terminado' ? 'terminado' : 'curso' }; }),
       campos: (v.campos || []).filter(function (c) { return Object.prototype.hasOwnProperty.call(def2.campos, c); }),
-      fotos: (v.fotos || []).filter(function (x) { return x && fids.indexOf(x) >= 0; }), actualizado: ahora
+      fotos: (v.fotos || []).filter(function (x) { return x && fids.indexOf(x) >= 0; }), wa: wa, actualizado: ahora
     };
     _segGuardar(pid, s);
-    return _json({ ok: true });
+    return _json({ ok: true, perdidas: pedidas.length - wa.length });
   }
   if (a === 'sync_seg_publicar') {
     var vi = s.vinculos[clave], paq = _segPaquete(pid, s.modelo.publicado);
@@ -1631,6 +1685,12 @@ function _segEstudio(b) {
     var titulo = String(r[SEG_TABLAS[t].titulo] || 'Avance de obra');
     var texto = vi.campos.map(function (c) { return String(r[c] || ''); }).filter(Boolean).join('\n\n');
     var fotos = _segFotosDe(pid, r).filter(function (x) { return x.fid && vi.fotos.indexOf(x.fid) >= 0; });
+    var waIds = (vi.wa || []).map(function (x) { return x.id; }), waHoy = _segWaElegidas(pid, waIds);
+    if (waHoy.length < waIds.length) return _json({ ok: false, error: 'Hay fotos elegidas que ya no están en Fotos WhatsApp. Guardá el borrador de nuevo y revisalas.' });
+    waHoy.forEach(function (x) {
+      if (fotos.some(function (y) { return y.fid === x.fid; })) return;
+      fotos.push({ fid: x.fid, driveId: x.id, titulo: x.dia && x.dia !== _segFecha(r) ? 'Foto del ' + x.dia.split('-').reverse().join('/') : '' });
+    });
     if ([titulo, texto].concat(fotos.map(function (x) { return x.titulo; })).some(_segTieneMonto)) return _json({ ok: false, monto: true, error: 'No se publicó: el título, el texto o el pie de una foto tiene un monto. Sacalo del registro o no incluyas ese texto.' });
     // Misma clave = mismo avance: volver a publicar lo reemplaza, no lo repite
     s.publicados[clave] = {
