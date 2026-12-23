@@ -1,0 +1,68 @@
+// Permisos y publicación, del lado del servidor. node --test servidor.test.js
+const { test } = require('node:test'), A = require('node:assert/strict'), { crear, casa, SECRETO, CLAVE } = require('./simulador');
+const vinc = { vinculos: [{ t: 'elemento', id: 'm-oeste', estado: 'terminado' }, { t: 'sector', id: 'Cocina', estado: 'curso' }], campos: ['description'] };
+const fids = (S, pid, id) => S.estudio('ver', pid).registros.find(r => r.id === id).fotos.map(f => f.fid);
+function publicada() {
+  const S = crear();
+  for (const [pid, n, v] of [['obraA1', 'CASA NORTE', 'visA'], ['obraB2', 'CASA SUR', 'visB']]) {
+    A.ok(S.estudio('modelo', pid, { paquete: casa(n, 12) }).ok); A.ok(S.estudio('modelo_publicar', pid).ok);
+    A.ok(S.estudio('vinculo', pid, { tbl: 'visitas', id: v, vinculo: { ...vinc, fotos: fids(S, pid, v).slice(0, 2) } }).ok);
+    const r = S.estudio('publicar', pid, { tbl: 'visitas', id: v }); A.ok(r.ok, r.error);
+  }
+  return S;
+}
+test('sin modelo publicado: no publicado, también si está cargado como borrador', () => {
+  const S = crear(); A.deepEqual(S.prop(CLAVE.ana, 'ver'), { ok: true, publicado: false });
+  S.estudio('modelo', 'obraA1', { paquete: casa('X', 12) }); A.deepEqual(S.prop(CLAVE.ana, 'ver'), { ok: true, publicado: false });
+  A.equal(S.estudio('publicar', 'obraA1', { tbl: 'visitas', id: 'visA' }).ok, false);
+});
+test('el propietario ve lo elegido y nada más', () => {
+  const S = publicada(), j = S.prop(CLAVE.ana, 'ver', { obra: 'obraA1' }), t = JSON.stringify(j);
+  A.equal(j.avances.length, 1); A.equal(j.avances[0].texto, 'Se levantaron los muros de la cocina.'); A.equal(j.avances[0].fotos.length, 2); A.ok(j.actualizado);
+  for (const x of ['OBSERVACION-PRIVADA', 'FOTO-NO-ELEGIDA', 'COMENTARIO-INTERNO', 'INTERNO-DEL-MODELO', 'NOTA-PERSONAL', 'BORRADOR-SECRETO', 'SUR', '777123', '450.000', 'DRIVE_', 'drive.google', 'visA', 'segClave']) A.ok(!t.includes(x), x);
+});
+test('enlaces y archivos de otra obra, bloqueados', () => {
+  const S = publicada(), fb = S.prop(CLAVE.beto, 'ver').avances[0].fotos[0].fid, fa = S.prop(CLAVE.ana, 'ver').avances[0].fotos[0].fid;
+  A.ok(S.prop(CLAVE.ana, 'ver', { obra: 'obraB2' }).sinAcceso); A.ok(S.prop(CLAVE.ana, 'foto', { foto: fb }).sinAcceso); A.ok(S.prop(CLAVE.beto, 'foto', { foto: fa }).sinAcceso);
+  A.ok(S.prop(CLAVE.ana, 'foto', { foto: fa }).b64);
+  A.ok(S.prop(CLAVE.ana, 'foto', { foto: S.f.a1.id }).sinAcceso); A.ok(S.prop(CLAVE.ana, 'foto', { foto: fids(S, 'obraA1', 'visA')[2] }).sinAcceso);
+});
+test('sin clave propia no se entra: clave compartida, id del colaborador, id de obra, otro rol', () => {
+  const S = publicada();
+  for (const c of ['', SECRETO, 'colAna', 'obraA1', 'c3'.repeat(24), 'z'.repeat(48), 'constructor', null, { a: 1 }]) A.ok(S.prop(c, 'ver', { obra: 'obraA1' }).sinAcceso, String(c));
+  for (const a of ['ver', 'publicar', 'modelo', 'despublicar']) { A.ok(S.post({ accion: 'sync_seg_' + a, eq: CLAVE.ana, pid: 'obraA1' }).sinPermiso); A.ok(S.post({ accion: 'sync_seg_' + a, secreto: SECRETO, pid: 'obraA1' }).sinPermiso); }
+});
+test('modelo, estado y fotos quedan privados en Drive', () => {
+  const S = publicada(), c = S.seguimiento(); A.ok(c.fs.length >= 4); A.ok(!c.publico && c.fs.every(f => !f.publico)); A.ok(!S.f.a1.publico);
+});
+test('el borrador no reemplaza lo publicado; tampoco editar la visita', () => {
+  const S = publicada(), antes = JSON.stringify(S.prop(CLAVE.ana, 'ver'));
+  S.estudio('vinculo', 'obraA1', { tbl: 'visitas', id: 'visA', vinculo: { vinculos: [], campos: ['observations'], fotos: [] } });
+  S.estudio('vinculo', 'obraA1', { tbl: 'visitas', id: 'visA2', vinculo: vinc }); S.estudio('modelo', 'obraA1', { paquete: casa('MODELO NUEVO', 20) });
+  A.ok(S.guardar(d => { const v = d.visitas.find(x => x.id === 'visA'); v.description = 'CAMBIADO'; v.updatedAt = '2026-12-20T00:00:00Z'; }).ok);
+  A.equal(JSON.stringify(S.prop(CLAVE.ana, 'ver')), antes); A.equal(S.estudio('ver', 'obraA1').registros.find(r => r.id === 'visA').cambio, true);
+});
+test('volver a publicar reemplaza, no duplica, y no toca los datos de la app', () => {
+  const S = publicada(), d0 = JSON.stringify(S.leer()); A.ok(S.estudio('publicar', 'obraA1', { tbl: 'visitas', id: 'visA' }).ok);
+  A.equal(S.prop(CLAVE.ana, 'ver').avances.length, 1); A.equal(JSON.stringify(S.leer()), d0); A.equal(S.leer().visitas.length, 3); A.equal(S.archivos.size, [...S.archivos.values()].length);
+  A.ok(S.estudio('despublicar', 'obraA1', { tbl: 'visitas', id: 'visA' }).ok); A.equal(S.prop(CLAVE.ana, 'ver').avances.length, 0);
+});
+test('la obra cambia de nombre: mismo acceso', () => {
+  const S = publicada(); S.guardar(d => { d.projects[0].name = 'OTRO NOMBRE'; }); A.equal(S.prop(CLAVE.ana, 'ver', { obra: 'obraA1' }).avances.length, 1); A.equal(S.estudio('ver', 'obraA1').obra.nombre, 'OTRO NOMBRE');
+});
+test('baja del propietario: corta modelo y fotos en el momento; reactivar lo devuelve', () => {
+  const S = publicada(), f = S.prop(CLAVE.ana, 'ver').avances[0].fotos[0].fid;
+  S.guardar(d => { d.colaboradores[0].estado = 'revocado'; }); A.ok(S.prop(CLAVE.ana, 'ver').sinAcceso); A.ok(S.prop(CLAVE.ana, 'foto', { foto: f }).sinAcceso); A.ok(S.prop(CLAVE.beto, 'ver').publicado);
+  S.guardar(d => { d.colaboradores[0].estado = 'aceptado'; }); A.ok(S.prop(CLAVE.ana, 'ver').publicado);
+  S.guardar(d => { d.colaboradores = d.colaboradores.filter(c => c.id !== 'colAna'); }); A.ok(S.prop(CLAVE.ana, 'ver').sinAcceso);
+});
+test('montos, notas personales y registros de otra obra no se publican', () => {
+  const S = publicada(), v = { vinculos: vinc.vinculos, campos: ['texto'], fotos: [] };
+  A.ok(S.estudio('vinculo', 'obraA1', { tbl: 'notas', id: 'notaA', vinculo: v }).ok); A.ok(S.estudio('publicar', 'obraA1', { tbl: 'notas', id: 'notaA' }).monto);
+  A.equal(S.estudio('vinculo', 'obraA1', { tbl: 'notas', id: 'notaP', vinculo: v }).ok, false); A.equal(S.estudio('vinculo', 'obraA1', { tbl: 'visitas', id: 'visB', vinculo: vinc }).ok, false); A.equal(S.estudio('vinculo', 'obraA1', { tbl: 'economia', id: 'ecoA', vinculo: v }).ok, false);
+  for (const t of ['$450', 'USD 300', '2.000 pesos', '3 millones de pesos', 'u$s 40']) A.ok(S.ctx._segTieneMonto(t), t); for (const t of ['4,80 × 7,60 m', '12 m2 de muro', 'arsenal 3']) A.ok(!S.ctx._segTieneMonto(t), t);
+});
+test('lo que ya existía sigue andando', () => {
+  const S = crear(); A.ok(S.get({ action: 'ping', secreto: SECRETO }).ok); A.ok(S.post({ secreto: SECRETO, accion: 'bandeja', token: 'colAna', mensajes: [{ id: 'x' }] }).ok); A.equal(S.get({ action: 'bandeja', secreto: SECRETO, token: 'colAna' }).mensajes.length, 1);
+  A.ok(S.post({ secreto: SECRETO, payload: { id: 'inf1', obraName: 'x', ayudante: 'y', mensajeGeneral: 'dice "seg_ver" en el texto' } }).ok); const l = S.ctx.__locks; S.prop(CLAVE.ana, 'ver'); A.equal(S.ctx.__locks, l);
+});

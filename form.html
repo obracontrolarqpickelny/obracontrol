@@ -196,6 +196,7 @@ details.mas>div{padding-top:8px}
   <!-- Navegación: tres botones grandes -->
   <div class="nav3">
     <button class="tab" id="tab-obra" onclick="showTab('obra')" style="display:none"><span class="nav-ico">🏠</span>Mi obra<span class="tab-count" id="count-obra" style="display:none;background:var(--green)"></span></button>
+    <button class="tab" id="tab-seg" onclick="abrirSeguimiento()" style="display:none"><span class="nav-ico">🏗️</span>Seguimiento de obra</button>
     <button class="tab" id="tab-bdj" onclick="showTab('bdj')"><span class="nav-ico">📥</span>Recibido<span class="tab-count" id="count-bdj" style="display:none"></span></button>
     <button class="tab active" id="tab-cargar" onclick="showTab('cargar')"><span class="nav-ico">➕</span>Cargar<span class="tab-count" id="count-cargar" style="display:none;background:var(--green)"></span></button>
     <button class="tab" id="tab-hist" onclick="showTab('hist')"><span class="nav-ico">📋</span>Historial<span class="tab-count" id="count-hist" style="display:none"></span></button>
@@ -416,6 +417,19 @@ var API_SEC=P.get('sec')||'';
 // Mantiene los datos del servidor al navegar entre formulario y carpeta
 function _apiParams(){
   return (API_URL?'&api='+encodeURIComponent(API_URL):'')+(API_SEC?'&sec='+encodeURIComponent(API_SEC):'');
+}
+
+// Seguimiento de obra: clave propia del propietario. Llega en el link después de #
+// y queda en este teléfono; no se manda con los informes.
+var _SEG_KEY='oc_seg_'+(TOKEN||'anon'),SEG_CLAVE='';
+try{
+  var _sg=/[#&]sg=([\w-]{32,})/.exec(location.hash);
+  if(_sg&&TOKEN){localStorage.setItem(_SEG_KEY,_sg[1]);history.replaceState(null,'',location.pathname+location.search);}
+  SEG_CLAVE=localStorage.getItem(_SEG_KEY)||(_sg?_sg[1]:'');
+}catch(_){}
+function abrirSeguimiento(){
+  try{sessionStorage.setItem('seg_prop',JSON.stringify({clave:SEG_CLAVE,api:API_URL,obra:OBRA_ID,volver:location.search}));}catch(_){}
+  location.href='seguimiento.html?obra='+encodeURIComponent(OBRA_ID);
 }
 
 var MSGS_RAW=P.get('msgs')||'';
@@ -894,6 +908,7 @@ function showFormScreen(){
   _restaurarInboxLocal();
   if(INBOX_MSGS.length)_guardarInboxLocal();
   _actualizarBadgeBandeja();
+  try{_moActualizarTab();}catch(_){}
   if(_moDatos())showTab('obra');
   _tocoTab=false;
   _traerBandejaServidor();
@@ -1119,6 +1134,7 @@ function _moPintar(){
   }
 }
 function _moActualizarTab(){
+  var _seg=!_moPrev&&!!(SEG_CLAVE||_moDatos()),tsg=$('tab-seg');if(tsg)tsg.style.display=_seg?'':'none';
   var r=_moDatos(),tb=$('tab-obra'),nav=document.querySelector('.nav3');if(!tb)return;
   tb.style.display=r?'':'none';
   // El propietario: Mi obra · Charlas · Escribir (lo resuelto está en «Hechos»)
@@ -1139,7 +1155,7 @@ function _moActualizarTab(){
   if(eb)eb.style.display=prop?'':'none';
   var sbar=$('sendBar');if(sbar)sbar.style.display=prop?'none':'';
   var bv=$('ocBienv');if(bv&&prop&&bv.children[1])bv.children[1].innerHTML='En <strong>🏠 Mi obra</strong> ves el avance, los pagos y las fotos, y podés comentar cada cosa. En <strong>✏️ Escribir</strong> le contás algo al estudio, y en <strong>Charlas</strong> siguen la conversación.';
-  if(nav)nav.style.gridTemplateColumns='repeat('+(r?(prop?3:4):3)+',minmax(0,1fr))';
+  if(nav)nav.style.gridTemplateColumns='repeat('+((r?(prop?3:4):3)+(_seg?1:0))+',minmax(0,1fr))';
   var c=$('count-obra');if(c){var n=r?_moNuevos(r):0;c.style.display=n?'':'none';c.textContent=n;}
   if(currentTab==='obra')_moPintar();
 }

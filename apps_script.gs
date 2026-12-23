@@ -78,6 +78,14 @@ function _archivoPorNombre(carpeta, nombre) {
  * evita el preflight CORS, que Apps Script no sabe responder.
  */
 function doPost(e) {
+  // Seguimiento de obra: el propietario solo lee, no hace falta esperar turno
+  try {
+    var crudo = (e && e.postData && e.postData.contents) || '';
+    if (crudo.length < 2000 && crudo.indexOf('"seg_') >= 0) {
+      var seg = JSON.parse(crudo);
+      if (String(seg.accion || '').indexOf('seg_') === 0) return _segPost(seg);
+    }
+  } catch (err) { return _json({ ok: false, error: 'No se pudo leer el seguimiento. Probá de nuevo.' }); }
   var lock = LockService.getScriptLock();
   try {
     lock.waitLock(30000);
@@ -1053,6 +1061,7 @@ function _syncPost(b) {
   var eq = _syncEquipo(b.eq);
   if (!eq) return _json({ ok: false, sinPermiso: true, error: 'Este equipo no está vinculado.' });
   if (b.accion === 'sync_escribir') return _syncEscribir(b, eq);
+  if (String(b.accion).indexOf('sync_seg_') === 0) { try { return _segEstudio(b); } catch (err) { return _json({ ok: false, error: String(err && err.message || err) }); } }
   if (b.accion === 'sync_foto') return _syncFoto(b);
   // Foto que se sacó y después se quitó: va a «Eliminado en la app» de su obra
   if (b.accion === 'sync_foto_elim') { b.modulo = 'eliminados'; b.carpetaId = ''; return _syncFoto(b); }
@@ -1084,6 +1093,7 @@ function _syncEscribir(b, eq) {
   // Drive no acepta reemplazar de una vez más de 10 MB: la app sigue por Google
   if (String(b.datos).length > 9.5 * 1024 * 1024) return _json({ ok: false, grande: true, error: 'Los datos superan lo que acepta el script.' });
   f.setContent(String(b.datos));
+  CacheService.getScriptCache().remove('seg_accesos'); // una baja corta el Seguimiento en el momento
   return _json({ ok: true, version: _syncVersion(f) });
 }
 
@@ -1335,4 +1345,239 @@ function _syncArchivarLogs() {
     }
     return 0;
   } finally { lock.releaseLock(); }
+}
+
+// ═══════════════════════════════════════════════════════════════
+//  SEGUIMIENTO DE OBRA (visor 3D, seguimiento.html)
+//  El propietario entra con una clave propia, que va en su link y es distinta de
+//  la clave de los informes (esa la tienen todos los links). La obra sale SIEMPRE
+//  de la clave: el id de obra que mande el teléfono solo se compara.
+//  La baja o el cambio de obra se leen de los datos de la app, no del link.
+//  Nada de esto se escribe en ObraControl_datos.json: en _SEGUIMIENTO queda, por
+//  obra, a qué visita o nota corresponde cada avance (vinculos) y lo publicado.
+// ═══════════════════════════════════════════════════════════════
+var SEG_TABLAS = {
+  visitas: { titulo: 'title', campos: { description: 'Descripción', observations: 'Observaciones' } },
+  notas: { titulo: 'titulo', campos: { texto: 'Texto' } }
+};
+var SEG_TOPE_FOTO = 12 * 1024 * 1024;
+var SEG_TOPE_MODELO = 8 * 1024 * 1024;
+
+function _segCarpeta() { return _carpeta(_raiz(), '_SEGUIMIENTO'); }
+function _segNo() { return _json({ ok: false, sinAcceso: true, error: 'Este acceso no está habilitado.' }); }
+function _segId(pid) { return String(pid || '').replace(/[^\w-]/g, ''); }
+
+/** Propietarios activos con clave: { huella: idDeObra }. */
+function _segAccesos() {
+  var c = CacheService.getScriptCache(), v = c.get('seg_accesos');
+  if (v === null) {
+    var d = _dotDatos(), obras = {}, m = {};
+    (d.projects || []).forEach(function (p) { if (p && p.id) obras[p.id] = 1; });
+    (d.colaboradores || []).forEach(function (co) {
+      if (!co || co.deletedAt || co.estado === 'revocado' || !obras[co.projectId]) return;
+      if (!/^(cliente|propietario)$/i.test(String(co.role || '').trim())) return;
+      if (String(co.segClave || '').length < 32) return;
+      m[_syncHuella(co.segClave)] = co.projectId;
+    });
+    v = JSON.stringify(m);
+    c.put('seg_accesos', v, 30);
+  }
+  return JSON.parse(v);
+}
+function _segObraDe(clave) {
+  clave = String(clave || '');
+  if (clave.length < 32 || clave.length > 200) return null;
+  var m = _segAccesos(), h = _syncHuella(clave);
+  return Object.prototype.hasOwnProperty.call(m, h) ? m[h] : null;
+}
+
+function _segEstado(pid) {
+  var f = _archivoPorNombre(_segCarpeta(), 'estado_' + _segId(pid) + '.json'), s = null;
+  if (f) s = _dotLeerJSON(f);
+  s = s || { v: 1, pid: pid };
+  s.modelo = s.modelo || {}; s.vinculos = s.vinculos || {}; s.publicados = s.publicados || {};
+  return s;
+}
+function _segGuardar(pid, s) {
+  var c = _segCarpeta(), n = 'estado_' + _segId(pid) + '.json', f = _archivoPorNombre(c, n), t = JSON.stringify(s);
+  if (f) f.setContent(t); else c.createFile(Utilities.newBlob(t, 'application/json', n));
+}
+function _segPaquete(pid, m) {
+  if (!m || !m.archivo) return null;
+  var f = _archivoPorNombre(_segCarpeta(), m.archivo);
+  return f ? _dotLeerJSON(f) : null;
+}
+
+/** Lo que ve el propietario. Se arma campo por campo: nunca sale el registro entero. */
+function _segPublico(pid) {
+  var s = _segEstado(pid), paq = _segPaquete(pid, s.modelo.publicado);
+  if (!paq) return { ok: true, publicado: false };
+  var av = Object.keys(s.publicados).map(function (k) {
+    var a = s.publicados[k];
+    return {
+      id: a.id, fecha: a.fecha, publicado: a.publicado, titulo: a.titulo, texto: a.texto, vinculos: a.vinculos,
+      fotos: (a.fotos || []).map(function (x) { return { fid: x.fid, titulo: x.titulo }; })
+    };
+  }).sort(function (a, b) { return a.fecha === b.fecha ? (a.publicado < b.publicado ? -1 : 1) : (a.fecha < b.fecha ? -1 : 1); });
+  return { ok: true, publicado: true, actualizado: s.actualizado || s.modelo.publicado.fecha, paquete: paq, avances: av };
+}
+
+/** Propietario. No toma el lock: solo lee. */
+function _segPost(b) {
+  var pid = _segObraDe(b.clave);
+  if (!pid || (b.obra && String(b.obra) !== String(pid))) return _segNo();
+  if (b.accion === 'seg_ver') return _json(_segPublico(pid));
+  if (b.accion === 'seg_foto') {
+    var s = _segEstado(pid), fid = String(b.foto || ''), hay = null;
+    if (s.modelo.publicado) Object.keys(s.publicados).forEach(function (k) {
+      (s.publicados[k].fotos || []).forEach(function (x) { if (x.fid === fid) hay = x; });
+    });
+    if (!hay) return _segNo();
+    return _segFotoB64(hay.driveId);
+  }
+  return _json({ ok: false, error: 'Acción desconocida.' });
+}
+function _segFotoB64(driveId) {
+  var f = DriveApp.getFileById(driveId);
+  if (f.isTrashed()) return _json({ ok: false, error: 'La foto ya no está.' });
+  var bl = f.getBlob(), mime = String(bl.getContentType() || ''), by = bl.getBytes();
+  if (!/^image\/(jpeg|png|webp|gif)$/.test(mime)) return _json({ ok: false, error: 'No es una foto.' });
+  if (by.length > SEG_TOPE_FOTO) return _json({ ok: false, error: 'La foto es muy pesada.' });
+  return _json({ ok: true, mime: mime, b64: Utilities.base64Encode(by) });
+}
+
+// ─── Estudio (equipos vinculados) ─────────────────────────────────
+function _segDriveId(ph) {
+  if (!ph || typeof ph !== 'object') ph = { url: ph };
+  if (ph.driveId) return String(ph.driveId);
+  var m = /[?&]id=([\w-]{10,})|\/d\/([\w-]{10,})/.exec(String(ph.url || ''));
+  return m ? (m[1] || m[2]) : '';
+}
+function _segFid(pid, did) { return _syncHuella(pid + '|' + did).slice(0, 24); }
+function _segFotosDe(pid, r) {
+  return (r.photos || []).filter(function (x) { return x && !x.deletedAt; }).map(function (x) {
+    var did = _segDriveId(x);
+    return { fid: did ? _segFid(pid, did) : '', driveId: did, titulo: String(x.caption || '') };
+  });
+}
+function _segPersonal(t, r) { return t === 'notas' && (r.tipo === 'personal' || /Diario personal$/.test(String(r.cuaderno || ''))); }
+function _segFecha(r) { return String(r.fecha || r.date || '').slice(0, 10); }
+/** El registro, si existe, es de esa obra y se puede publicar. */
+function _segRegistro(d, pid, t, id) {
+  if (!Object.prototype.hasOwnProperty.call(SEG_TABLAS, t)) return null;
+  return (d[t] || []).filter(function (r) { return r && r.id === id && r.projectId === pid && !r.deletedAt && !_segPersonal(t, r); })[0] || null;
+}
+function _segTieneMonto(t) {
+  return /(\$|u\$s|\b(?:usd|ars)\b)\s*\d|\d[\d.,]*\s*(?:mil(?:lones|l[oó]n)?\s+(?:de\s+)?)?(?:pesos|d[oó]lares|usd|ars)\b/i.test(String(t || ''));
+}
+/** Saca del paquete lo interno, venga como venga. */
+function _segLimpiar(x) {
+  if (Array.isArray(x)) return x.map(_segLimpiar);
+  if (!x || typeof x !== 'object') return x;
+  var o = {};
+  Object.keys(x).forEach(function (k) { if (['fuente', 'nota', 'dwg', 'interno', 'driveId'].indexOf(k) < 0) o[k] = _segLimpiar(x[k]); });
+  return o;
+}
+
+function _segEstudio(b) {
+  var d = _dotDatos(), pid = String(b.pid || '');
+  var obra = (d.projects || []).filter(function (p) { return p && p.id === pid; })[0];
+  if (!obra) return _json({ ok: false, sinObra: true, error: 'Esa obra todavía no llegó al servidor. Volvé a Obra Control y esperá a que diga «Sincronizado».' });
+  var s = _segEstado(pid), t = String(b.tbl || ''), id = String(b.id || ''), clave = t + ':' + id, a = b.accion, ahora = _dotAhora();
+  var r = id ? _segRegistro(d, pid, t, id) : null;
+
+  if (a === 'sync_seg_ver') {
+    var regs = [];
+    Object.keys(SEG_TABLAS).forEach(function (tb) {
+      (d[tb] || []).forEach(function (x) {
+        if (!x || !_segRegistro(d, pid, tb, x.id)) return;
+        var def = SEG_TABLAS[tb], k = tb + ':' + x.id, pub = s.publicados[k];
+        regs.push({
+          tbl: tb, id: x.id, fecha: _segFecha(x), titulo: String(x[def.titulo] || ''),
+          campos: Object.keys(def.campos).filter(function (c) { return x[c]; }).map(function (c) { return { c: c, n: def.campos[c], t: String(x[c]) }; }),
+          fotos: _segFotosDe(pid, x).map(function (f) { return { fid: f.fid, titulo: f.titulo }; }),
+          vinculo: s.vinculos[k] || null, publicado: pub ? pub.publicado : '',
+          cambio: !!(pub && (pub.base !== String(x.updatedAt || '') || pub.vinc !== JSON.stringify(s.vinculos[k] || null)))
+        });
+      });
+    });
+    regs.sort(function (x, y) { return x.fecha < y.fecha ? 1 : -1; });
+    var huerfanos = Object.keys(s.publicados).filter(function (k) { return !regs.some(function (x) { return x.tbl + ':' + x.id === k; }); })
+      .map(function (k) { return { clave: k, titulo: s.publicados[k].titulo, fecha: s.publicados[k].fecha }; });
+    var m = s.modelo.borrador || s.modelo.publicado;
+    return _json({
+      ok: true, obra: { id: pid, nombre: obra.name || '' }, modelo: s.modelo, paquete: _segPaquete(pid, m),
+      registros: regs, huerfanos: huerfanos, vista: _segPublico(pid)
+    });
+  }
+  if (a === 'sync_seg_foto') {
+    var ft = r ? _segFotosDe(pid, r).filter(function (x) { return x.fid && x.fid === b.foto; })[0] : null;
+    if (!ft) Object.keys(s.publicados).forEach(function (k) { (s.publicados[k].fotos || []).forEach(function (x) { if (x.fid === b.foto) ft = x; }); });
+    return ft ? _segFotoB64(ft.driveId) : _json({ ok: false, error: 'No encuentro esa foto.' });
+  }
+  if (a === 'sync_seg_modelo') {
+    var p = b.paquete || {}, mo = p.modelo;
+    if (p.formato !== 'seguimiento-obra/1' || !mo || !Array.isArray(mo.elementos) || !mo.elementos.length || !Array.isArray(p.etapas)) return _json({ ok: false, error: 'Ese archivo no es un modelo de Seguimiento de obra.' });
+    if (p.obraId && p.obraId !== pid) return _json({ ok: false, error: 'Ese modelo es de otra obra.' });
+    if (mo.elementos.some(function (e) { return !e || !e.id; })) return _json({ ok: false, error: 'Al modelo le faltan los identificadores de los elementos.' });
+    var limpio = { formato: p.formato };
+    ['nombre', 'rol', 'inicio', 'estado', 'etapas', 'glosario', 'guia', 'estimado', 'terminada', 'modelo'].forEach(function (k) { if (p[k] !== undefined) limpio[k] = _segLimpiar(p[k]); });
+    var txt = JSON.stringify(limpio);
+    if (txt.length > SEG_TOPE_MODELO) return _json({ ok: false, error: 'El modelo es muy pesado.' });
+    var nombre = 'modelo_' + _segId(pid) + '_' + Date.now().toString(36) + Utilities.getUuid().slice(0, 4) + '.json';
+    _segCarpeta().createFile(Utilities.newBlob(txt, 'application/json', nombre));
+    s.modelo.borrador = { archivo: nombre, fecha: ahora };
+    _segGuardar(pid, s);
+    return _json({ ok: true });
+  }
+  if (a === 'sync_seg_modelo_publicar') {
+    if (!s.modelo.borrador) return _json({ ok: false, error: 'No hay un modelo nuevo para publicar.' });
+    s.modelo.publicado = s.modelo.borrador; delete s.modelo.borrador;
+    s.actualizado = ahora; _segGuardar(pid, s);
+    return _json({ ok: true });
+  }
+  if (a === 'sync_seg_modelo_ocultar') {
+    if (s.modelo.publicado && !s.modelo.borrador) s.modelo.borrador = s.modelo.publicado;
+    delete s.modelo.publicado; _segGuardar(pid, s);
+    return _json({ ok: true });
+  }
+  if (a === 'sync_seg_despublicar') {
+    delete s.publicados[String(b.clave || clave)];
+    s.actualizado = ahora; _segGuardar(pid, s);
+    return _json({ ok: true });
+  }
+  if (!r) return _json({ ok: false, error: 'No encuentro ese registro en esta obra. Si es nuevo, esperá a que Obra Control diga «Sincronizado».' });
+
+  if (a === 'sync_seg_vinculo') {
+    var v = b.vinculo || {}, def2 = SEG_TABLAS[t], fids = _segFotosDe(pid, r).map(function (x) { return x.fid; });
+    s.vinculos[clave] = {
+      vinculos: (v.vinculos || []).filter(function (x) { return x && x.id && (x.t === 'sector' || x.t === 'elemento'); }).slice(0, 300)
+        .map(function (x) { return { t: x.t, id: String(x.id), estado: x.estado === 'terminado' ? 'terminado' : 'curso' }; }),
+      campos: (v.campos || []).filter(function (c) { return Object.prototype.hasOwnProperty.call(def2.campos, c); }),
+      fotos: (v.fotos || []).filter(function (x) { return x && fids.indexOf(x) >= 0; }), actualizado: ahora
+    };
+    _segGuardar(pid, s);
+    return _json({ ok: true });
+  }
+  if (a === 'sync_seg_publicar') {
+    var vi = s.vinculos[clave], paq = _segPaquete(pid, s.modelo.publicado);
+    if (!paq) return _json({ ok: false, error: 'Primero publicá el modelo 3D.' });
+    if (!vi) return _json({ ok: false, error: 'Primero guardá el borrador del avance.' });
+    var ids = {}; paq.modelo.elementos.forEach(function (e) { ids['elemento:' + e.id] = 1; });
+    (paq.modelo.ambientes || []).forEach(function (e) { ids['sector:' + e.nombre] = 1; });
+    if (vi.vinculos.some(function (x) { return !ids[x.t + ':' + x.id]; })) return _json({ ok: false, error: 'Hay elementos vinculados que no están en el modelo publicado. Publicá el modelo nuevo o quitalos.' });
+    if (!vi.vinculos.length) return _json({ ok: false, error: 'Vinculá al menos un sector o elemento del modelo.' });
+    var titulo = String(r[SEG_TABLAS[t].titulo] || 'Avance de obra');
+    var texto = vi.campos.map(function (c) { return String(r[c] || ''); }).filter(Boolean).join('\n\n');
+    var fotos = _segFotosDe(pid, r).filter(function (x) { return x.fid && vi.fotos.indexOf(x.fid) >= 0; });
+    if ([titulo, texto].concat(fotos.map(function (x) { return x.titulo; })).some(_segTieneMonto)) return _json({ ok: false, monto: true, error: 'No se publicó: el título, el texto o el pie de una foto tiene un monto. Sacalo del registro o no incluyas ese texto.' });
+    // Misma clave = mismo avance: volver a publicar lo reemplaza, no lo repite
+    s.publicados[clave] = {
+      id: _syncHuella(pid + '|' + clave).slice(0, 12), fecha: _segFecha(r), publicado: ahora, titulo: titulo, texto: texto,
+      vinculos: vi.vinculos, fotos: fotos, base: String(r.updatedAt || ''), vinc: JSON.stringify(vi)
+    };
+    s.actualizado = ahora; _segGuardar(pid, s);
+    return _json({ ok: true });
+  }
+  return _json({ ok: false, error: 'Acción desconocida.' });
 }

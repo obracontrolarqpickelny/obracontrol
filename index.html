@@ -3081,6 +3081,7 @@ async function loadAll(){
     const obraParam=params.get('obra');
     if(projParam&&D.projects&&D.projects.find(p=>p.id===projParam)){
       if(S.proj!==projParam){S.proj=projParam;S.mod='dashboard';}
+      _segVuelta(projParam);
     }else if(obraParam&&D.projects){
       // Vuelta desde ObraGestion cuando no viaja el id: se resuelve por nombre
       const nm=String(obraParam).trim().toLowerCase();
@@ -3123,6 +3124,7 @@ function load(){
     const obraParam=params.get('obra');
     if(projParam&&D.projects&&D.projects.find(p=>p.id===projParam)){
       if(S.proj!==projParam){S.proj=projParam;S.mod='dashboard';}
+      _segVuelta(projParam);
     }else if(obraParam&&D.projects){
       // Vuelta desde ObraGestion cuando no viaja el id: se resuelve por nombre
       const nm=String(obraParam).trim().toLowerCase();
@@ -5668,7 +5670,7 @@ function _hoyHtml(){
   if(n>MAX)h+='<button onclick="S.hoyTodo=!S.hoyTodo;saveUIState();render()" style="width:100%;margin-top:6px;border:none;background:var(--gray-ll);border-radius:9px;padding:8px;font-size:13px;font-weight:800;color:var(--text2);cursor:pointer">'+(S.hoyTodo?'Ver menos':'Ver todo ('+n+')')+'</button>';
   return h+'</div>';
 }
-function renderProjects(){const pjs=D.projects.filter(p=>!p.cerrada);const _cerr=D.projects.filter(p=>p.cerrada);let h='';if(!pjs.length){h=`<div class="empty">${I.building}<div style="font-size:14px;margin:16px 0">${_cerr.length?'No hay obras activas':'No hay obras'}</div><button class="btn btn-p" onclick="openM('newProjM')">${I.plus} Crear obra</button></div>`;}else{h=pjs.map(p=>{const v=D.visitas.filter(x=>x.projectId===p.id);const t=D.tareas.filter(x=>x.projectId===p.id);const pe=t.filter(x=>x.status!=='completada'&&x.status!=='cancelada').length;return `<div class="card card-click" onclick="S.proj='${p.id}';S.mod='dashboard';S.visitaDetail=null;S.matDetail=null;render();"><div class="flex justify-between items-center mb-6"><div class="fw7" style="font-size:15px">${p.name}</div>${colBadge(p.status,SC[p.status]||'#94a3b8',true)}</div><div class="flex gap-8 ts tc3 mb-8 wrap">${p.client?`<span>${I.user} ${p.client}</span>`:''}${p.location?`<span>${I.pin} ${p.location}</span>`:''}</div><div class="txxs tc3" style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px 8px;align-items:center"><span>${v.length} visitas</span><span>${t.length} tareas</span><span style="color:${pe?'var(--pri)':'var(--gray-l)'}">${pe} pend</span>${_chipsInicioObra(p.id)}<a href="https://obracontrolarqpickelny.github.io/obracontrol/obragestion_proasistente.html?obra=${encodeURIComponent(p.name)}&proj=${encodeURIComponent(p.id)}" target="_blank" onclick="event.stopPropagation()" style="justify-self:end;font-size:10px;color:#d97706;text-decoration:none;padding:2px 8px;border:1px solid #d9770644;border-radius:4px;background:#d977060d;font-weight:600;white-space:nowrap">🔗 ObraGestión ↗</a></div>${_avInicio(p)}</div>`;}).join('');}h+=_seccionObrasCerradas(_cerr);app.innerHTML=`<div style="min-height:100vh;padding:16px;background:var(--bg)"><div style="max-width:600px;margin:0 auto"><div class="flex items-center justify-between mb-16" style="padding-top:16px"><div class="flex items-center gap-12"><div style="width:46px;height:46px;border-radius:14px;background:linear-gradient(135deg,#D97706,#F59E0B);display:flex;align-items:center;justify-content:center;color:#fff;box-shadow:0 4px 14px #D9770630">${I.building}</div><div><div style="font-size:22px;font-weight:800">ObraControl</div><div class="ts tc3">Hola, ${D.user?.name||''}</div></div></div><div style="display:flex;gap:4px;align-items:center">${_syncDotHTML()}<button class="tbtn" onclick="showDrivePanel()" style="color:${SYNC.method?"var(--green)":"var(--pri)"}" title="Sincronización Drive">${I.cloud}</button><button class="tbtn" onclick="D.user=null;sv();render();" style="color:var(--gray-l)">${I.out}</button></div></div>${_hoyHtml()}<div class="flex justify-between items-center mb-12"><h2 style="font-size:16px;font-weight:700">Mis Obras</h2><div style="display:flex;gap:6px"><button class="btn btn-sec btn-s" onclick="document.getElementById('abrirObraF').click()" title="Abrir una obra desde su archivo de respaldo">📂 Abrir archivo</button><button class="btn btn-p btn-s" onclick="openM('newProjM')">${I.plus} Nueva</button></div><input type="file" id="abrirObraF" style="display:none" onchange="abrirArchivoObra(this)"></div>${h}</div></div><div class="mo" id="newProjM"><div class="mo-c"><div class="mo-h"><h3>Nueva Obra</h3><button class="tbtn" onclick="closeM('newProjM')">${I.x}</button></div><div class="fg"><label class="fl">Nombre *</label><input class="fi" id="pN" placeholder="Ej: Casa Gomez"></div><div class="fg"><label class="fl">Cliente</label><input class="fi" id="pCl"></div><div class="fg"><label class="fl">Ubicacion</label><input class="fi" id="pLoc"></div><div class="fr"><div class="fg"><label class="fl">Director</label><input class="fi" id="pDir"></div><div class="fg"><label class="fl">Capataz</label><input class="fi" id="pCap"></div></div><div class="fr"><div class="fg"><label class="fl">Inicio</label><input class="fi" id="pSt" type="date" value="${td()}"></div><div class="fg"><label class="fl">Fin</label><input class="fi" id="pEn" type="date"></div></div><div class="fg"><label class="fl">Estado</label><select class="fs" id="pSta"><option>En curso</option><option>Pausada</option><option>Finalizada</option><option>Por iniciar</option></select></div><button class="btn btn-p btn-w mt-8" onclick="createProj()">Crear Obra</button></div></div>`;}
+function renderProjects(){const pjs=D.projects.filter(p=>!p.cerrada);const _cerr=D.projects.filter(p=>p.cerrada);let h='';if(!pjs.length){h=`<div class="empty">${I.building}<div style="font-size:14px;margin:16px 0">${_cerr.length?'No hay obras activas':'No hay obras'}</div><button class="btn btn-p" onclick="openM('newProjM')">${I.plus} Crear obra</button></div>`;}else{h=pjs.map(p=>{const v=D.visitas.filter(x=>x.projectId===p.id);const t=D.tareas.filter(x=>x.projectId===p.id);const pe=t.filter(x=>x.status!=='completada'&&x.status!=='cancelada').length;return `<div class="card card-click" onclick="S.proj='${p.id}';S.mod='dashboard';S.visitaDetail=null;S.matDetail=null;render();"><div class="flex justify-between items-center mb-6"><div class="fw7" style="font-size:15px">${p.name}</div>${colBadge(p.status,SC[p.status]||'#94a3b8',true)}</div><div class="flex gap-8 ts tc3 mb-8 wrap">${p.client?`<span>${I.user} ${p.client}</span>`:''}${p.location?`<span>${I.pin} ${p.location}</span>`:''}</div><div class="txxs tc3" style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px 8px;align-items:center"><span>${v.length} visitas</span><span>${t.length} tareas</span><span style="color:${pe?'var(--pri)':'var(--gray-l)'}">${pe} pend</span>${_chipsInicioObra(p.id)}<a href="https://obracontrolarqpickelny.github.io/obracontrol/obragestion_proasistente.html?obra=${encodeURIComponent(p.name)}&proj=${encodeURIComponent(p.id)}" target="_blank" onclick="event.stopPropagation()" style="justify-self:end;font-size:10px;color:#d97706;text-decoration:none;padding:2px 8px;border:1px solid #d9770644;border-radius:4px;background:#d977060d;font-weight:600;white-space:nowrap">🔗 ObraGestión ↗</a><button onclick="event.stopPropagation();_segAbrir('${p.id}')" style="grid-column:3;justify-self:end;font-size:10px;color:#0f766e;padding:2px 8px;border:1px solid #0f766e44;border-radius:4px;background:#0f766e0d;font-weight:600;white-space:nowrap;cursor:pointer">🏠 Seguimiento 3D</button></div>${_avInicio(p)}</div>`;}).join('');}h+=_seccionObrasCerradas(_cerr);app.innerHTML=`<div style="min-height:100vh;padding:16px;background:var(--bg)"><div style="max-width:600px;margin:0 auto"><div class="flex items-center justify-between mb-16" style="padding-top:16px"><div class="flex items-center gap-12"><div style="width:46px;height:46px;border-radius:14px;background:linear-gradient(135deg,#D97706,#F59E0B);display:flex;align-items:center;justify-content:center;color:#fff;box-shadow:0 4px 14px #D9770630">${I.building}</div><div><div style="font-size:22px;font-weight:800">ObraControl</div><div class="ts tc3">Hola, ${D.user?.name||''}</div></div></div><div style="display:flex;gap:4px;align-items:center">${_syncDotHTML()}<button class="tbtn" onclick="showDrivePanel()" style="color:${SYNC.method?"var(--green)":"var(--pri)"}" title="Sincronización Drive">${I.cloud}</button><button class="tbtn" onclick="D.user=null;sv();render();" style="color:var(--gray-l)">${I.out}</button></div></div>${_hoyHtml()}<div class="flex justify-between items-center mb-12"><h2 style="font-size:16px;font-weight:700">Mis Obras</h2><div style="display:flex;gap:6px"><button class="btn btn-sec btn-s" onclick="document.getElementById('abrirObraF').click()" title="Abrir una obra desde su archivo de respaldo">📂 Abrir archivo</button><button class="btn btn-p btn-s" onclick="openM('newProjM')">${I.plus} Nueva</button></div><input type="file" id="abrirObraF" style="display:none" onchange="abrirArchivoObra(this)"></div>${h}</div></div><div class="mo" id="newProjM"><div class="mo-c"><div class="mo-h"><h3>Nueva Obra</h3><button class="tbtn" onclick="closeM('newProjM')">${I.x}</button></div><div class="fg"><label class="fl">Nombre *</label><input class="fi" id="pN" placeholder="Ej: Casa Gomez"></div><div class="fg"><label class="fl">Cliente</label><input class="fi" id="pCl"></div><div class="fg"><label class="fl">Ubicacion</label><input class="fi" id="pLoc"></div><div class="fr"><div class="fg"><label class="fl">Director</label><input class="fi" id="pDir"></div><div class="fg"><label class="fl">Capataz</label><input class="fi" id="pCap"></div></div><div class="fr"><div class="fg"><label class="fl">Inicio</label><input class="fi" id="pSt" type="date" value="${td()}"></div><div class="fg"><label class="fl">Fin</label><input class="fi" id="pEn" type="date"></div></div><div class="fg"><label class="fl">Estado</label><select class="fs" id="pSta"><option>En curso</option><option>Pausada</option><option>Finalizada</option><option>Por iniciar</option></select></div><button class="btn btn-p btn-w mt-8" onclick="createProj()">Crear Obra</button></div></div>`;}
 function createProj(){const n=$('pN').value.trim();if(!n){toast('Nombre obligatorio','var(--red)');return;}D.projects.push({id:uid(),name:n,client:$('pCl').value,location:$('pLoc').value,director:$('pDir').value,capataz:$('pCap').value,startDate:$('pSt').value,endDate:$('pEn').value,status:$('pSta').value,createdAt:td(),updatedAt:nw()});sv();S.proj=D.projects[D.projects.length-1].id;S.mod='dashboard';render();toast('Obra creada');}
 
 // ═══════ SHELL ═══════
@@ -6414,6 +6416,7 @@ function rDash(mc,p){
     <div class="card stat card-click" onclick="S.mod='colaboradores';render()"><div class="stico" style="background:#f0fdf4;color:var(--green)">${I.share}</div><div><div class="stval" style="color:var(--green)">${pf('colaboradores').length}</div><div class="stlbl">Colaboradores</div></div></div>
   </div>
   <button class="btn btn-s btn-w bt mb-8" style="--c:#D97706;justify-content:center" onclick="abrirInformeObra()">📄 Informe de obra (PDF)</button>
+  <button class="btn btn-s btn-w bt mb-8" style="--c:#0f766e;justify-content:center" onclick="_segAbrir('${p.id}')">🏠 Seguimiento de obra (3D)</button>
   <div class="g2 mb-12" style="gap:8px"><button class="btn btn-s btn-w bt" style="--c:var(--blue)" onclick="openM('newVisitaM')">${I.clip} + Visita</button><button class="btn btn-s btn-w bt" style="--c:#ca8a04" onclick="S.mod='notas';render();setTimeout(()=>abrirNota(),100)">${I.nota} + Nota</button></div>
   ${over>0?`<div class="alrt alrt-r mb-12 pointer" onclick="abrirTareaVencida()">${I.warn}<div class="flex-1"><div class="fw7 ts">${over} tarea${over>1?'s':''} vencida${over>1?'s':''}</div></div>${I.chev}</div>`:''}
   ${lastV?`<div class="card mb-12 card-click" onclick="_escudoToque();S.visitaDetail='${lastV.id}';S.mod='visitas';render();" style="border-left:3px solid var(--blue)"><div class="txxs tc3 mb-4">Ultima visita</div><div class="ts fw7">${lastV.title||'Sin titulo'}</div><div class="txxs tc3">${fmts(lastV.date)}</div></div>`:''}
@@ -6548,7 +6551,7 @@ function rVisitaDetail(mc,vid){
     ${v.description?`<div class="detail-section"><div class="detail-label">Descripcion</div><div class="ts" style="white-space:pre-wrap">${v.description}</div></div>`:''}
     ${v.observations?`<div class="detail-section"><div class="detail-label">Observaciones</div><div class="ts" style="color:var(--orange);white-space:pre-wrap">${v.observations}</div></div>`:''}
     ${v.photos&&v.photos.length?`<div class="detail-section"><div class="detail-label">Fotos (${v.photos.length})</div>${photoGrid(v.photos,'visitas',v.id)}</div>`:''}
-    <div class="flex gap-4 mt-8 wrap"><button class="btn btn-s btn-sec" onclick="$('addVP_${vid}').click()">${I.cam} Fotos</button><input type="file" accept="image/*" multiple id="addVP_${vid}" style="display:none" onchange="handleAddPhotos('${vid}',this)">${v.estado!=='finalizada'?`<button class="btn btn-ok btn-s" onclick="finalizeV('${vid}')">${I.check} Finalizar</button>`:`<button class="btn btn-sec btn-s" onclick="reopenV('${vid}')">Reabrir</button>`}</div>
+    <div class="flex gap-4 mt-8 wrap"><button class="btn btn-s btn-sec" onclick="$('addVP_${vid}').click()">${I.cam} Fotos</button><input type="file" accept="image/*" multiple id="addVP_${vid}" style="display:none" onchange="handleAddPhotos('${vid}',this)">${v.estado!=='finalizada'?`<button class="btn btn-ok btn-s" onclick="finalizeV('${vid}')">${I.check} Finalizar</button>`:`<button class="btn btn-sec btn-s" onclick="reopenV('${vid}')">Reabrir</button>`}<button class="btn btn-s bt" style="--c:#0f766e" title="Vincular esta visita con el modelo 3D y publicar el avance" onclick="_segAbrir('${v.projectId}','visitas','${vid}')">🏠 Seguimiento 3D</button></div>
   </div>
   ${v.archivos&&v.archivos.length?`<div class="card mb-12"><div class="ts fw7 mb-8">${I.file} Archivos adjuntos (${v.archivos.length})</div>${v.archivos.map((f,fi)=>`<div class="flex items-center gap-6" style="padding:6px 0;border-bottom:1px solid var(--gray-ll)"><span style="color:var(--slate);flex-shrink:0">${I.file}</span><div class="flex-1 ts fw6 trun" style="min-width:0">${f.name}</div><button class="btn btn-sec btn-s" onclick="event.stopPropagation();viewArchivo('visitas','${vid}','${f.id||''}')" style="flex-shrink:0">👁</button><button class="btn btn-sec btn-s" onclick="event.stopPropagation();delVisitaArchivo('${vid}',${fi})" style="color:var(--red);flex-shrink:0" title="Eliminar archivo">${I.trash}</button></div>`).join('')}</div>`:''}
   <!-- Linked entities -->
@@ -21409,7 +21412,7 @@ function shareFormColaborador(colId){
   if(!SYNC.archTel&&!SYNC.archEmail&&!(SYNC.apiUrl&&SYNC.apiSecret)){toast('Configurá el servidor (o tu WhatsApp) en Configuración → Informes de campo','var(--orange)',4000);return;}
   var p=D.projects.find(function(x){return x.id===S.proj;});
   var baseUrl=window.location.href.replace(/\/[^/]*(\?.*)?$/,'/form.html');
-  var formUrl=baseUrl+'?token='+encodeURIComponent(co.id)+'&obra='+encodeURIComponent(S.proj)+'&obraName='+encodeURIComponent(p&&p.name||'')+(SYNC.archTel?'&tel='+encodeURIComponent(SYNC.archTel):'')+(SYNC.archEmail?'&mail='+encodeURIComponent(SYNC.archEmail):'')+'&sw=1&se='+(SYNC.sendEmail?'1':'0')+_apiUrlParams();
+  var formUrl=baseUrl+'?token='+encodeURIComponent(co.id)+'&obra='+encodeURIComponent(S.proj)+'&obraName='+encodeURIComponent(p&&p.name||'')+(SYNC.archTel?'&tel='+encodeURIComponent(SYNC.archTel):'')+(SYNC.archEmail?'&mail='+encodeURIComponent(SYNC.archEmail):'')+'&sw=1&se='+(SYNC.sendEmail?'1':'0')+_apiUrlParams()+_segEnLink(co);
   var isAcept=co.estado==='aceptado'||co.estado==='activo';
   var msg=isAcept
     ?encodeURIComponent('📋 '+(co.name||'')+', recordatorio de informe — obra '+((p&&p.name)||'')+':\n'+formUrl)
@@ -21433,6 +21436,34 @@ function _bibliotecaParaColab(colabId,pid){
 // compartió). Lo privado 🔒 de Economía nunca viaja, aunque tenga el ojito.
 // El resumen viaja dentro de su bandeja como un mensaje especial ('_miObra'),
 // igual que la biblioteca: no hace falta cambiar el script de Google.
+// ═══════ 🏠 SEGUIMIENTO DE OBRA (visor 3D aparte, seguimiento.html) ═══════
+// Se abre en la misma ventana con el id de la obra y vuelve con ese id, igual que
+// ObraGestión: aunque la obra cambie de nombre se vuelve a la misma.
+async function _segAbrir(pid,tbl,id){
+  try{saveUIState();}catch(_){}
+  // Lo recién cargado tiene que haber llegado al servidor para poder vincularlo
+  if(GD._cambiosSinSubir&&_hayNube()&&navigator.onLine){
+    toast('Guardando antes de abrir…','var(--text2)',4000);
+    try{await Promise.race([saveToDrive(),new Promise(function(ok){setTimeout(ok,15000);})]);}catch(_){}
+  }
+  try{sessionStorage.setItem('seg_vuelta',JSON.stringify({pid:pid,mod:S.proj===pid?S.mod:'dashboard',vis:S.proj===pid?S.visitaDetail:null}));}catch(_){}
+  location.href='seguimiento.html?proj='+encodeURIComponent(pid)+(tbl?'&reg='+encodeURIComponent(tbl+':'+id):'');
+}
+// Al volver del visor: la misma pestaña y, si estaba abierta, la misma visita
+function _segVuelta(pid){
+  try{var v=JSON.parse(sessionStorage.getItem('seg_vuelta')||'null');sessionStorage.removeItem('seg_vuelta');
+    if(v&&v.pid===pid){S.mod=v.mod||'dashboard';S.visitaDetail=v.vis||null;}}catch(_){}
+}
+// Clave propia del propietario para el Seguimiento. Va en el link después de #, que
+// no viaja a GitHub, y el servidor la compara con la guardada acá.
+function _segEnLink(co){
+  if(!_esPropietario(co)||!SYNC.apiUrl||!SYNC.apiSecret)return '';
+  if(!co.segClave){
+    co.segClave=Array.from(crypto.getRandomValues(new Uint8Array(24))).map(function(b){return ('0'+b.toString(16)).slice(-2);}).join('');
+    co.updatedAt=nw();sv();
+  }
+  return '#sg='+co.segClave;
+}
 function _esPropietario(co){return !!(co&&/^(cliente|propietario)$/i.test(String(co.role||'').trim()));}
 function _propietariosObra(pid){return (D.colaboradores||[]).filter(function(c){return c.projectId===pid&&_esPropietario(c)&&c.estado!=='revocado';});}
 function _ojo(tbl,it){
@@ -21846,7 +21877,7 @@ function notificarColabWA(colabId,soloMsgs){
     }catch(_e){return m;}
   });
   var msgsParam=enrichedMsgs.length?'&msgs='+encodeURIComponent(btoa(unescape(encodeURIComponent(JSON.stringify(enrichedMsgs))))):'';
-  var url=baseUrl+'?token='+encodeURIComponent(co.id)+'&obra='+encodeURIComponent(S.proj)+'&obraName='+encodeURIComponent(p&&p.name||'')+'&colName='+encodeURIComponent(co.name||'')+(SYNC.archTel?'&tel='+encodeURIComponent(SYNC.archTel):'')+'&sw=1&se='+(SYNC.sendEmail?'1':'0')+_apiUrlParams()+msgsParam;
+  var url=baseUrl+'?token='+encodeURIComponent(co.id)+'&obra='+encodeURIComponent(S.proj)+'&obraName='+encodeURIComponent(p&&p.name||'')+'&colName='+encodeURIComponent(co.name||'')+(SYNC.archTel?'&tel='+encodeURIComponent(SYNC.archTel):'')+'&sw=1&se='+(SYNC.sendEmail?'1':'0')+_apiUrlParams()+msgsParam+_segEnLink(co);
   var _solo=null;
   if(soloMsgs&&soloMsgs.length){_solo={};soloMsgs.forEach(function(m){if(m)_solo[m.id||m]=1;});}
   var pendMsgs=_solo?msgs.filter(function(m){return _solo[m.id];}):msgs.filter(function(m){return m.estadoColab==='nuevo';});
@@ -22680,7 +22711,7 @@ function shareFormContextual(categoria,entidadId,titulo){
   var baseUrl=window.location.href.replace(/\/[^/]*(\?.*)?$/,'/form.html');
   window._sfcUrls=[];
   colabs.forEach(function(co){
-    var formUrl=baseUrl+'?token='+encodeURIComponent(co.id)+'&obra='+encodeURIComponent(S.proj)+'&obraName='+encodeURIComponent(p&&p.name||'')+(SYNC.archTel?'&tel='+encodeURIComponent(SYNC.archTel):'')+(SYNC.archEmail?'&mail='+encodeURIComponent(SYNC.archEmail):'')+'&sw=1&se='+(SYNC.sendEmail?'1':'0')+_apiUrlParams();
+    var formUrl=baseUrl+'?token='+encodeURIComponent(co.id)+'&obra='+encodeURIComponent(S.proj)+'&obraName='+encodeURIComponent(p&&p.name||'')+(SYNC.archTel?'&tel='+encodeURIComponent(SYNC.archTel):'')+(SYNC.archEmail?'&mail='+encodeURIComponent(SYNC.archEmail):'')+'&sw=1&se='+(SYNC.sendEmail?'1':'0')+_apiUrlParams()+_segEnLink(co);
     var msg='Hola '+(co.name||'')+', necesito que completes el informe de '+categoria+(titulo?' — '+titulo:'')+' en la obra '+((p&&p.name)||'')+':\n'+formUrl;
     window._sfcUrls.push('whatsapp://send?phone='+co.phone.replace(/[^0-9]/g,'')+'&text='+encodeURIComponent(msg));
   });

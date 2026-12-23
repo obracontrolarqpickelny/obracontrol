@@ -1,0 +1,932 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Seguimiento de obra</title>
+<meta name="robots" content="noindex"><meta name="referrer" content="no-referrer">
+<meta name="claude:search" content="Página de seguimiento de obra de un estudio de arquitectura para mostrarle al dueño de la casa cómo avanza su obra. Tiene portada, una tarjeta por obra y un parte de obra con un modelo 3D de la casa, el plano, las fotos ubicadas y una guía de la casa. Sobria, clara, con colores solo para marcar el avance por etapas.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Inter+Tight:wght@500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#f4f3f0,#15171a);--pan:light-dark(#ffffff,#1d2024);--ink:light-dark(#1e2226,#e7e5e1);--sub:light-dark(#5f656c,#a3a8ad);
+--lin:light-dark(#dcd9d3,#33373c);--nar:#e2741c;--narS:light-dark(#fbe9da,#3d2a1a);--gris:light-dark(#9aa0a6,#7c8389);--az:light-dark(#3b6ea5,#7fa8d6);
+--m3d:light-dark(#ecebe7,#202327)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Inter Tight",Inter,sans-serif;font-weight:600;line-height:1.1;margin:0}
+button{font:inherit;color:inherit}
+.btn{min-height:44px;padding:0 16px;border:1px solid var(--lin);background:var(--pan);border-radius:10px;font-weight:600;cursor:pointer}
+.btn:hover{border-color:var(--sub)}
+.btn.pri{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+:focus-visible{outline:2px solid var(--nar);outline-offset:2px}
+.term{border:0;background:none;padding:0;color:inherit;text-decoration:underline dotted var(--nar) 2px;text-underline-offset:3px;cursor:help;font:inherit}
+.vista{display:none}.vista.on{display:block}
+.band{padding-inline:max(5vw,16px);padding-block:clamp(24px,4vw,48px)}
+.logo{display:inline-block;background:#fff;border-radius:8px;padding:6px 10px;line-height:0}
+.logo img{height:44px;width:auto}
+/* portada */
+#inicio .band{max-width:1240px;margin:auto;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:32px;align-items:center;min-height:calc(100dvh - 40px)}
+#inicio h1{font-size:clamp(34px,5vw,52px);margin:18px 0 10px}
+#inicio .fecha{color:var(--sub);font-size:17px}
+#inicio .plano{background:var(--pan);border:1px solid var(--lin);border-radius:14px;padding:16px}
+#inicio .plano svg{width:100%;height:auto;display:block}
+@media(max-width:780px){#inicio .band{grid-template-columns:minmax(0,1fr);min-height:0}}
+/* obras */
+.cab{display:flex;align-items:center;gap:14px;flex-wrap:wrap;padding:12px max(5vw,16px);border-bottom:1px solid var(--lin);background:var(--pan)}
+.cab .tit{font-weight:600;flex:1}
+.grid{max-width:1240px;margin:auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,340px),1fr));gap:18px}
+.card{background:var(--pan);border:1px solid var(--lin);border-radius:14px;padding:18px;cursor:pointer;text-align:left;width:100%}
+.card:hover{border-color:var(--sub)}
+.card h2{font-size:24px;margin:6px 0}
+.card svg{width:100%;height:auto;margin:10px 0}
+.est{display:inline-block;font-size:13px;font-weight:600;padding:2px 10px;border-radius:99px;background:var(--narS);color:var(--ink)}
+.barra{height:8px;border-radius:9px;background:var(--lin);overflow:hidden;margin:8px 0}
+.barra i{display:block;height:100%;background:var(--nar)}
+.sub{color:var(--sub);font-size:14px}
+/* parte */
+#parte .cuerpo{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:0;height:calc(100dvh - 69px)}
+#parte .izq{display:flex;flex-direction:column;border-right:1px solid var(--lin);min-height:0}
+.tabs{display:flex;gap:4px;padding:8px;border-bottom:1px solid var(--lin);overflow-x:auto;background:var(--pan)}
+.tabs button{flex:none;min-height:40px;padding:0 14px;border:1px solid transparent;border-radius:9px;background:none;font-weight:600;color:var(--sub);cursor:pointer}
+.tabs button[aria-selected=true]{background:var(--narS);color:var(--ink);border-color:var(--lin)}
+.panel{flex:1;position:relative;min-height:0;overflow:auto}
+#p3d{overflow:hidden;background:var(--m3d)}
+#lienzo{position:absolute;inset:0}
+#lienzo canvas{display:block;width:100%!important;height:100%!important;touch-action:none}
+#marcas{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+.mk{position:absolute;transform:translate(-50%,-50%);pointer-events:auto;width:30px;height:30px;border-radius:50%;border:2px solid #fff;background:var(--nar);color:#fff;font-weight:700;font-size:14px;display:grid;place-items:center;box-shadow:0 1px 4px #0005;cursor:pointer;padding:0}
+.mk.sel{background:#1e2226;outline:3px solid var(--nar)}
+.amb{position:absolute;transform:translate(-50%,-50%);pointer-events:auto;font-size:13px;font-weight:600;background:color-mix(in srgb,var(--pan) 85%,transparent);border:1px solid var(--lin);border-radius:7px;padding:2px 7px;cursor:pointer;white-space:nowrap}
+.herr{position:absolute;left:10px;bottom:10px;right:10px;display:flex;gap:6px;flex-wrap:wrap;pointer-events:none}
+.herr .btn{pointer-events:auto;min-height:40px;font-size:14px;background:color-mix(in srgb,var(--pan) 92%,transparent)}
+.herr .btn[aria-pressed=true]{background:var(--narS)}
+.ley{position:absolute;right:10px;top:10px;background:color-mix(in srgb,var(--pan) 90%,transparent);border:1px solid var(--lin);border-radius:10px;padding:8px 10px;font-size:13px;display:grid;gap:4px}
+.ley span{display:flex;align-items:center;gap:6px}
+.sw{width:16px;height:12px;border-radius:3px;border:1px solid var(--sub);flex:none}
+.sw.n{background:var(--nar)}.sw.g{background:var(--gris)}.sw.r{background:repeating-linear-gradient(45deg,var(--sub) 0 2px,transparent 2px 5px)}.sw.t{background:transparent;border-style:dashed}.sw.c{background:var(--pan)}
+#fotoSobre{position:absolute;inset:0;pointer-events:none;display:none}
+#fotoSobre img{width:100%;height:100%;object-fit:contain}
+#mezcla{display:none;position:absolute;left:10px;right:10px;top:10px;background:var(--pan);border:1px solid var(--lin);border-radius:10px;padding:8px 12px;align-items:center;gap:10px}
+#mezcla input{flex:1;accent-color:var(--nar);height:30px}
+#pplano svg{width:100%;height:auto;display:block}
+#pplano,#pfotos,#pguia{padding:16px}
+.der{overflow:auto;padding:20px clamp(16px,3vw,32px) 40px}
+.der h1{font-size:clamp(26px,3vw,34px);margin:6px 0 8px}
+.der h3{font-size:18px;margin:26px 0 8px}
+.linea{display:flex;gap:10px;align-items:center;flex-wrap:wrap;background:var(--pan);border:1px solid var(--lin);border-radius:12px;padding:10px 12px;margin:12px 0}
+.linea b{font-weight:600}
+.its{list-style:none;padding:0;margin:0;display:grid;gap:6px}
+.its li .itb{display:flex;gap:10px;align-items:flex-start;width:100%;text-align:left;background:var(--pan);border:1px solid var(--lin);border-radius:10px;padding:9px 11px;cursor:pointer;min-height:44px}
+.its li .itb:hover,.its li .itb:focus-visible{border-color:var(--sub)}
+.its .n{flex:none;width:26px;height:26px;border-radius:50%;background:var(--nar);color:#fff;font-weight:700;font-size:13px;display:grid;place-items:center}
+.its .n.x{background:var(--sub)}
+.vac{color:var(--sub);font-style:italic}
+.et{list-style:none;padding:0;margin:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:6px}
+.et li{display:flex;gap:8px;align-items:center;font-size:14px;padding:6px 8px;border:1px solid var(--lin);border-radius:8px;background:var(--pan)}
+.et li button{border:0;background:none;padding:0;cursor:pointer;text-align:left;font:inherit}
+.estim{background:var(--pan);border:1px solid var(--lin);border-radius:12px;padding:6px 14px;margin-top:24px}
+.estim summary{font-weight:600;min-height:40px;display:flex;align-items:center;cursor:pointer}
+.estim li{margin:4px 0;font-size:15px}
+.acc{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+.fotos{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:10px}
+.foto{border:1px solid var(--lin);border-radius:10px;overflow:hidden;background:var(--pan)}
+.foto img{width:100%;aspect-ratio:4/3;object-fit:cover;display:block}
+.foto p{margin:6px 8px;font-size:14px}
+.aviso{font-size:13px;color:var(--sub)}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;padding:7px 8px;border-bottom:1px solid var(--lin)}
+th{font-weight:600;color:var(--sub);font-size:13px}
+td button{border:0;background:none;padding:0;font:inherit;font-weight:600;cursor:pointer;color:inherit;text-decoration:underline dotted var(--sub)}
+.guia h3{margin:22px 0 8px;font-size:18px}
+.tap{display:grid;gap:8px}
+.tap>div{background:var(--pan);border:1px solid var(--lin);border-radius:10px;padding:10px 12px}
+.tap b{display:block}
+dialog{border:1px solid var(--lin);border-radius:14px;background:var(--pan);color:var(--ink);max-width:min(420px,92vw);padding:18px 20px}
+dialog::backdrop{background:#0006}
+dialog h3{margin:0 0 6px;font-size:20px}
+.pie{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:14px max(5vw,16px);border-top:1px solid var(--lin);font-size:13px;color:var(--sub)}
+#toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;font-weight:600;display:none;z-index:9}
+.cargando{position:absolute;inset:0;display:grid;place-items:center;color:var(--sub)}
+@media(max-width:860px){
+ #parte .cuerpo{display:block;height:auto}
+ #parte .izq{border-right:0;border-bottom:1px solid var(--lin)}
+ #parte .panel{height:62vh;flex:none}
+ #pplano,#pfotos,#pguia{height:auto!important;min-height:40vh}
+ .ley{font-size:12px;padding:6px 8px}
+}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+/* ---- vista conectada con Obra Control (extra.css) ---- */
+#segMsg{position:fixed;inset:0;z-index:20;background:var(--bg);display:grid;place-items:center;padding:24px;text-align:center}
+#segMsg[hidden]{display:none}
+#segMsg>div{max-width:420px;display:grid;gap:14px;justify-items:center}
+#segMsg h1{font-size:26px}
+#segMsg p{margin:0;color:var(--sub)}
+.cab #segFecha{font-size:14px;color:var(--sub)}
+.foto img[data-fid]{background:var(--lin)}
+#volver{order:-1}
+#parte .cuerpo{height:calc(100dvh - 81px)}
+@media(max-width:860px){
+ .cab{padding:8px 12px;gap:8px}.cab .logo{display:none}.cab .tit{flex:1 1 40%}
+ .cab #segFecha{flex-basis:100%;order:5}
+ #selParte{flex:1 1 55%}.cab .btn{padding:0 10px;font-size:14px;min-height:40px}
+ .segder{overflow:visible}.herr .btn{padding:0 10px}
+ #parte .cuerpo{height:auto}
+ #parte .panel{height:52vh}
+}
+/* panel del estudio */
+#seg{border-bottom:1px solid var(--lin);background:var(--pan);padding:12px max(5vw,16px);display:grid;gap:10px;font-size:15px}
+#seg .fila{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+#seg select{max-width:100%;padding:0 10px}
+#seg .caja{border:1px solid var(--lin);border-radius:10px;padding:10px 12px;display:grid;gap:8px}
+#seg label.op{display:flex;gap:10px;align-items:flex-start;cursor:pointer;min-height:32px}
+#seg label.op input{width:20px;height:20px;flex:none;accent-color:var(--nar);margin:2px 0}
+#seg .txt{white-space:pre-line;color:var(--sub);font-size:14px;max-height:120px;overflow:auto}
+#seg .vf{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:8px}
+#seg .vf label{border:1px solid var(--lin);border-radius:8px;padding:6px;font-size:13px;display:grid;gap:4px;cursor:pointer}
+#seg .vf img{width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:6px;background:var(--lin)}
+#seg .vin{display:flex;gap:8px;align-items:center;flex-wrap:wrap;border-bottom:1px solid var(--lin);padding:4px 0}
+#seg .vin b{flex:1 1 140px;font-weight:600}
+#seg .btn{min-height:40px;font-size:14px}
+#seg .aten{background:var(--narS);border-radius:8px;padding:8px 10px}
+#seg .detalle{display:grid;gap:10px}
+.segder{overflow:auto;min-height:0}.segder .der{overflow:visible}
+#seg{padding:12px clamp(12px,2vw,24px)}
+</style>
+</head>
+<body>
+
+<section id="inicio" class="vista">
+ <div class="band">
+  <div>
+   <span class="logo"><img id="logoA" alt="Federico Pickelny Arquitecto"></span>
+   <h1>Seguimiento de obra</h1>
+   <p class="fecha" id="hoy"></p>
+   <p id="intro" style="max-width:34em"></p>
+   <div class="acc"><button class="btn pri" id="irObras">Ver las obras</button></div>
+  </div>
+  <figure class="plano" style="margin:0">
+   <div id="planoPortada"></div>
+   <figcaption class="sub" id="pieplano" style="margin-top:8px"></figcaption>
+  </figure>
+ </div>
+</section>
+
+<section id="obras" class="vista">
+ <div class="cab"><span class="logo"><img class="logoB" alt="Federico Pickelny Arquitecto"></span><span class="tit">Obras</span><button class="btn" data-ir="inicio">Portada</button></div>
+ <div class="band"><div class="grid" id="tarjetas"></div></div>
+</section>
+
+<section id="parte" class="vista">
+ <div class="cab">
+  <span class="logo"><img class="logoB" alt="Federico Pickelny Arquitecto"></span>
+  <span class="tit" id="cabObra"></span>
+  <label class="sub" for="selParte" style="position:absolute;left:-9999px">Parte</label>
+  <select id="selParte" class="btn" style="padding:0 10px"></select>
+  <button class="btn" id="verAvance">Ver avance</button>
+  <button class="btn" id="volver">Obras</button>
+ </div>
+ <div class="cuerpo">
+  <div class="izq">
+   <div class="tabs" role="tablist">
+    <button role="tab" id="t3d" aria-selected="true" data-p="p3d">3D</button>
+    <button role="tab" id="tplano" aria-selected="false" data-p="pplano">Plano</button>
+    <button role="tab" id="tfotos" aria-selected="false" data-p="pfotos">Fotos</button>
+    <button role="tab" id="tguia" aria-selected="false" data-p="pguia">Guía de la casa</button>
+   </div>
+   <div class="panel" id="p3d">
+    <div id="lienzo"><div class="cargando" id="cargando">Cargando el modelo…</div></div>
+    <div id="fotoSobre"><img alt=""></div>
+    <div id="marcas"></div>
+    <div id="mezcla"><span class="sub">Modelo</span><input type="range" id="rmezcla" min="0" max="100" value="50" aria-label="Mezcla entre foto y modelo"><span class="sub">Foto</span><button class="btn" id="cerrarFoto">Cerrar</button></div>
+    <div class="ley" id="ley"></div>
+    <div class="herr">
+     <button class="btn" id="bDentro" aria-pressed="false">Ver por dentro</button>
+     <button class="btn" id="bFut" aria-pressed="true">Etapa siguiente</button>
+     <button class="btn" id="bReset">Vista general</button>
+    </div>
+   </div>
+   <div class="panel" id="pplano" hidden></div>
+   <div class="panel" id="pfotos" hidden></div>
+   <div class="panel guia" id="pguia" hidden></div>
+  </div>
+  <article class="der" id="informe"></article>
+ </div>
+</section>
+
+<div class="pie"><span>FEDERICO PICKELNY ARQUITECTO</span><span>Proyecto y conducción de obra</span></div>
+<dialog id="dlg"><h3 id="dlgT"></h3><div id="dlgC"></div><form method="dialog" style="margin-top:12px"><button class="btn">Cerrar</button></form></dialog>
+<div id="toast" role="status"></div>
+
+<script type="text/plain" id="logo64">data:image/png;base64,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</script>
+
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script>
+window.SEG_VISOR = function (DATOS) {
+const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const LOGO = document.getElementById("logo64").textContent.trim();
+const ESTUDIO = DATOS.estudio;
+const OBRAS = DATOS.obras;
+const CLIENTE = !!DATOS.cliente;   // página de un cliente: una sola obra, sin la lista de obras
+const MESES = ["enero","febrero","marzo","abril","mayo","junio","julio","agosto","septiembre","octubre","noviembre","diciembre"];
+const fechaLarga = s => { const [y,m,d] = s.split("-").map(Number); return d + " de " + MESES[m-1] + " de " + y; };
+const hoyLocal = () => { const d = new Date(); return d.getFullYear() + "-" + String(d.getMonth()+1).padStart(2,"0") + "-" + String(d.getDate()).padStart(2,"0"); };
+const num = (x, k=2) => Number(x).toLocaleString("es-AR", {minimumFractionDigits:k, maximumFractionDigits:k});
+let O = null, P = null, iParte = 0;
+
+// ---------- texto con glosario: [[término]] → botón
+const conTerm = (t, glos) => esc(t).replace(/\[\[([^\]]+)\]\]/g, (m, w) => {
+  const k = Object.keys(glos || {}).find(k => k.toLowerCase() === w.toLowerCase() || w.toLowerCase().startsWith(k.toLowerCase()));
+  return k ? `<button class="term" data-t="${esc(k)}">${w}</button>` : w;
+});
+const plano = t => t.replace(/\[\[([^\]]+)\]\]/g, "$1");
+document.addEventListener("click", e => {
+  const b = e.target.closest(".term"); if (!b) return;
+  dialogo(b.dataset.t.charAt(0).toUpperCase() + b.dataset.t.slice(1), `<p>${esc(O.glosario[b.dataset.t])}</p>`);
+});
+function dialogo(t, html) { $("#dlgT").textContent = t; $("#dlgC").innerHTML = html; $("#dlg").showModal(); }
+function aviso(t) { const e = $("#toast"); e.textContent = t; e.style.display = "block"; clearTimeout(aviso.k); aviso.k = setTimeout(() => e.style.display = "none", 2200); }
+
+// ---------- plano en SVG (portada, tarjetas y pestaña Plano)
+function svgPlano(o, opt = {}) {
+  const m = o.modelo, pad = opt.lote ? 1.5 : 2.2;
+  const pts = opt.lote ? m.lote : m.obra;
+  const xs = pts.map(p => p[0]), ys = pts.map(p => p[1]);
+  let x0 = Math.min(...xs) - pad, x1 = Math.max(...xs) + pad, y0 = Math.min(...ys) - pad, y1 = Math.max(...ys) + pad;
+  if (opt.lote) { x0 -= 2.5; }
+  const W = x1 - x0, H = y1 - y0, sy = y => (y1 - (y - y0) - y0).toFixed(3);
+  const pl = a => a.map(p => p[0].toFixed(3) + "," + (y0 + y1 - p[1]).toFixed(3)).join(" ");
+  let s = `<svg viewBox="${x0} ${y0} ${W} ${H}" role="img" aria-label="Plano de ${esc(o.nombre)}">`;
+  s += `<polygon points="${pl(m.lote)}" fill="none" stroke="var(--sub)" stroke-width=".06" stroke-dasharray=".4 .25"/>`;
+  if (opt.futuro !== false) for (const f of m.futuro_poly) s += `<polygon points="${pl(f.e)}" fill="var(--lin)" stroke="none"/>`;
+  s += `<polygon points="${pl(m.patio)}" fill="none" stroke="var(--sub)" stroke-width=".03" stroke-dasharray=".2 .2"/>`;
+  for (const a of m.ambientes) {
+    s += `<polygon points="${pl(a.pl)}" fill="${opt.amb ? "var(--pan)" : "none"}" data-amb="${esc(a.nombre)}" ${opt.amb ? 'style="cursor:pointer"' : ""} stroke="none"/>`;
+  }
+  const dd = a => "M" + a.map(p => p[0].toFixed(3) + " " + (y0 + y1 - p[1]).toFixed(3)).join("L") + "Z";
+  for (const w of m.muros) s += `<path d="${dd(w.pl) + (w.h || []).map(dd).join("")}" fill="var(--ink)" fill-rule="evenodd"/>`;
+  for (const a of m.aberturas) {
+    const [[ax, ay], [bx, by]] = a.r;
+    const col = a.tipo === "ventana" ? "var(--az)" : "none";
+    s += `<rect x="${ax}" y="${y0 + y1 - by}" width="${bx - ax}" height="${by - ay}" fill="${col}" opacity=".9"/>`;
+  }
+  if (opt.amb) for (const a of m.ambientes) {
+    const [cx, cy] = a.c, fs = a.area < 6 ? .32 : .42;
+    s += `<text x="${cx}" y="${y0 + y1 - cy}" font-size="${fs}" text-anchor="middle" fill="var(--ink)" font-weight="600" data-amb="${esc(a.nombre)}" style="cursor:pointer">${esc(a.nombre)}</text>`;
+    s += `<text x="${cx}" y="${y0 + y1 - cy + fs * 1.15}" font-size="${fs * .85}" text-anchor="middle" fill="var(--sub)" data-amb="${esc(a.nombre)}" style="cursor:pointer">${num(a.area, 1)} m²</text>`;
+  }
+  if (opt.marcas) for (const it of opt.marcas) if (it.p) {
+    const mx = it.p[0] - .9, my = y0 + y1 - it.p[1] - .75;
+    s += `<g data-item="${it.i}" style="cursor:pointer"><circle cx="${mx}" cy="${my}" r=".38" fill="var(--nar)" stroke="#fff" stroke-width=".06"/><text x="${mx}" y="${my + .14}" font-size=".4" text-anchor="middle" fill="#fff" font-weight="700">${it.i}</text></g>`;
+  }
+  // norte y escala
+  const nx = x1 - .6, ny = y0 + 1.3;
+  s += `<g><path d="M${nx} ${ny - .9} L${nx - .35} ${ny + .3} L${nx} ${ny + .05} L${nx + .35} ${ny + .3}Z" fill="var(--ink)"/><text x="${nx}" y="${ny + .9}" font-size=".5" text-anchor="middle" fill="var(--ink)">N</text></g>`;
+  const ex = x0 + .8, ey = y1 - .7;
+  s += `<g fill="var(--ink)"><rect x="${ex}" y="${ey}" width="5" height=".08"/><rect x="${ex}" y="${ey - .2}" width=".06" height=".3"/><rect x="${ex + 5}" y="${ey - .2}" width=".06" height=".3"/><text x="${ex + 2.5}" y="${ey - .25}" font-size=".38" text-anchor="middle">5 m</text></g>`;
+  if (opt.lote) s += `<text x="${(m.lote[0][0]) - 1.3}" y="${(y0 + y1 - (m.lote[0][1] + m.lote[3][1]) / 2)}" font-size=".45" fill="var(--sub)" text-anchor="middle" transform="rotate(-90 ${m.lote[0][0] - 1.3} ${y0 + y1 - (m.lote[0][1] + m.lote[3][1]) / 2})">vereda</text>`;
+  return s + "</svg>";
+}
+
+// ---------- avance
+function estadoEtapas(o, k) {         // estados acumulados hasta el parte k
+  const st = {}; for (const e of o.etapas) st[e.k] = "pendiente";
+  for (let i = 0; i <= k; i++) { const p = o.partes[i]; if (p.tipo === "terminada") continue;
+    for (const [e, v] of Object.entries(p.etapas || {})) { if (v === "actual") st[e] = "actual"; else if (v === "hecho") st[e] = "hecho"; }
+    if (i < k) for (const e in st) if (st[e] === "actual") st[e] = "hecho"; }
+  return st;
+}
+function lineaAvance(o, k) {
+  const p = o.partes[k];
+  if (window.SEG) return window.SEG.linea(o, k);
+  if (p.tipo === "terminada") { const n = o.partes.filter(x => x.tipo !== "terminada").length;
+    return n ? `Parte 0: la casa terminada. Hay ${n} parte${n > 1 ? "s" : ""} de obra cargado${n > 1 ? "s" : ""}.` : "Parte 0: la casa terminada. Todavía no hay partes de obra cargados."; }
+  const st = estadoEtapas(o, k), h = Object.values(st).filter(v => v === "hecho").length;
+  const ahora = o.etapas.filter(e => st[e.k] === "actual").map(e => e.n.toLowerCase()).join(", ") || "sin trabajos";
+  return `${h} de ${o.etapas.length} etapas hechas. Ahora: ${ahora}.`;
+}
+function ultimoParte(o) { return o.partes.length - 1; }
+
+// ---------- vistas y ruteo (#inicio, #obras, #<obra>-parte-<n>)
+function ir(h) { if (location.hash !== "#" + h) location.hash = h; else ruta(); }
+$$("[data-ir]").forEach(b => b.addEventListener("click", () => ir(b.dataset.ir)));
+const irObra = () => ir(OBRAS[0].id + "-parte-" + ultimoParte(OBRAS[0]));
+$("#irObras").addEventListener("click", () => CLIENTE ? irObra() : ir("obras"));
+$("#volver").addEventListener("click", () => window.SEG.volver());
+if (CLIENTE) { $("#irObras").textContent = "Ver cómo va la obra"; $("#volver").textContent = window.SEG.textoVolver; }
+window.addEventListener("hashchange", ruta);
+function mostrar(id) { $$(".vista").forEach(v => v.classList.toggle("on", v.id === id)); window.scrollTo(0, 0); }
+function ruta() {
+  const h = location.hash.slice(1) || "inicio";
+  const m = h.match(/^([a-z0-9-]+?)-parte-(\d+)$/);
+  if (m && OBRAS.find(o => o.id === m[1])) { abrirParte(m[1], +m[2]); return; }
+  if (h === "obras" && !CLIENTE) { pintarObras(); mostrar("obras"); return; }
+  pintarInicio(); mostrar("inicio");
+}
+
+function pintarInicio() {
+  const o = OBRAS[0];
+  $("#hoy").textContent = ESTUDIO.nombre + " · " + fechaLarga(hoyLocal());
+  $("#intro").textContent = "Acá vas a ver cómo avanza tu casa: un parte por semana o por etapa, con fotos ubicadas en el modelo 3D.";
+  $("#planoPortada").innerHTML = svgPlano(o, {amb: true});
+  $$("#planoPortada [data-amb]").forEach(e => e.addEventListener("click", () => { O = o; fichaAmb(e.dataset.amb); }));
+  $("#pieplano").textContent = o.nombre + " · lote de " + num(o.modelo.lote_cotas.municipal) + " × " + num(o.modelo.lote_cotas.norte) + " m";
+}
+function pintarObras() {
+  $("#tarjetas").innerHTML = OBRAS.map(o => {
+    const k = ultimoParte(o), p = o.partes[k], reales = o.partes.filter(x => x.tipo !== "terminada");
+    const st = estadoEtapas(o, k), h = reales.length ? Object.values(st).filter(v => v === "hecho").length : 0;
+    return `<button class="card" data-obra="${esc(o.id)}"><span class="est">${esc(o.estado)}</span>
+      <h2>${esc(o.nombre)}</h2><div class="sub">Inicio: ${fechaLarga(o.inicio)}</div>
+      ${svgPlano(o, {futuro: false})}
+      <div class="sub">Avance: ${reales.length ? h + " de " + o.etapas.length + " etapas" : "todavía sin partes de obra"}</div>
+      <div class="barra"><i style="width:${h / o.etapas.length * 100}%"></i></div>
+      <div class="sub">Último parte: <b style="color:var(--ink)">${esc(plano(p.titulo))}</b> · ${fechaLarga(p.fecha)}</div></button>`;
+  }).join("");
+  $$("#tarjetas .card").forEach(c => c.addEventListener("click", () => { const o = OBRAS.find(x => x.id === c.dataset.obra); ir(o.id + "-parte-" + ultimoParte(o)); }));
+}
+
+// ---------- parte
+function abrirParte(id, k) {
+  if (fotoAbierta) cerrarFoto();
+  O = OBRAS.find(o => o.id === id); k = Math.min(Math.max(k, 0), O.partes.length - 1); iParte = k; P = O.partes[k];
+  mostrar("parte");
+  $("#cabObra").textContent = O.nombre;
+  $("#selParte").innerHTML = O.partes.map((p, i) => `<option value="${i}" ${i === k ? "selected" : ""}>${p.tipo === "terminada" ? "Casa terminada" : "Avance " + p.n + " · " + fechaLarga(p.fecha)}</option>`).join("");
+  items = []; let n = 0;
+  for (const s of ["hizo", "inconvenientes", "sigue"]) for (const it of (P[s] || [])) items.push({...it, i: ++n, s});
+  pintarInforme(); pintarPlano(); pintarFotos(); pintarGuia();
+  iniciar3D(); aplicarEstados(); ponerMarcas();
+}
+let items = [];
+$("#selParte").addEventListener("change", e => ir(O.id + "-parte-" + e.target.value));
+
+function lista(s, vacio) {
+  const L = items.filter(x => x.s === s);
+  if (!L.length) return `<p class="vac">${vacio}</p>`;
+  return `<ol class="its">${L.map(it => `<li><div class="itb" role="button" tabindex="0" data-item="${it.i}"><span class="n ${it.p ? "" : "x"}">${it.i}</span><span>${conTerm(it.t, O.glosario)}</span></div></li>`).join("")}</ol>`;
+}
+function pintarInforme() {
+  const st = estadoEtapas(O, iParte), fin = P.tipo === "terminada";
+  const nom = {pendiente: "Lo que viene", actual: "En este parte", hecho: "Hecho"};
+  const sw = {pendiente: "r", actual: "n", hecho: "g"};
+  const est = O.modelo.aberturas.filter(a => a.estimado);
+  $("#informe").innerHTML = `
+   <div class="sub">${esc(O.nombre)}${P.fecha ? " · " + fechaLarga(P.fecha) : ""}</div>
+   <h1>${esc(plano(P.titulo))}</h1>
+   <div class="linea"><b id="lineaAv">${esc(lineaAvance(O, iParte))}</b></div>
+   <p style="white-space:pre-line">${conTerm(P.resumen, O.glosario)}</p>
+   <div class="acc"><button class="btn" id="copiar">Copiar resumen</button></div>
+   <h3>${fin ? "Recorrido de la casa" : "En el modelo"}</h3>${lista("hizo", "Nada en este parte.")}
+         <h3>Fotos</h3>${P.fotos && P.fotos.length ? `<div class="fotos">${P.fotos.map((f, i) => fotoHtml(f, i)).join("")}</div>` : `<p class="vac">Todavía no hay fotos en este parte.</p>`}
+   ${P.seg || fin ? "<!--" : ""}<h3>Etapas</h3>
+   ${fin ? `<p class="sub">En el parte 0 todas se ven terminadas. Tocá una para ver qué es.</p>` : ""}
+   <ul class="et">${O.etapas.map((e, i) => `<li><span class="sw ${fin ? "c" : sw[st[e.k]]}"></span><button data-et="${e.k}">${i + 1}. ${esc(e.n)}${fin ? "" : `<br><span class="sub">${nom[st[e.k]]}</span>`}</button></li>`).join("")}</ul>${P.seg || fin ? "-->" : ""}
+   <details class="estim"><summary>Lo que todavía es estimado</summary><ul>
+    ${O.estimado.map(t => `<li>${conTerm(t, O.glosario)}</li>`).join("")}
+    ${est.length ? `<li>Aberturas con medida o posición estimada: ${est.map(a => esc(a.nombre.toLowerCase())).join(", ")}.</li>` : ""}
+   </ul></details>`;
+  $$("#informe [data-item]").forEach(b => { b.addEventListener("click", e => { if (!e.target.closest(".term")) irItem(+b.dataset.item); });
+    b.addEventListener("keydown", e => { if ((e.key === "Enter" || e.key === " ") && e.target === b) { e.preventDefault(); irItem(+b.dataset.item); } }); });
+  $$("#informe [data-et]").forEach(b => b.addEventListener("click", () => { const e = O.etapas.find(x => x.k === b.dataset.et); dialogo(e.n, `<p>${conTerm(e.d, O.glosario)}</p>`); verEtapa(e.k); }));
+  $("#copiar").addEventListener("click", copiar);
+  $$("#informe [data-foto]").forEach(b => b.addEventListener("click", () => abrirFoto(+b.dataset.foto)));
+  ley();
+}
+function textoResumen() {
+  const L = [`${O.nombre} — ${plano(P.titulo)} ${P.fecha ? " (" + fechaLarga(P.fecha) + ")" : ""}`, "", plano(P.resumen), "", lineaAvance(O, iParte)];
+  const sec = [["hizo", P.tipo === "terminada" ? "Recorrido de la casa" : "Qué se hizo"], ["inconvenientes", "Inconvenientes"], ["sigue", "Lo que sigue"]];
+  for (const [s, t] of sec) { const l = items.filter(x => x.s === s); if (l.length) { L.push("", t + ":"); for (const it of l) L.push(`${it.i}. ${plano(it.t)}`); } }
+  L.push("", ESTUDIO.nombre);
+  return L.join("\n");
+}
+async function copiar() {
+  const t = textoResumen();
+  try { await navigator.clipboard.writeText(t); aviso("Resumen copiado"); }
+  catch (e) { dialogo("Copiá el resumen", `<textarea style="width:100%;height:240px;font:14px Inter" readonly>${esc(t)}</textarea>`); }
+}
+
+// ---------- pestañas
+$$(".tabs button").forEach(b => b.addEventListener("click", () => pestana(b.dataset.p)));
+function pestana(id) {
+  $$(".tabs button").forEach(b => b.setAttribute("aria-selected", b.dataset.p === id));
+  $$(".izq .panel").forEach(p => p.hidden = p.id !== id);
+  if (id === "p3d") { tam(); }
+}
+
+function pintarPlano() {
+  $("#pplano").innerHTML = `<p class="sub" style="margin-top:0">Tocá un ambiente para ver sus medidas. Los números son los del informe.</p>` +
+    svgPlano(O, {amb: true, marcas: items}) +
+    `<p class="aviso">Gris: etapa siguiente. Azul: ventanas. Medidas interiores, de pared a pared.</p>`;
+  $$("#pplano [data-amb]").forEach(e => e.addEventListener("click", () => fichaAmb(e.dataset.amb)));
+  $$("#pplano [data-item]").forEach(e => e.addEventListener("click", () => { pestana("p3d"); irItem(+e.dataset.item); }));
+}
+function alturaAmb(a) { const m = O.modelo, alto = m.zona_alta.some(z => dentro(a.c, z)); const t = alto ? m.techo.alta : m.techo.media; return t[1] - m.piso; }
+function dentro(p, pol) { let c = false; for (let i = 0, j = pol.length - 1; i < pol.length; j = i++) { const [xi, yi] = pol[i], [xj, yj] = pol[j]; if ((yi > p[1]) !== (yj > p[1]) && p[0] < (xj - xi) * (p[1] - yi) / (yj - yi) + xi) c = !c; } return c; }
+function fichaAmb(n) {
+  const a = O.modelo.ambientes.find(x => x.nombre === n); if (!a) return;
+  dialogo(a.nombre, `<p style="font-size:28px;font-weight:600;margin:4px 0">${num(a.area, 1)} m²</p>
+   <p>Medidas máximas: ${num(a.ancho)} × ${num(a.largo)} m.<br>Altura interior estimada: ${num(alturaAmb(a))} m.</p>
+   <p class="aviso">Medidas interiores, de pared a pared, sin revoque.</p>`);
+}
+
+function fotoHtml(f, i) {
+  return `<div class="foto"><img data-fid="${esc(f.fid || "")}" src="${esc(f.src)}" alt="${esc(f.titulo)}" loading="lazy"><p>${esc(f.titulo)}</p>
+   ${f.ubicada ? `<p><button class="btn" data-foto="${i}">Ver desde acá en 3D</button></p>` : ""}</div>`;
+}
+function pintarFotos() {
+  const f = P.fotos || [];
+  $("#pfotos").innerHTML = f.length ? `<div class="fotos">${f.map(fotoHtml).join("")}</div>` :
+   `<p class="vac">Todavía no hay fotos en este parte.</p><p class="sub">Cada foto se va a ubicar en el modelo: dónde estaba la cámara y hacia dónde miraba. Si una foto no tiene puntos conocidos, se muestra igual, con un aviso.</p>`;
+  $$("#pfotos [data-foto]").forEach(b => b.addEventListener("click", () => abrirFoto(+b.dataset.foto)));
+}
+function pintarGuia() {
+  const g = O.guia;
+  $("#pguia").innerHTML = `<h3 style="margin-top:0">Lo que queda tapado</h3><div class="tap">${g.tapado.map((t, i) => `<div><b>${esc(t.t)}</b>${esc(t.d)}
+     ${t.foto ? `<img src="${esc(t.foto)}" alt="" style="width:100%;border-radius:8px;margin-top:6px">` : `<div class="aviso">Foto: se agrega cuando se saque en obra, antes de tapar.</div>`}
+     <div class="acc"><button class="btn" data-tap="${i}">Ver en el 3D</button></div></div>`).join("")}</div>
+   <h3>Medidas de cada ambiente</h3>
+   <div style="overflow-x:auto"><table><thead><tr><th>Ambiente</th><th>Medidas</th><th>Superficie</th><th>Alto*</th></tr></thead><tbody>
+   ${O.modelo.ambientes.slice().sort((a, b) => b.area - a.area).map(a => `<tr><td><button data-amb="${esc(a.nombre)}">${esc(a.nombre)}</button></td><td>${num(a.ancho)} × ${num(a.largo)} m</td><td>${num(a.area, 1)} m²</td><td>${num(alturaAmb(a))} m</td></tr>`).join("")}
+   </tbody></table></div><p class="aviso">Interiores, de pared a pared. *Alto estimado.</p>
+   <h3>Antes de perforar</h3><ol>${g.reglas.map(r => `<li>${conTerm(r, O.glosario)}</li>`).join("")}</ol>`;
+  $$("#pguia [data-amb]").forEach(e => e.addEventListener("click", () => fichaAmb(e.dataset.amb)));
+  $$("#pguia [data-tap]").forEach(e => e.addEventListener("click", () => { const t = g.tapado[+e.dataset.tap]; pestana("p3d"); dentroModo(true); volar(t.p, 9); verEtapa(null); }));
+}
+
+// ---------- 3D
+let R3 = null;
+const ORDEN = ["limpieza","replanteo","excavacion","fundaciones","capa","mamposteria","encadenado","techo","instalaciones","revoques","contrapiso","aberturas","terminaciones","exterior"];
+function css(v) { return getComputedStyle(document.documentElement).getPropertyValue(v).trim() || "#888"; }
+function colorCSS(v) { const d = document.createElement("i"); d.style.color = `var(${v})`; document.body.appendChild(d); const c = getComputedStyle(d).color; d.remove(); return new THREE.Color(c); }
+function rayado() {
+  const c = document.createElement("canvas"); c.width = c.height = 64; const g = c.getContext("2d");
+  g.clearRect(0, 0, 64, 64); g.strokeStyle = "#fff"; g.lineWidth = 10;
+  for (let i = -64; i <= 128; i += 32) { g.beginPath(); g.moveTo(i, 64); g.lineTo(i + 64, 0); g.stroke(); }
+  const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(2.5, 2.5); return t;
+}
+const BASE = {terreno: "#d9d6cf", pozo: "#8b7f70", platea: "#c9c7c2", film: "#5d6670", muro: "#f1f0ec", encadenado: "#d8d5ce", losa: "#e9e7e2", parapeto: "#f1f0ec",
+  vidrio: "#b7c9d6", puerta: "#c9b9a4", revoque: "#f7f6f3", contrapiso: "#cfccc5", piso: "#e7e1d6", patio: "#d4cfc4", vereda: "#cfcbc3", cerco: "#bfc4b6", cano: "#6d7f92"};
+function iniciar3D() {
+  if (R3 && R3.obra === O.id) { tam(); return; }
+  if (!window.THREE) { $("#cargando").textContent = "No se pudo cargar el visor 3D. Revisá la conexión."; return; }
+  if (R3) { R3.ren.dispose(); $("#lienzo").querySelector("canvas")?.remove(); }
+  const cont = $("#lienzo");
+  const ren = new THREE.WebGLRenderer({antialias: true, preserveDrawingBuffer: true});
+  ren.setPixelRatio(Math.min(devicePixelRatio, 2)); ren.localClippingEnabled = true;
+  cont.appendChild(ren.domElement); $("#cargando").style.display = "none";
+  const esc3 = new THREE.Scene();
+  const cam = new THREE.PerspectiveCamera(40, 1, 0.1, 400);
+  const ctl = new THREE.OrbitControls(cam, ren.domElement);
+  ctl.enableDamping = true; ctl.maxPolarAngle = Math.PI * 0.495; ctl.minDistance = 3; ctl.maxDistance = 90;
+  esc3.add(new THREE.HemisphereLight(0xffffff, 0x8a8f96, 0.75));
+  const sol = new THREE.DirectionalLight(0xffffff, 0.55); sol.position.set(-18, 30, -12); esc3.add(sol);
+  const m = O.modelo, raya = rayado();
+  const corte = new THREE.Plane(new THREE.Vector3(0, -1, 0), 99);
+  const grupos = {}, objetos = [];
+  for (const k of ORDEN) { grupos[k] = new THREE.Group(); grupos[k].name = k; esc3.add(grupos[k]); }
+  const linMat = new THREE.LineBasicMaterial({color: 0x6b7178, transparent: true, opacity: .55, clippingPlanes: [corte]});
+  for (const e of m.elementos) {
+    const sh = new THREE.Shape(e.e.map(p => new THREE.Vector2(p[0], p[1])));
+    for (const h of e.h || []) sh.holes.push(new THREE.Path(h.map(p => new THREE.Vector2(p[0], p[1]))));
+    const g = new THREE.ExtrudeGeometry(sh, {depth: Math.max(e.z1 - e.z0, .005), bevelEnabled: false});
+    g.rotateX(-Math.PI / 2); g.translate(0, e.z0, 0);
+    const mat = new THREE.MeshLambertMaterial({color: BASE[e.tipo] || "#ddd", transparent: true, opacity: 1, clippingPlanes: [corte], side: THREE.DoubleSide,
+      polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1});
+    const me = new THREE.Mesh(g, mat); me.userData = e;
+    const ed = new THREE.LineSegments(new THREE.EdgesGeometry(g, 25), linMat);
+    me.add(ed); grupos[e.etapa].add(me); objetos.push(me);
+  }
+  // replanteo: hilos sobre el terreno
+  const pts = [];
+  for (const w of m.muros) for (let i = 0; i < w.pl.length; i++) { const a = w.pl[i], b = w.pl[(i + 1) % w.pl.length]; pts.push(a[0], .215, -a[1], b[0], .215, -b[1]); }
+  const gl = new THREE.BufferGeometry(); gl.setAttribute("position", new THREE.Float32BufferAttribute(pts, 3));
+  const hil = new THREE.LineSegments(gl, new THREE.LineBasicMaterial({color: 0x3b6ea5}));
+  hil.userData = {tipo: "hilo", etapa: "replanteo"}; grupos.replanteo.add(hil);
+  // etapa siguiente: contorno en el piso
+  const fut = new THREE.Group();
+  for (const f of m.futuro_poly) {
+    const sh = new THREE.Shape(f.e.map(p => new THREE.Vector2(p[0], p[1])));
+    const g = new THREE.ExtrudeGeometry(sh, {depth: .6, bevelEnabled: false}); g.rotateX(-Math.PI / 2); g.translate(0, .2, 0);
+    const me = new THREE.Mesh(g, new THREE.MeshBasicMaterial({color: 0x9aa0a6, transparent: true, opacity: .12, depthWrite: false}));
+    me.add(new THREE.LineSegments(new THREE.EdgesGeometry(g), new THREE.LineDashedMaterial({color: 0x8a9096, dashSize: .25, gapSize: .15})));
+    me.children[0].computeLineDistances(); fut.add(me);
+  }
+  esc3.add(fut);
+  const cx = m.obra.reduce((s, p) => s + p[0], 0) / m.obra.length, cy = m.obra.reduce((s, p) => s + p[1], 0) / m.obra.length;
+  R3 = {obra: O.id, ren, esc: esc3, cam, ctl, grupos, objetos, raya, corte, fut, centro: new THREE.Vector3(cx, 1.2, -cy), anim: null, sel: 0};
+  vistaGeneral(false);
+  new ResizeObserver(tam).observe(cont);
+  tam(); fondo();
+  new MutationObserver(fondo).observe(document.documentElement, {attributes: true, attributeFilter: ["data-theme"]});
+  matchMedia("(prefers-color-scheme: dark)").addEventListener("change", fondo);
+  ren.setAnimationLoop(cuadro);
+  // tocar un elemento para vincularlo (estudio) o un ambiente en modo «por dentro»
+  ren.domElement.addEventListener("click", ev => {
+    if (window.SEG.tocar(ev, R3)) return;
+    if (!dentroOn) return;
+    const r = ren.domElement.getBoundingClientRect(), v = new THREE.Vector2((ev.clientX - r.left) / r.width * 2 - 1, -(ev.clientY - r.top) / r.height * 2 + 1);
+    const rc = new THREE.Raycaster(); rc.setFromCamera(v, cam);
+    const h = rc.intersectObjects(grupos.terminaciones.children.concat(grupos.contrapiso.children), false)[0];
+    if (h) { const p = [h.point.x, -h.point.z]; const a = O.modelo.ambientes.find(a => dentro(p, a.pl)); if (a) fichaAmb(a.nombre); }
+  });
+}
+function fondo() { if (!R3) return; R3.ren.setClearColor(colorCSS("--m3d")); }
+function tam() {
+  if (!R3) return; if (fotoAbierta) return encajarFoto();
+  const c = $("#lienzo"), w = c.clientWidth, h = c.clientHeight; if (!w || !h) return;
+  R3.ren.setSize(w, h, false); R3.cam.aspect = w / h; R3.cam.updateProjectionMatrix();
+}
+function vistaGeneral(an = true) {
+  const t = R3.centro.clone(), p = t.clone().add(new THREE.Vector3(-17, 17, 19));
+  if (an) volarA(p, t); else { R3.cam.position.copy(p); R3.ctl.target.copy(t); R3.ctl.update(); }
+}
+function volarA(pos, tgt, ms = 800) {
+  const c = R3.cam, p0 = c.position.clone(), t0 = R3.ctl.target.clone(), t1 = performance.now();
+  const red = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  R3.anim = now => { let k = red ? 1 : Math.min((now - t1) / ms, 1); const e = k < .5 ? 2 * k * k : 1 - (-2 * k + 2) ** 2 / 2;
+    c.position.lerpVectors(p0, pos, e); R3.ctl.target.lerpVectors(t0, tgt, e); if (k >= 1) R3.anim = null; };
+}
+function volar(p, dist = 11) {
+  const t = new THREE.Vector3(p[0], p[2], -p[1]);
+  const dir = R3.cam.position.clone().sub(R3.ctl.target).normalize();
+  if (dir.y < .7) { dir.y = .7; dir.normalize(); }
+  volarA(t.clone().add(dir.multiplyScalar(dist)), t);
+}
+function cuadro(now) {
+  if (R3.anim) R3.anim(now);
+  R3.ctl.update(); if (R3.roll) R3.cam.rotateZ(R3.roll);   // giro de la foto (cámara no del todo derecha)
+  R3.ren.render(R3.esc, R3.cam); moverMarcas();
+}
+// estados: naranja = este parte, gris = hecho, rayado = lo que viene, transparente = casa terminada
+let foco = null;
+function aplicarEstados() {
+  if (!R3) return;
+  const fin = P.tipo === "terminada", st = estadoEtapas(O, iParte);
+  const NAR = new THREE.Color(0xe2741c), GR = colorCSS("--gris");
+  for (const me of R3.objetos) {
+    const e = me.userData, mt = me.material, s = fin ? "fin" : P.seg ? window.SEG.estado(P, e, O, iParte) : st[e.etapa];
+    mt.map = null; mt.color.set(BASE[e.tipo] || "#ddd"); mt.opacity = 1; mt.depthWrite = true; me.visible = true;
+    if (s === "actual") mt.color.copy(NAR);
+    else if (s === "hecho") mt.color.copy(GR).lerp(new THREE.Color(BASE[e.tipo] || "#ddd"), .25);
+    else if (s === "pendiente") { mt.map = R3.raya; mt.opacity = .28; mt.depthWrite = false; }
+    if (e.tipo === "vidrio") { mt.opacity = Math.min(mt.opacity, .45); mt.depthWrite = false; }
+    if (e.etapa === "excavacion" || e.etapa === "capa" || e.etapa === "limpieza" && false) me.visible = !fin || e.etapa === "limpieza";
+    if (fin && (e.tipo === "pozo" || e.tipo === "film" || e.tipo === "platea" || e.tipo === "cano")) me.visible = e.tipo === "cano" ? dentroOn : false;
+    if (dentroOn && (e.etapa === "techo" || e.etapa === "encadenado")) me.visible = false;
+    if (foco && e.etapa !== foco && !["limpieza", "exterior"].includes(e.etapa)) { mt.opacity = Math.min(mt.opacity, .1); mt.depthWrite = false; }
+    if (foco && e.etapa === foco) { mt.color.copy(NAR); mt.opacity = 1; mt.map = null; mt.depthWrite = true; me.visible = true; }
+    mt.needsUpdate = true;
+  }
+  R3.grupos.replanteo.children.forEach(h => { if (h.userData.tipo === "hilo") h.visible = !fin || foco === "replanteo"; });
+  R3.fut.visible = futOn;
+  window.SEG.sectores(R3, P, O, iParte);
+}
+function ley() {
+  const fin = P && P.tipo === "terminada";
+  $("#ley").innerHTML = fin ? `<span><i class="sw c"></i>Casa terminada</span><span><i class="sw t"></i>Etapa siguiente</span>`
+   : `<span><i class="sw n"></i>En este avance</span><span><i class="sw g"></i>En avances anteriores</span><span><i class="sw r"></i>Sin avance publicado</span><span><i class="sw t"></i>Etapa siguiente</span>`;
+}
+function verEtapa(k) { foco = k; aplicarEstados(); clearTimeout(verEtapa.t); if (k) verEtapa.t = setTimeout(() => { foco = null; aplicarEstados(); }, 4000); }
+let dentroOn = false, futOn = true;
+function dentroModo(v) { dentroOn = v; $("#bDentro").setAttribute("aria-pressed", v); R3.corte.constant = v ? 1.5 : 99; aplicarEstados(); ponerMarcas(); }
+$("#bDentro").addEventListener("click", () => dentroModo(!dentroOn));
+$("#bFut").addEventListener("click", () => { futOn = !futOn; $("#bFut").setAttribute("aria-pressed", futOn); aplicarEstados(); });
+$("#bReset").addEventListener("click", () => { cerrarFoto(); vistaGeneral(); });
+
+// marcas numeradas y nombres de ambientes sobre el 3D
+function ponerMarcas() {
+  if (!R3) return;
+  const mk = items.filter(it => it.p).map(it => `<button class="mk" data-item="${it.i}" aria-label="Ítem ${it.i}">${it.i}</button>`);
+  const am = dentroOn && $("#lienzo").clientWidth >= 520 ? O.modelo.ambientes.map((a, i) => `<button class="amb" data-amb="${esc(a.nombre)}" data-ai="${i}">${esc(a.nombre)}</button>`) : [];
+  $("#marcas").innerHTML = mk.join("") + am.join("");
+  $$("#marcas .mk").forEach(b => b.addEventListener("click", () => irItem(+b.dataset.item)));
+  $$("#marcas .amb").forEach(b => b.addEventListener("click", () => fichaAmb(b.dataset.amb)));
+}
+function moverMarcas() {
+  const c = $("#lienzo"), w = c.clientWidth, h = c.clientHeight, v = new THREE.Vector3();
+  for (const b of document.querySelectorAll("#marcas .mk")) {
+    const it = items.find(x => x.i === +b.dataset.item); let z = it.p[2]; if (dentroOn) z = Math.min(z, 1.3);
+    v.set(it.p[0], z, -it.p[1]).project(R3.cam);
+    b.style.display = v.z < 1 ? "" : "none"; b.style.left = (v.x + 1) / 2 * w + "px"; b.style.top = (1 - v.y) / 2 * h + "px";
+    b.classList.toggle("sel", R3.sel === it.i);
+  }
+  for (const b of document.querySelectorAll("#marcas .amb")) {
+    const a = O.modelo.ambientes[+b.dataset.ai]; v.set(a.c[0], .35, -a.c[1]).project(R3.cam);
+    b.style.display = v.z < 1 ? "" : "none"; b.style.left = (v.x + 1) / 2 * w + "px"; b.style.top = (1 - v.y) / 2 * h + "px";
+  }
+}
+function irItem(i) {
+  const it = items.find(x => x.i === i); if (!it) return;
+  pestana("p3d"); R3.sel = i;
+  if (it.p) { if (it.p[2] < 3 && !dentroOn) dentroModo(true); if (it.p[2] >= 3 && dentroOn) dentroModo(false); volar(it.p, it.p[2] >= 3 ? 18 : 14); }
+  if (matchMedia("(max-width:860px)").matches) $("#p3d").scrollIntoView({behavior: "smooth", block: "start"});
+}
+
+// ---------- fotos ubicadas: cámara de la foto y barra de mezcla
+function abrirFoto(i) {
+  const f = (P.fotos || [])[i]; if (!f || !f.ubicada) return;
+  pestana("p3d"); dentroModo(false);
+  const c = f.cam; R3.anim = null; fotoAbierta = f;
+  R3.cam.fov = c.fov; R3.roll = (c.roll || 0) * Math.PI / 180; R3.ctl.maxPolarAngle = Math.PI;   // las fotos pueden mirar hacia arriba
+  R3.cam.position.set(c.pos[0], c.pos[2], -c.pos[1]); R3.ctl.target.set(c.target[0], c.target[2], -c.target[1]); R3.ctl.update();
+  const fo = $("#fotoSobre"); fo.querySelector("img").src = f.src; fo.style.display = "block";
+  $("#marcas").style.display = "none"; $("#ley").style.display = "none";
+  $("#mezcla").style.display = "flex"; mezclar(); encajarFoto();
+}
+// el lienzo toma la proporción de la foto y entra entero en el recuadro del 3D (como la foto, sin recortes)
+let fotoAbierta = null;
+function encajarFoto() {
+  const f = fotoAbierta; if (!f) return;
+  const caja = $("#p3d").getBoundingClientRect(), k = Math.min(caja.width / f.w, caja.height / f.h);
+  const w = f.w * k, h = f.h * k, r = {position: "absolute", inset: "auto", width: w + "px", height: h + "px", left: (caja.width - w) / 2 + "px", top: (caja.height - h) / 2 + "px"};
+  Object.assign($("#lienzo").style, r); Object.assign($("#fotoSobre").style, r);
+  if (R3) { R3.ren.setSize(w, h, false); R3.cam.aspect = w / h; R3.cam.updateProjectionMatrix(); }
+}
+function mezclar() { $("#fotoSobre").style.opacity = $("#rmezcla").value / 100; }
+$("#rmezcla").addEventListener("input", mezclar);
+function cerrarFoto() {
+  $("#fotoSobre").style.display = "none"; $("#mezcla").style.display = "none"; $("#marcas").style.display = ""; $("#ley").style.display = "";
+  fotoAbierta = null; $("#fotoSobre").removeAttribute("style");
+  const lz = $("#lienzo"); lz.removeAttribute("style"); if (R3) { R3.roll = 0; R3.ctl.maxPolarAngle = Math.PI * 0.495; R3.cam.fov = 40; tam(); }
+}
+$("#cerrarFoto").addEventListener("click", cerrarFoto);
+
+// ---------- Ver avance: pasa los partes uno por uno (si solo está el parte 0, muestra las etapas en orden)
+let reproduciendo = null;
+$("#verAvance").addEventListener("click", () => {
+  if (reproduciendo) { clearInterval(reproduciendo); reproduciendo = null; $("#verAvance").textContent = "Ver avance"; foco = null; aplicarEstados(); return; }
+  $("#verAvance").textContent = "Detener"; pestana("p3d"); dentroModo(false); vistaGeneral();
+  const reales = O.partes.length > 1;
+  let k = reales ? 0 : -1;
+  const paso = () => {
+    if (reales) { if (k >= O.partes.length) return parar(); ir(O.id + "-parte-" + k); aviso(O.partes[k].tipo === "terminada" ? "Casa terminada" : "Avance " + O.partes[k].n); k++; }
+    else { k++; if (k >= O.etapas.length) return parar(); foco = O.etapas[k].k; aplicarEstados(); aviso((k + 1) + " de " + O.etapas.length + ": " + O.etapas[k].n); }
+  };
+  const parar = () => { clearInterval(reproduciendo); reproduciendo = null; $("#verAvance").textContent = "Ver avance"; foco = null; aplicarEstados(); };
+  paso(); reproduciendo = setInterval(paso, 1800);
+});
+
+// ---------- arranque
+$$("#logoA, .logoB").forEach(i => i.src = LOGO);
+window.addEventListener("claude:export", e => e.detail.setRows && P && e.detail.setRows("#informe .its", items.map(it => ({"N°": it.i, "Sección": it.s, "Texto": plano(it.t)}))));
+ruta();
+return {OBRAS, abrirParte, pestana, aviso, colorear: aplicarEstados, r3: () => R3, parte: () => P};
+};
+</script>
+<script>
+/* Conexión del visor con Obra Control. Dos formas de entrar:
+   - estudio: seguimiento.html?proj=<id>, con el equipo vinculado de Obra Control (misma dirección, mismo navegador)
+   - propietario: desde la pestaña de su link, con su clave propia (sessionStorage, nunca en la dirección)
+   El id de obra solo ubica: el permiso lo decide siempre el servidor. */
+(function () {
+  const q = new URLSearchParams(location.search), $ = s => document.querySelector(s);
+  const lee = (a, k) => { try { return JSON.parse(a.getItem(k) || "null"); } catch (_) { return null; } };
+  const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c]));
+  const sync = lee(localStorage, "obracontrol-sync") || {}, equipo = lee(localStorage, "oc_equipo") || {}, prop = lee(sessionStorage, "seg_prop");
+  const pid = q.get("proj") || "", ESTUDIO = !!pid;
+  const api = String((ESTUDIO ? sync.apiUrl : prop && prop.api) || "").replace(/\?.*$/, "");
+  const VACIA = "data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==";
+  let V = null, D = null, reg = null, borr = null, sucio = false;
+
+  async function pedir(accion, datos) {
+    const cuerpo = ESTUDIO ? {accion: "sync_seg_" + accion, eq: equipo.clave, pid} : {accion: "seg_" + accion, clave: prop.clave, obra: q.get("obra") || prop.obra};
+    const c = new AbortController(), t = setTimeout(() => c.abort(), 90000);
+    try {
+      const r = await fetch(api, {method: "POST", headers: {"Content-Type": "text/plain;charset=utf-8"}, body: JSON.stringify({...cuerpo, ...datos}), signal: c.signal});
+      return await r.json();
+    } finally { clearTimeout(t); }
+  }
+
+  // ---- mensajes a pantalla completa
+  const caja = document.createElement("div"); caja.id = "segMsg"; document.body.appendChild(caja);
+  function mensaje(t, p, reintentar) {
+    caja.hidden = false;
+    caja.innerHTML = `<div><h1>${esc(t)}</h1>${p ? `<p>${esc(p)}</p>` : ""}<div class="acc" style="justify-content:center">${reintentar ? '<button class="btn pri" id="segRe">Probar de nuevo</button>' : ""}<button class="btn" id="segVol">${esc(SEG.textoVolver)}</button></div></div>`;
+    $("#segVol").onclick = SEG.volver; if (reintentar) $("#segRe").onclick = () => location.reload();
+  }
+
+  const clave = v => v.t + ":" + v.id;
+  const tiene = (p, k) => (p.vin || []).some(v => clave(v) === k);
+  const antes = (o, k, c) => o.partes.slice(0, k).some(p => tiene(p, c));
+  const SEG = window.SEG = {
+    textoVolver: ESTUDIO ? "← Volver a Obra Control" : "← Volver a Mi obra",
+    volver() {
+      if (sucio && !confirm("Hay cambios sin guardar en el borrador. ¿Salir igual?")) return;
+      sucio = false;
+      if (ESTUDIO) location.href = "index.html?proj=" + encodeURIComponent(pid);
+      else location.href = "form.html" + ((prop && prop.volver) || "?app=1") + "#miobra";
+    },
+    estado(P, e, O, k) {
+      const c = "elemento:" + e.id;
+      return tiene(P, c) ? "actual" : antes(O, k, c) ? "hecho" : e.tipo === "terreno" ? "fin" : "pendiente";
+    },
+    linea(o, k) {
+      const p = o.partes[k], n = (p.vin || []).length;
+      if (p.tipo === "terminada") return o.partes.length > 1 ? "Así va a quedar la casa." : "Así va a quedar la casa. Todavía no hay avances publicados.";
+      return (p.borrador ? "BORRADOR, no lo ve el propietario. " : "") + (n === 1 ? "1 lugar del modelo" : n + " lugares del modelo") + " en este avance.";
+    },
+    sectores(R3, P, O, k) {
+      if (R3.sec) { R3.sec.traverse(x => { if (x.geometry) x.geometry.dispose(); }); R3.esc.remove(R3.sec); }
+      R3.sec = new THREE.Group(); R3.esc.add(R3.sec);
+      if (!P.seg) return;
+      for (const a of O.modelo.ambientes) {
+        const c = "sector:" + a.nombre, hoy = tiene(P, c); if (!hoy && !antes(O, k, c)) continue;
+        const g = new THREE.ShapeGeometry(new THREE.Shape(a.pl.map(p => new THREE.Vector2(p[0], p[1]))));
+        g.rotateX(-Math.PI / 2); g.translate(0, O.modelo.piso + .06, 0);
+        const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({color: hoy ? 0xe2741c : 0x9aa0a6, transparent: true, opacity: .6, side: THREE.DoubleSide, depthTest: false}));
+        m.renderOrder = 5; R3.sec.add(m);
+      }
+    },
+    tocar(ev, R3) {
+      if (!ESTUDIO || !borr) return false;
+      if (Math.hypot(ev.clientX - baja[0], ev.clientY - baja[1]) > 6) return true;   // estaba girando el modelo
+      const r = R3.ren.domElement.getBoundingClientRect(), rc = new THREE.Raycaster();
+      rc.setFromCamera(new THREE.Vector2((ev.clientX - r.left) / r.width * 2 - 1, 1 - (ev.clientY - r.top) / r.height * 2), R3.cam);
+      const h = rc.intersectObjects(R3.objetos.filter(m => m.visible && m.userData.tipo !== "terreno"), false).find(x => x.point.y <= R3.corte.constant);
+      if (h) alternar("elemento", h.object.userData.id);
+      return true;
+    }
+  };
+  let baja = [0, 0]; document.addEventListener("pointerdown", e => { baja = [e.clientX, e.clientY]; }, true);
+
+  // ---- datos → obra del visor
+  function nombreDe(v, m) { if (v.t === "sector") return v.id; const e = m.elementos.find(x => x.id === v.id); return e ? e.nombre || e.tipo : "Ya no está en el modelo"; }
+  function puntoDe(v, m) {
+    if (v.t === "sector") { const a = m.ambientes.find(x => x.nombre === v.id); return a ? [a.c[0], a.c[1], m.piso + 1] : null; }
+    const e = m.elementos.find(x => x.id === v.id); if (!e) return null;
+    return [e.e.reduce((s, p) => s + p[0], 0) / e.e.length, e.e.reduce((s, p) => s + p[1], 0) / e.e.length, (e.z0 + e.z1) / 2];
+  }
+  function parte(a, m, n) {
+    return {n, seg: true, id: a.id, borrador: a.borrador, fecha: a.fecha, titulo: a.titulo || "Avance de obra", resumen: a.texto || "", vin: a.vinculos,
+      hizo: a.vinculos.map(v => ({t: nombreDe(v, m) + (v.estado === "terminado" ? " · terminado" : " · en curso"), p: puntoDe(v, m)})),
+      fotos: (a.fotos || []).map(f => ({fid: f.fid, src: fotos.get(f.fid) || VACIA, titulo: f.titulo || "Foto de obra"}))};
+  }
+  function partes(paq, av) {
+    const t = paq.terminada || {};
+    return [{n: 0, tipo: "terminada", fecha: "", titulo: "Así va a quedar la casa", resumen: t.resumen || "", hizo: t.hizo || []}].concat(av.map((a, i) => parte(a, paq.modelo, i + 1)));
+  }
+  function arrancar(paq, av) {
+    paq.modelo.ambientes = paq.modelo.ambientes || []; paq.modelo.aberturas = paq.modelo.aberturas || []; paq.modelo.futuro_poly = paq.modelo.futuro_poly || [];
+    const o = {id: "obra", nombre: paq.nombre || (D.obra && D.obra.nombre) || "Tu obra", rol: paq.rol || "", inicio: paq.inicio || "", estado: paq.estado || "", etapas: paq.etapas,
+      glosario: paq.glosario || {}, guia: Object.assign({tapado: [], reglas: []}, paq.guia), estimado: paq.estimado || [], modelo: paq.modelo, partes: partes(paq, av)};
+    history.replaceState(null, "", location.pathname + location.search + "#obra-parte-" + (o.partes.length - 1));
+    V = window.SEG_VISOR({estudio: {nombre: "FEDERICO PICKELNY ARQUITECTO"}, cliente: true, obras: [o]});
+    if (!paq.modelo.futuro_poly.length) $("#bFut").hidden = true;
+    document.title = o.nombre + " · Seguimiento de obra";
+    window.addEventListener("hashchange", traerFotos); traerFotos();
+  }
+  function cabecera(iso) {
+    const s = document.createElement("span"); s.id = "segFecha";
+    s.textContent = iso ? "Última actualización: " + new Date(iso).toLocaleDateString("es-AR", {day: "numeric", month: "long", year: "numeric", timeZone: "America/Argentina/Buenos_Aires"}) : "Sin publicar";
+    $("#cabObra").after(s);
+  }
+
+  // ---- fotos: se piden de a una al servidor, que controla el permiso en cada una
+  const fotos = new Map(), enCurso = new Set();
+  async function traerFoto(fid, datos) {
+    if (fotos.has(fid) || enCurso.has(fid)) return; enCurso.add(fid);
+    try {
+      const j = await pedir("foto", Object.assign({foto: fid}, datos)); if (!j.ok) return;
+      const b = Uint8Array.from(atob(j.b64), c => c.charCodeAt(0));
+      fotos.set(fid, URL.createObjectURL(new Blob([b], {type: j.mime}))); ponerFotos();
+    } catch (_) {} finally { enCurso.delete(fid); }
+  }
+  function ponerFotos() {
+    document.querySelectorAll("img[data-fid]").forEach(i => { const u = fotos.get(i.dataset.fid); if (u && i.src !== u) i.src = u; });
+    if (V) V.OBRAS[0].partes.forEach(p => (p.fotos || []).forEach(f => { if (fotos.has(f.fid)) f.src = fotos.get(f.fid); }));
+  }
+  async function traerFotos() {
+    const p = V && V.parte(); if (!p) return;
+    const l = (p.fotos || []).map(f => f.fid).filter(Boolean);
+    await Promise.all([0, 1, 2].map(async k => { for (let i = k; i < l.length; i += 3) await traerFoto(l[i], reg ? {tbl: reg.tbl, id: reg.id} : {}); }));
+  }
+
+  // ---- panel del estudio: vincular un registro existente con el modelo y publicarlo
+  const panel = document.createElement("div"); panel.id = "seg";
+  const kreg = r => r.tbl + ":" + r.id;
+  const fecha = f => f ? f.split("-").reverse().join("/") : "sin fecha";
+  function pintarPanel() {
+    const m = D.modelo, paq = D.paquete;
+    const est = r => r.publicado ? (r.cambio ? " · publicado, con cambios sin publicar" : " · publicado") : r.vinculo ? " · borrador" : "";
+    let h = `<div class="fila"><b>Modelo 3D:</b><span>${m.publicado ? "publicado" : "sin publicar"}${m.borrador ? (m.publicado ? " · hay una versión nueva sin publicar" : " · cargado, el propietario no lo ve") : ""}</span>
+      <button class="btn" data-a="cargar">${paq ? "Cargar otra versión" : "Cargar modelo"}</button>${m.borrador ? '<button class="btn pri" data-a="pubmod">Publicar modelo</button>' : ""}${m.publicado ? '<button class="btn" data-a="ocultar">Dejar de publicar</button>' : ""}<input type="file" id="segArch" accept=".json,application/json" hidden></div>`;
+    if (paq) {
+      h += `<div class="fila"><label for="segReg"><b>Avance:</b></label><select class="btn" id="segReg" style="flex:1 1 260px"><option value="">Elegí una visita o nota ya cargada…</option>${D.registros.map(r => `<option value="${esc(kreg(r))}" ${reg && kreg(r) === kreg(reg) ? "selected" : ""}>${r.tbl === "visitas" ? "Visita" : "Nota"} · ${fecha(r.fecha)} · ${esc((r.titulo || (r.campos[0] && r.campos[0].t) || "Sin título").slice(0, 70))}${est(r)}</option>`).join("")}</select></div>`;
+      if (reg) h += detalle();
+      if (D.huerfanos.length) h += `<div class="aten">Publicados cuyo registro ya no está en Obra Control: ${D.huerfanos.map(x => `${esc(x.titulo)} <button class="btn" data-a="huerfano" data-k="${esc(x.clave)}">Dejar de publicar</button>`).join(" ")}</div>`;
+    }
+    panel.innerHTML = h;
+  }
+  function detalle() {
+    const m = D.paquete.modelo, libres = m.ambientes.filter(a => !borr.vinculos.some(v => clave(v) === "sector:" + a.nombre));
+    return `<div class="detalle"><div class="caja"><b>Dónde fue</b><span class="sub">Tocá el elemento en el 3D para sumarlo o sacarlo, o elegí un sector.</span>
+      <select class="btn" id="segSec"><option value="">Sumar un sector…</option>${libres.map(a => `<option>${esc(a.nombre)}</option>`).join("")}</select>
+      ${borr.vinculos.map((v, i) => `<div class="vin"><b>${esc(nombreDe(v, m))}</b><select class="btn" data-est="${i}" aria-label="Estado"><option value="curso" ${v.estado !== "terminado" ? "selected" : ""}>En curso</option><option value="terminado" ${v.estado === "terminado" ? "selected" : ""}>Terminado</option></select><button class="btn" data-a="quitar" data-i="${i}">Quitar</button></div>`).join("") || '<span class="vac">Todavía no hay nada vinculado.</span>'}</div>
+     <div class="caja"><b>Qué ve el propietario</b><span class="sub">El título y la fecha van siempre: «${esc(reg.titulo || "Avance de obra")}», ${fecha(reg.fecha)}. El resto, solo si lo marcás.</span>
+      ${reg.campos.map(c => `<label class="op"><input type="checkbox" data-campo="${esc(c.c)}" ${borr.campos.includes(c.c) ? "checked" : ""}><span>${esc(c.n)}<span class="txt" style="display:block">${esc(c.t)}</span></span></label>`).join("")}
+      ${reg.fotos.length ? `<div class="vf">${reg.fotos.map(f => f.fid ? `<label><img data-fid="${esc(f.fid)}" src="${fotos.get(f.fid) || VACIA}" alt=""><span><input type="checkbox" data-foto="${esc(f.fid)}" ${borr.fotos.includes(f.fid) ? "checked" : ""}> ${esc(f.titulo || "Sin pie")}</span></label>` : '<label class="sub">Foto todavía sin subir a Drive</label>').join("")}</div>` : '<span class="sub">Este registro no tiene fotos.</span>'}</div></div>
+     <div class="fila"><button class="btn" data-a="guardar">Guardar borrador</button><button class="btn pri" data-a="publicar">${reg.publicado ? "Volver a publicar" : "Publicar avance"}</button>${reg.publicado ? '<button class="btn" data-a="despublicar">Dejar de publicar</button>' : ""}<span class="sub">${sucio ? "Cambios sin guardar" : reg.publicado ? "Lo publicado no cambia hasta que vuelvas a publicar." : ""}</span></div>`;
+  }
+  function armarBorrador() {
+    const av = D.vista.avances || [], otros = av.filter(a => !reg || a.id !== reg.pubId);
+    if (!reg) return av;
+    return otros.concat([{borrador: true, fecha: reg.fecha, titulo: reg.titulo, texto: reg.campos.filter(c => borr.campos.includes(c.c)).map(c => c.t).join("\n\n"), vinculos: borr.vinculos, fotos: reg.fotos.filter(f => f.fid && borr.fotos.includes(f.fid))}]);
+  }
+  function refrescar() {
+    pintarPanel();
+    if (!V) return;
+    V.OBRAS[0].partes = partes(D.paquete, armarBorrador());
+    const k = V.OBRAS[0].partes.length - 1;
+    history.replaceState(null, "", location.pathname + location.search + "#obra-parte-" + k);
+    V.abrirParte("obra", k); traerFotos();
+  }
+  function elegir(k) {
+    reg = D.registros.find(r => kreg(r) === k) || null; sucio = false;
+    const v = reg && reg.vinculo; borr = reg ? {vinculos: (v ? v.vinculos : []).map(x => ({...x})), campos: v ? v.campos.slice() : [], fotos: v ? v.fotos.slice() : []} : null;
+    refrescar();
+    if (reg) reg.fotos.filter(f => f.fid).forEach(f => traerFoto(f.fid, {tbl: reg.tbl, id: reg.id}));
+  }
+  function alternar(t, id) {
+    const i = borr.vinculos.findIndex(v => v.t === t && v.id === id);
+    if (i >= 0) borr.vinculos.splice(i, 1); else borr.vinculos.push({t, id, estado: "curso"});
+    sucio = true; refrescar();
+  }
+  async function hacer(accion, datos, listo) {
+    panel.querySelectorAll("button,select,input").forEach(b => b.disabled = true);
+    let j; try { j = await pedir(accion, datos); } catch (_) { j = {ok: false, error: "No hubo respuesta del servidor. Probá de nuevo."}; }
+    if (!j.ok) { pintarPanel(); ponerFotos(); alert(j.error || "No se pudo."); return false; }
+    if (listo) { await recargar(); V ? V.aviso(listo) : 0; }
+    return true;
+  }
+  async function recargar() {
+    const k = reg && kreg(reg), habia = D && D.paquete && JSON.stringify(D.modelo), j = await pedir("ver", {});
+    if (!j.ok) return mensaje("No se pudo abrir el seguimiento", j.error, true);
+    D = j; marcarIds(); sucio = false;
+    if (habia && habia !== JSON.stringify(D.modelo) || !V && D.paquete) return location.reload();
+    $("#segFecha") && $("#segFecha").remove(); cabecera(D.vista.actualizado);
+    elegir(k || "");
+  }
+  // qué avance publicado corresponde a cada registro (el id público es una huella, no el id del registro)
+  function marcarIds() { const av = D.vista.avances || []; D.registros.forEach(r => { const a = r.publicado && av.find(x => x.publicado === r.publicado); r.pubId = a ? a.id : ""; }); }
+
+  panel.addEventListener("change", e => {
+    const t = e.target;
+    if (t.id === "segReg") { if (sucio && !confirm("Hay cambios sin guardar en el borrador. ¿Cambiar igual?")) { t.value = kreg(reg); return; } return elegir(t.value); }
+    if (t.id === "segSec" && t.value) return alternar("sector", t.value);
+    if (t.id === "segArch" && t.files[0]) return cargar(t.files[0]);
+    if (t.dataset.est) borr.vinculos[+t.dataset.est].estado = t.value;
+    else if (t.dataset.campo) borr.campos = reg.campos.map(c => c.c).filter(c => c === t.dataset.campo ? t.checked : borr.campos.includes(c));
+    else if (t.dataset.foto) borr.fotos = reg.fotos.map(f => f.fid).filter(f => f && (f === t.dataset.foto ? t.checked : borr.fotos.includes(f)));
+    else return;
+    sucio = true; refrescar();
+  });
+  async function cargar(a) {
+    let p; try { p = JSON.parse(await a.text()); } catch (_) { return alert("Ese archivo no se puede leer."); }
+    if (await hacer("modelo", {paquete: p})) location.reload();
+  }
+  panel.addEventListener("click", async e => {
+    const b = e.target.closest("[data-a]"); if (!b) return;
+    const a = b.dataset.a, r = reg && {tbl: reg.tbl, id: reg.id};
+    if (a === "cargar") $("#segArch").click();
+    else if (a === "quitar") { borr.vinculos.splice(+b.dataset.i, 1); sucio = true; refrescar(); }
+    else if (a === "pubmod") { if (confirm("El propietario va a ver este modelo. ¿Publicarlo?") && await hacer("modelo_publicar", {})) location.reload(); }
+    else if (a === "ocultar") { if (confirm("El propietario deja de ver el modelo y los avances. ¿Seguir?") && await hacer("modelo_ocultar", {})) location.reload(); }
+    else if (a === "guardar") hacer("vinculo", {...r, vinculo: borr}, "Borrador guardado");
+    else if (a === "publicar") { if (await hacer("vinculo", {...r, vinculo: borr})) hacer("publicar", r, "Avance publicado"); }
+    else if (a === "despublicar") hacer("despublicar", r, "Ya no lo ve el propietario");
+    else if (a === "huerfano") hacer("despublicar", {clave: b.dataset.k}, "Ya no lo ve el propietario");
+  });
+  window.addEventListener("beforeunload", e => { if (sucio) e.preventDefault(); });
+
+  // ---- arranque
+  (async function () {
+    if (ESTUDIO && !(api && equipo.clave)) return mensaje("Este equipo no está vinculado", "Vinculalo desde Obra Control, en el panel de Drive, y volvé a entrar.");
+    if (!ESTUDIO && !(prop && prop.api && prop.clave)) return mensaje("Entrá desde tu link", "Abrí el link que te mandó el estudio y tocá «Seguimiento de obra». Si no te aparece, pedile al estudio el link nuevo.");
+    mensaje("Abriendo el seguimiento…"); caja.querySelector(".acc").remove();
+    let j; try { j = await pedir("ver", {}); } catch (_) { return mensaje("No se pudo abrir el seguimiento", "Revisá la conexión.", true); }
+    if (j.sinAcceso) return mensaje("Este acceso no está habilitado", "Si creés que es un error, escribile al estudio.");
+    if (!j.ok) return mensaje("No se pudo abrir el seguimiento", j.error, true);
+    D = j;
+    if (!ESTUDIO) {
+      if (!j.publicado) return mensaje("Seguimiento 3D todavía no publicado", "Cuando el estudio lo publique, lo vas a ver acá.");
+      caja.hidden = true; arrancar(j.paquete, j.avances); cabecera(j.actualizado); return;
+    }
+    marcarIds();
+    if (!D.paquete) {
+      mensaje("Seguimiento 3D todavía no publicado", "Cargá el modelo de «" + D.obra.nombre + "» para empezar."); caja.firstChild.appendChild(panel); pintarPanel(); return;
+    }
+    caja.hidden = true; arrancar(D.paquete, D.vista.avances || []); cabecera(D.vista.actualizado);
+    const col = document.createElement("div"); col.className = "segder"; $("#informe").before(col); col.append(panel, $("#informe")); pintarPanel();
+    const k = q.get("reg"); if (k && D.registros.some(r => kreg(r) === k)) elegir(k);
+    else if (k) alert("Ese registro todavía no llegó al servidor. Volvé a Obra Control y esperá a que diga «Sincronizado».");
+  })();
+})();
+</script>
+</body>
+</html>
