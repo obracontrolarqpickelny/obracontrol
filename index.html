@@ -5433,7 +5433,7 @@ function progress(v,mx,col){const p=mx>0?Math.min(v/mx*100,100):0;return `<div c
 function priSelector(hid,cur){return `<div class="fg"><label class="fl">Prioridad</label><div class="flex gap-4">${PRI.map(p=>`<button type="button" class="btn btn-s pri-${p}${(cur||'media')===p?' btn-act':''}" onclick="selPri('${hid}','${p}',this)">${p}</button>`).join('')}</div><input type="hidden" id="${hid}" value="${cur||'media'}"></div>`;}
 function selPri(hid,val,btn){$(hid).value=val;btn.parentElement.querySelectorAll('.btn').forEach(b=>b.classList.remove('btn-act'));btn.classList.add('btn-act');}
 
-document.addEventListener('keydown',e=>{if(e.key==='Escape'){document.querySelectorAll('.mo.open').forEach(m=>m.classList.remove('open'));if(S.menu){S.menu=false;render();}if(S.searchOpen){S.searchOpen=false;render();}if(S.visitaDetail||S.matDetail){S.visitaDetail=null;S.matDetail=null;render();}closeLB();}});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){if(document.getElementById('notaM')){_notaAtras();return;}document.querySelectorAll('.mo.open').forEach(m=>m.classList.remove('open'));if(S.menu){S.menu=false;render();}if(S.searchOpen){S.searchOpen=false;render();}if(S.visitaDetail||S.matDetail){S.visitaDetail=null;S.matDetail=null;render();}closeLB();}});
 
 // ═══════════════════════════════════════
 // RENDER
@@ -10979,11 +10979,12 @@ function _setResponsableNota(id,nombre){
 }
 // ⇄ Enviar la nota a un colaborador (si es tarea, le llega como tarea)
 // ═══════ COMPARTIR NOTAS COMO IMAGEN (WhatsApp, mail…) ═══════
-// Se dibujan en un lienzo en alta resolución (PNG, 1440 px de ancho) y se
+// Se dibujan en un lienzo en alta resolución, en páginas (para WhatsApp, 3 de
+// ancho por 4 de alto: achica toda imagen a 1600 puntos del lado largo), y se
 // comparten con el menú del teléfono, donde se elige WhatsApp, Gmail, etc.
 // Las imágenes se preparan al abrir la ventana: el teléfono sólo deja abrir
 // ese menú en el mismo toque, sin esperas.
-var _IMG_W=720,_IMG_E=2;
+var _IMG_W=720;
 function _imgEnvolver(ctx,txt,ancho){
   var out=[];
   String(txt||'').split('\n').forEach(function(par){
@@ -11008,153 +11009,173 @@ function _imgComentariosFoto(ph){
   (ph.comments||[]).forEach(function(c){var t=String((c&&c.text)||'').trim();if(t)out.push('💬 '+t+(c.author?' — '+c.author:''));});
   return out;
 }
-async function _imgFotosNota(n,max){
+async function _imgFotosNota(n,op){
   // Todas a la vez (antes de a una: con varias fotos tardaba mucho)
-  var fs=(n.photos||[]).filter(function(x){return x&&!x.deletedAt;});
-  var out=await Promise.all(fs.slice(0,max).map(async function(f){
-    var im=null;
-    try{var du=await _fotoComoDataUrl(f);if(du)im=await _imgCargar(du);}catch(_){}
+  var fs=(n.photos||[]).filter(function(x){return x&&!x.deletedAt;}),tot=fs.length;
+  if(op.sel)fs=fs.filter(function(x,i){return op.sel[i];});
+  else fs=fs.slice(0,40);
+  var out=await Promise.all(fs.map(async function(f){
+    var im=null,k=n.id+'|'+((f&&f.url)||f),c=op.cache||{};
+    try{im=await (c[k]||(c[k]=_fotoComoDataUrl(f).then(function(du){return du?_imgCargar(du):null;})));}catch(_){}
+    if(!im)delete c[k];
     return {im:im,coms:_imgComentariosFoto(f)};
   }));
-  return {imgs:out,total:fs.length};
+  return {imgs:out,mas:op.sel?0:tot-fs.length};
 }
-async function _imgFotosDeNotas(notas,conFotos){
-  var fotos={};if(!conFotos)return fotos;
-  var r=await Promise.all(notas.map(function(n){return _imgFotosNota(n,12);}));
-  notas.forEach(function(n,i){fotos[n.id]=r[i];});
-  return fotos;
-}
-// Dibuja (o sólo mide, si ctx es null) una lista de notas; devuelve el alto
-function _imgDibujar(ctx,notas,fotos,obra,rangos){
-  var med=document.createElement('canvas').getContext('2d'),c=ctx||med,W=_IMG_W,P=28,y=P,cw=W-2*P,F="'Inter','Roboto',system-ui,sans-serif";
-  var txt=function(t,x,yy,font,col,alin){c.font=font;if(ctx){c.fillStyle=col||'#1c2433';c.textAlign=alin||'left';c.fillText(t,x,yy);}return c.measureText(t).width;};
-  var rect=function(x,yy,w,h,r,col,borde){if(!ctx)return;c.beginPath();if(c.roundRect)c.roundRect(x,yy,w,h,r);else c.rect(x,yy,w,h);c.fillStyle=col;c.fill();if(borde){c.strokeStyle=borde;c.lineWidth=1;c.stroke();}};
-  // Encabezado
-  txt((obra||'').toUpperCase(),P,y+12,"600 11px "+F,'#b45309');y+=22;
-  txt(notas.length>1?notas.length+' notas':_notaTipoLabel(notas[0].tipo||'registro').replace(/^\S+\s/,''),P,y+18,"650 20px "+F,'#1c2433');
-  txt(new Date().toLocaleDateString('es-AR',{day:'numeric',month:'long',year:'numeric'}),W-P,y+18,"400 12px "+F,'#6b7586','right');
-  y+=36;
+// ── Compaginación ──
+// La nota se arma en bloques (un renglón, una fila de fotos con sus comentarios)
+// y las páginas se cortan siempre entre un bloque y otro: nunca en medio de una
+// foto ni de su comentario. Las fotos van enteras, sin recortar los bordes.
+// «sig»: ese bloque no puede quedar último en la hoja, va junto con el que sigue.
+var _IMG_F="'Inter','Roboto',system-ui,sans-serif",_IMG_P=28,_IMG_PIE=40;
+function _imgTxt(c,t,x,y,font,col,alin){c.font=font+' '+_IMG_F;c.fillStyle=col||'#1c2433';c.textAlign=alin||'left';c.fillText(t,x,y);}
+function _imgRect(c,x,y,w,h,r,col,borde){c.beginPath();if(c.roundRect)c.roundRect(x,y,w,h,r);else c.rect(x,y,w,h);c.fillStyle=col;c.fill();if(borde){c.strokeStyle=borde;c.lineWidth=1;c.stroke();}}
+function _imgBloques(notas,fotos,op,util){
+  var med=document.createElement('canvas').getContext('2d'),x0=_IMG_P+18,iw=_IMG_W-2*_IMG_P-36,bl=[];
+  var env=function(t,font,w){med.font=font+' '+_IMG_F;return _imgEnvolver(med,t,w);};
   notas.forEach(function(n,k){
-    var hecha=_notaHecha(n),alerta=!!n.alerta,col=alerta?'#dc2626':(n.tipo==='pendiente'?'#ca8a04':'#0f766e');
-    var x0=P+18,iw=cw-36,y0=y,yy=y+18;
-    // medir el contenido primero
-    var lineas=function(t,font,w){c.font=font;return _imgEnvolver(c,t,w);};
-    var tit=n.titulo||String(n.texto||'').split('\n')[0];
-    var cuerpo=n.titulo?String(n.texto||''):String(n.texto||'').split('\n').slice(1).join('\n');
-    var lT=lineas(tit,"650 17px "+F,iw),lC=cuerpo.trim()?lineas(cuerpo,"400 14.5px "+F,iw):[];
-    var chips=[];
-    if(n.tipo==='pendiente'){
-      if(_notaEsImp(n.prioridad))chips.push(['⭐ Importante','#a16207','#fef9c3']);
-      if(n.vence)chips.push(['⏰ Vence '+fmt(n.vence),'#9a3412','#ffedd5']);
-      if(n.responsable)chips.push(['👤 '+n.responsable,'#1d4ed8','#dbeafe']);
-      chips.push(hecha?['✓ Hecha','#15803d','#dcfce7']:['Pendiente','#6b7586','#f1f5f9']);
-    }
-    if(alerta)chips.unshift(['🚨 Alerta','#b91c1c','#fee2e2']);
-    // Fotos de a dos por fila (una sola, a todo el ancho), cada una con sus comentarios abajo
-    var fo=fotos[n.id]||{imgs:[],total:0},nf=fo.imgs.length,colsF=nf===1?1:2,gap=10,fw=(iw-(colsF-1)*gap)/colsF,fh=nf===1?Math.min(iw*0.66,400):fw*0.75;
-    var comL=fo.imgs.map(function(x){c.font="400 12.5px "+F;var l=[];x.coms.forEach(function(t){l=l.concat(_imgEnvolver(c,t,fw));});return l.slice(0,10);});
-    var filasF=[];for(var r=0;r*colsF<nf;r++){var mx=0;for(var k=r*colsF;k<Math.min(nf,(r+1)*colsF);k++)mx=Math.max(mx,comL[k].length);filasF.push(fh+(mx?6+mx*17:0)+gap);}
-    var hF=nf?filasF.reduce(function(a,b){return a+b;},0)+4:0;
-    var h=18+18+(chips.length?30:0)+lT.length*23+(lC.length?8+lC.length*21.5:0)+(nf?12+hF:0)+(fo.total>nf?20:0)+16;
-    rect(P,y0,cw,h,14,'#ffffff','#e5e8ee');
-    if(ctx){c.fillStyle=col;c.beginPath();if(c.roundRect)c.roundRect(P,y0,5,h,[14,0,0,14]);else c.rect(P,y0,5,h);c.fill();}
-    txt(_notaTipoLabel(n.tipo||'registro'),x0,yy+4,"600 12px "+F,col);
-    txt(fmt(n.fecha)+(n.hora?' · '+n.hora:''),P+cw-18,yy+4,"400 12px "+F,'#6b7586','right');
-    yy+=18;
-    if(chips.length){
-      var cx=x0;yy+=4;
-      chips.forEach(function(ch){c.font="600 12px "+F;var w=c.measureText(ch[0]).width+18;if(cx+w>x0+iw){return;}rect(cx,yy-2,w,22,11,ch[2]);txt(ch[0],cx+9,yy+13,"600 12px "+F,ch[1]);cx+=w+6;});
-      yy+=26;
-    }
-    lT.forEach(function(l){yy+=23;txt(l,x0,yy-5,"650 17px "+F,hecha?'#6b7586':'#1c2433');});
-    if(lC.length){yy+=8;lC.forEach(function(l){yy+=21.5;txt(l,x0,yy-5,"400 14.5px "+F,'#3e4858');});}
-    if(nf){
-      yy+=12;
-      var acum=[0];filasF.forEach(function(h,r){acum.push(acum[r]+h);});
-      if(rangos)filasF.forEach(function(hh,r){rangos.push({y0:yy+acum[r],y1:yy+acum[r]+hh-gap,fila:1});});
-      fo.imgs.forEach(function(x,i){
-        var im=x.im,cx=x0+(i%colsF)*(fw+gap),cy=yy+acum[Math.floor(i/colsF)];
-        if(ctx&&!im){rect(cx,cy,fw,fh,8,'#eef1f5','#e5e8ee');txt('📷 Foto no disponible (sin conexión)',cx+fw/2,cy+fh/2+4,"500 12.5px "+F,'#6b7586','center');}
-        else if(ctx){
-          var r=Math.max(fw/im.width,fh/im.height),sw=fw/r,sh=fh/r;
-          c.save();c.beginPath();if(c.roundRect)c.roundRect(cx,cy,fw,fh,8);else c.rect(cx,cy,fw,fh);c.clip();
-          c.drawImage(im,(im.width-sw)/2,(im.height-sh)/2,sw,sh,cx,cy,fw,fh);c.restore();
-        }
-        comL[i].forEach(function(l,j){txt(l,cx,cy+fh+18+j*17,"400 12.5px "+F,'#3e4858');});
+    if(k)bl.push({k:-1,h:12,sep:1});
+    var hecha=_notaHecha(n),alerta=!!n.alerta,col=alerta?'#dc2626':(n.tipo==='pendiente'?'#ca8a04':'#0f766e'),desde=bl.length;
+    var pon=function(h,dib,sig){bl.push({k:k,col:col,h:h,dib:dib,sig:!!sig});};
+    var renglon=function(t,font,color,alto,sig){pon(alto,function(c,y){_imgTxt(c,t,x0,y+alto*0.74,font,color);},sig);};
+    if(op.texto){
+      pon(38,function(c,y){_imgTxt(c,_notaTipoLabel(n.tipo||'registro'),x0,y+24,'600 13px',col);_imgTxt(c,fmt(n.fecha)+(n.hora?' · '+n.hora:''),x0+iw,y+24,'400 13px','#6b7586','right');},1);
+      var chips=[];
+      if(n.tipo==='pendiente'){
+        if(_notaEsImp(n.prioridad))chips.push(['⭐ Importante','#a16207','#fef9c3']);
+        if(n.vence)chips.push(['⏰ Vence '+fmt(n.vence),'#9a3412','#ffedd5']);
+        if(n.responsable)chips.push(['👤 '+n.responsable,'#1d4ed8','#dbeafe']);
+        chips.push(hecha?['✓ Hecha','#15803d','#dcfce7']:['Pendiente','#6b7586','#f1f5f9']);
+      }
+      if(alerta)chips.unshift(['🚨 Alerta','#b91c1c','#fee2e2']);
+      var fila=[],cx=0;
+      var ponFila=function(){var fl=fila;if(fl.length)pon(29,function(c,y){fl.forEach(function(q){_imgRect(c,x0+q.x,y,q.w,23,11,q.ch[2]);_imgTxt(c,q.ch[0],x0+q.x+9,y+16,'600 12.5px',q.ch[1]);});},1);fila=[];cx=0;};
+      chips.forEach(function(ch){med.font='600 12.5px '+_IMG_F;var w=Math.min(iw,med.measureText(ch[0]).width+18);if(cx&&cx+w>iw)ponFila();fila.push({x:cx,w:w,ch:ch});cx+=w+6;});
+      ponFila();
+      var tit=n.titulo||String(n.texto||'').split('\n')[0],cuerpo=n.titulo?String(n.texto||''):String(n.texto||'').split('\n').slice(1).join('\n');
+      var lT=env(tit,'650 19px',iw).filter(Boolean);
+      lT.forEach(function(l,i){renglon(l,'650 19px',hecha?'#6b7586':'#1c2433',26,i===0||i===lT.length-1);});
+      if(cuerpo.trim()){
+        pon(6,null,1);
+        var lC=env(cuerpo.replace(/\s+$/,''),'400 16px',iw);
+        lC.forEach(function(l,i){renglon(l,'400 16px','#3e4858',23,i===0&&lC.length>1);});
+      }
+    }else pon(6,null,1);
+    // Fotos: de a dos, a la misma altura; sola si es la última suelta, si es muy
+    // alargada o si su comentario es largo
+    var fo=fotos[n.id]||{imgs:[],mas:0},GAP=14,FC='400 15px',LC=20;
+    var prop=function(x){return x.im?x.im.width/x.im.height:4/3;};
+    var parDe=function(a,b){
+      var h=Math.min(420,(iw-GAP)/(prop(a)+prop(b))),ws=[prop(a)*h,prop(b)*h];
+      return Math.min(ws[0],ws[1])>=190&&[a,b].every(function(x,j){var t=0;x.coms.forEach(function(m){t+=env(m,FC,ws[j]).length;});return t<=6;})?ws:null;
+    };
+    for(var i=0;i<fo.imgs.length;){
+      var par=i+1<fo.imgs.length?parDe(fo.imgs[i],fo.imgs[i+1]):null;
+      var its=fo.imgs.slice(i,i+(par?2:1)),sobra=[],xx=x0;
+      i+=its.length;
+      var cel=its.map(function(x,j){
+        var caja=par?par[j]:iw,im=x.im,e=par?0:Math.min(iw/(im||{width:4}).width,500/(im||{height:3}).height);
+        var w=par?par[j]:(im?im.width*e:300),h=par?par[j]/prop(x):(im?im.height*e:225),lin=[],px=xx;
+        xx+=caja+GAP;
+        x.coms.forEach(function(m){lin=lin.concat(env(m,FC,caja));});
+        // Un comentario larguísimo sigue abajo, a todo el ancho y con cortes entre renglones
+        var cab=Math.max(3,Math.floor((util-h-60)/LC));
+        if(lin.length>cab){sobra=sobra.concat(env(lin.slice(cab).join(' '),FC,iw));lin=lin.slice(0,cab);}
+        return {im:im,x:px,w:w,h:h,lin:lin};
       });
-      yy+=hF;
+      var altoF=Math.max.apply(null,cel.map(function(q){return q.h+(q.lin.length?8+q.lin.length*LC:0);}));
+      (function(cel){pon(12+altoF,function(c,y){
+        cel.forEach(function(q){
+          var yy=y+12;
+          if(q.im){c.save();c.beginPath();if(c.roundRect)c.roundRect(q.x,yy,q.w,q.h,8);else c.rect(q.x,yy,q.w,q.h);c.clip();c.drawImage(q.im,q.x,yy,q.w,q.h);c.restore();}
+          else{_imgRect(c,q.x,yy,q.w,q.h,8,'#eef1f5','#e5e8ee');_imgTxt(c,'📷 Foto no disponible',q.x+q.w/2,yy+q.h/2+5,'500 14px','#6b7586','center');}
+          q.lin.forEach(function(l,j){_imgTxt(c,l,q.x,yy+q.h+8+j*LC+14,FC,'#3e4858');});
+        });
+      });})(cel);
+      sobra.forEach(function(l){renglon(l,FC,'#3e4858',LC);});
     }
-    if(fo.total>nf){yy+=20;txt('📷 '+(fo.total-nf)+' foto'+(fo.total-nf>1?'s':'')+' más en la app',x0,yy-4,"400 12px "+F,'#6b7586');}
-    if(rangos)rangos.push({y0:y0,y1:y0+h});
-    y=y0+h+12;
+    if(fo.mas>0)renglon('📷 '+fo.mas+' foto'+(fo.mas>1?'s':'')+' más en la app','400 14px','#6b7586',30);
+    bl[bl.length-1].sig=true;pon(18,null);
+    bl[desde].ini=1;
   });
-  y+=6;
-  txt('FEDERICO PICKELNY · ARQUITECTO',P,y+10,"600 10.5px "+F,'#b45309');
-  txt('ObraControl',W-P,y+10,"400 10.5px "+F,'#94a3b8','right');
-  return y+26;
+  return bl;
 }
-async function _imgDeNotas(notas,conFotos,obra,formato,fotos){
-  fotos=fotos||await _imgFotosDeNotas(notas,conFotos);
+// Reparte los bloques en páginas. Devuelve [{b:[{b,y}],alto}]
+function _imgPaginar(bl,utilDe){
+  var pags=[],p=null,y=0,util=0;
+  var nueva=function(b){p={b:[]};pags.push(p);util=utilDe(pags.length-1);y=b.k>=0&&!b.ini?12:0;};
+  var pone=function(b){p.b.push({b:b,y:y});y+=b.h;p.alto=y;};
+  for(var i=0;i<bl.length;){
+    var j=i,h=bl[i].h;while(bl[j].sig&&j+1<bl.length){j++;h+=bl[j].h;}
+    if(!p)nueva(bl[i]);
+    if(h>util-12){ // no entra junto en ninguna hoja: bloque por bloque
+      if(p.b.length&&y+bl[i].h>util)nueva(bl[i]);
+      pone(bl[i]);i++;continue;
+    }
+    if(p.b.length&&y+h>util){if(bl[i].sep){i++;p=null;continue;}nueva(bl[i]);}
+    for(;i<=j;i++)pone(bl[i]);
+  }
+  return pags;
+}
+// A veces el navegador deja esperando la conversión (pantalla apagada, app de
+// fondo): si tarda, se hace por el camino directo para no quedar en «Preparando»
+function _imgBlob(cv,mime){
+  return new Promise(function(ok){
+    var listo=false,fin=function(b){if(!listo){listo=true;clearTimeout(r);ok(b);}};
+    var r=setTimeout(function(){
+      if(listo)return;
+      try{var s=atob(cv.toDataURL(mime,0.92).split(',')[1]),u=new Uint8Array(s.length);for(var i=0;i<s.length;i++)u[i]=s.charCodeAt(i);fin(new Blob([u],{type:mime}));}catch(_){fin(null);}
+    },1500);
+    cv.toBlob(fin,mime,0.92);
+  });
+}
+async function _imgPaginas(notas,op){
+  var fotos={},faltan=0;
+  if(op.fotos){
+    var r=await Promise.all(notas.map(function(n){return _imgFotosNota(n,op);}));
+    notas.forEach(function(n,i){fotos[n.id]=r[i];r[i].imgs.forEach(function(x){if(!x.im)faltan++;});});
+  }
   try{await document.fonts.ready;}catch(_){}
-  var rangos=[],alto=_imgDibujar(null,notas,fotos,obra,rangos);
-  var cv=document.createElement('canvas');cv.width=_IMG_W*_IMG_E;cv.height=Math.ceil(alto*_IMG_E);
-  var ctx=cv.getContext('2d');ctx.scale(_IMG_E,_IMG_E);
-  ctx.fillStyle='#f6f7f9';ctx.fillRect(0,0,_IMG_W,alto);
-  _imgDibujar(ctx,notas,fotos,obra,[]);
-  if(formato==='pdf')return _pdfDeCanvas(cv,rangos,alto);
-  var mime=formato==='jpg'?'image/jpeg':'image/png';
-  return await new Promise(function(ok){cv.toBlob(function(b){ok(b);},mime,0.93);});
+  var pdf=op.formato==='pdf',W=_IMG_W,P=_IMG_P,E=pdf?2.5:3,pagH=pdf?Math.floor(W*842/595):W*4/3;
+  var CAB=P+54,CAB2=P+26,utilDe=function(i){return pagH-(i?CAB2:CAB)-_IMG_PIE;};
+  var bl=_imgBloques(notas,fotos,op,pagH-CAB-_IMG_PIE),pags=_imgPaginar(bl,utilDe);
+  // Imagen: si se pasa por poco, entra todo en una sola
+  if(!pdf&&pags.length===2){var una=_imgPaginar(bl,function(){return utilDe(0)+150;});if(una.length===1)pags=una;}
+  var N=pags.length,quien=notas.length>1?notas.length+' notas':op.texto?_notaTipoLabel(notas[0].tipo||'registro').replace(/^\S+\s/,''):(((fotos[notas[0].id]||{}).imgs||[]).length===1?'Foto':'Fotos');
+  var mime=op.formato==='png'?'image/png':'image/jpeg',out=[];
+  for(var k=0;k<N;k++){
+    var pg=pags[k],top=k?CAB2:CAB,H=pdf?pagH:Math.ceil(top+pg.alto+_IMG_PIE),cv=document.createElement('canvas');
+    cv.width=Math.round(W*E);cv.height=Math.round(H*E);
+    var c=cv.getContext('2d');c.scale(E,E);c.fillStyle='#f6f7f9';c.fillRect(0,0,W,H+1);
+    _imgTxt(c,String(op.obra||'').toUpperCase(),P,P+12,'600 12px','#b45309');
+    if(!k){
+      _imgTxt(c,quien,P,P+40,'650 21px');
+      _imgTxt(c,new Date().toLocaleDateString('es-AR',{day:'numeric',month:'long',year:'numeric'}),W-P,P+40,'400 13px','#6b7586','right');
+    }else _imgTxt(c,quien+' (sigue)',W-P,P+12,'500 12px','#6b7586','right');
+    // El recuadro de cada nota: redondeado donde empieza y donde termina
+    for(var a=0;a<pg.b.length;){
+      var q=pg.b[a].b,z=a;while(z+1<pg.b.length&&pg.b[z+1].b.k===q.k)z++;
+      if(q.k>=0){
+        var ul=pg.b[z],fin=bl[bl.indexOf(ul.b)+1],sigue=!!(fin&&fin.k===q.k);
+        var y0=top+(q.ini?pg.b[a].y:0),y1=top+ul.y+ul.b.h+(sigue?8:0),rs=q.ini?14:0,ri=sigue?0:14;
+        _imgRect(c,P,y0,W-2*P,y1-y0,[rs,rs,ri,ri],'#ffffff','#e5e8ee');
+        _imgRect(c,P,y0,5,y1-y0,[rs,0,0,ri],q.col);
+      }
+      a=z+1;
+    }
+    pg.b.forEach(function(x){if(x.b.dib)x.b.dib(c,top+x.y);});
+    _imgTxt(c,'FEDERICO PICKELNY · ARQUITECTO',P,H-14,'600 11px','#b45309');
+    if(N>1)_imgTxt(c,'Página '+(k+1)+' de '+N,W/2+40,H-14,'500 11px','#6b7586','center');
+    _imgTxt(c,'ObraControl',W-P,H-14,'400 11px','#94a3b8','right');
+    var b=await _imgBlob(cv,mime);
+    if(!b)throw new Error('el teléfono se quedó sin memoria');
+    out.push({b:b,w:cv.width,h:cv.height});cv.width=cv.height=0;
+  }
+  return {pags:out,faltan:faltan};
 }
-// Imagen para WhatsApp: en páginas con forma de pantalla (3 de ancho por 4 de
-// alto) y al triple de resolución. WhatsApp achica toda imagen a 1600 puntos
-// del lado largo: una imagen larga quedaba de 300-400 de ancho y se pixelaba.
-// Se corta entre una nota y otra, o entre filas de fotos.
-var _IMG_EP=3;
-async function _imgPaginasNotas(notas,conFotos,obra,formato){
-  var fotos=await _imgFotosDeNotas(notas,conFotos);
-  try{await document.fonts.ready;}catch(_){}
-  var W=_IMG_W,E=_IMG_EP,rangos=[],alto=_imgDibujar(null,notas,fotos,obra,rangos);
-  var pagH=Math.round(W*4/3),cortes=[0],ini=0;
-  while(alto-ini>pagH*1.15){
-    var lim=ini+pagH,mejor=0;
-    rangos.forEach(function(r){if(r.y1+6<=lim&&r.y1+6>ini+120)mejor=Math.max(mejor,r.y1+6);});
-    ini=mejor||lim;cortes.push(ini);
-  }
-  cortes.push(alto);
-  var mime=formato==='png'?'image/png':'image/jpeg',out=[];
-  for(var k=0;k<cortes.length-1;k++){
-    var h=cortes[k+1]-cortes[k],cv=document.createElement('canvas');
-    cv.width=W*E;cv.height=Math.ceil(h*E);
-    var ctx=cv.getContext('2d');ctx.scale(E,E);
-    ctx.fillStyle='#f6f7f9';ctx.fillRect(0,0,W,h);
-    ctx.translate(0,-cortes[k]);
-    _imgDibujar(ctx,notas,fotos,obra,null);
-    out.push(await new Promise(function(ok){cv.toBlob(function(b){ok(b);},mime,0.92);}));
-    cv.width=cv.height=0;
-  }
-  return out;
-}
-// PDF A4 armado acá mismo: cada página es un pedazo de la imagen, cortado
-// entre una nota y otra (una nota más larga que la hoja se corta donde toque)
-async function _pdfDeCanvas(cv,rangos,alto){
-  var W=_IMG_W,E=_IMG_E,pagH=Math.floor(W*842/595),cortes=[0],ini=0;
-  // Si lo que sobra es poquito (por ejemplo, sólo el pie), entra achicando apenas la hoja
-  while(alto-ini>pagH*1.1){
-    var lim=ini+pagH,mejor=0;
-    rangos.forEach(function(r){if(r.y1+6<=lim&&r.y1+6>ini+60)mejor=Math.max(mejor,r.y1+6);});
-    ini=mejor||lim;cortes.push(ini);
-  }
-  cortes.push(alto);
-  var pags=[];
-  for(var k=0;k<cortes.length-1;k++){
-    var h=cortes[k+1]-cortes[k],pc=document.createElement('canvas');pc.width=W*E;pc.height=Math.ceil(Math.max(pagH,h)*E);
-    var x=pc.getContext('2d');x.fillStyle='#ffffff';x.fillRect(0,0,pc.width,pc.height);
-    x.drawImage(cv,0,Math.round(cortes[k]*E),W*E,Math.round(h*E),0,0,W*E,Math.round(h*E));
-    var du=pc.toDataURL('image/jpeg',0.9),bin=atob(du.split(',')[1]),by=new Uint8Array(bin.length);
-    for(var i=0;i<bin.length;i++)by[i]=bin.charCodeAt(i);
-    pags.push({bytes:by,w:pc.width,h:pc.height});
-  }
-  return _pdfDeJpegs(pags);
+async function _pdfDePaginas(pags){
+  var l=[];for(var i=0;i<pags.length;i++)l.push({bytes:new Uint8Array(await pags[i].b.arrayBuffer()),w:pags[i].w,h:pags[i].h});
+  return _pdfDeJpegs(l);
 }
 function _pdfDeJpegs(pags){
   var partes=[],largo=0,offs=[],enc=new TextEncoder();
@@ -11182,56 +11203,102 @@ var _COMP_MIME={pdf:'application/pdf',png:'image/png',jpg:'image/jpeg'};
 async function _compPreparar(){
   var st=window._compSt;if(!st)return;
   var gen=(st.gen||0)+1;st.gen=gen;st.files=null;
-  var est=document.getElementById('comp_est');if(est)est.textContent='Preparando la imagen…';
+  var est=document.getElementById('comp_est');if(est)est.textContent='Preparando…';
   _compBotones(false);
+  var nSel=st.elegir?Object.keys(st.sel).length:0;
+  if(st.elegir&&!nSel){
+    var _pv=document.getElementById('comp_prev');if(_pv)_pv.innerHTML='';
+    if(est)est.textContent='Tocá las fotos que querés mandar. Van con sus comentarios; el resto no se manda.';
+    return;
+  }
   var obra=((D.projects||[]).find(function(x){return x.id===S.proj;})||{}).name||'';
   var notas=st.ids.map(function(id){return (D.notas||[]).find(function(x){return x.id===id;});}).filter(Boolean);
-  var files=[];
+  var files=[],previa=[],faltan=0;
   try{
-    var fmt=st.formato||'pdf',mime=_COMP_MIME[fmt];
-    // Imagen: una o más páginas por envío ("(1 de 3)" en el nombre)
+    var fm=st.formato||'pdf',mime=_COMP_MIME[fm],limpio=obra.replace(/[\\\/:*?"<>|]+/g,' ');
+    var op={fotos:st.elegir||st.fotos,sel:st.elegir?Object.assign({},st.sel):null,texto:!st.elegir||st.texto,obra:obra,formato:fm,cache:st.cache};
     var armar=async function(ns,nombre){
-      if(fmt==='pdf'){var b=await _imgDeNotas(ns,st.fotos,obra,fmt);files.push(new File([b],nombre,{type:mime}));return;}
-      var ps=await _imgPaginasNotas(ns,st.fotos,obra,fmt);
-      ps.forEach(function(b,k){files.push(new File([b],ps.length>1?nombre.replace(/(\.[a-z]+)$/,' ('+(k+1)+' de '+ps.length+')$1'):nombre,{type:mime}));});
+      var r=await _imgPaginas(ns,op),ps=r.pags;faltan+=r.faltan;
+      ps.forEach(function(p){previa.push(p.b);});
+      if(fm==='pdf'){files.push(new File([await _pdfDePaginas(ps)],nombre,{type:mime}));return;}
+      // Imagen: una o más páginas por envío ("(1 de 3)" en el nombre)
+      ps.forEach(function(p,k){files.push(new File([p.b],ps.length>1?nombre.replace(/(\.[a-z]+)$/,' ('+(k+1)+' de '+ps.length+')$1'):nombre,{type:mime}));});
     };
-    if(st.juntas||notas.length===1){
-      await armar(notas,notas.length===1?_imgNombre(notas[0],fmt):(notas.length+' notas - '+obra.replace(/[\\\/:*?"<>|]+/g,' ')+' - '+td()+'.'+fmt));
+    if(!op.texto)await armar(notas,(nSel===1?'Foto':'Fotos')+' - '+limpio+' - '+td()+'.'+fm);
+    else if(st.juntas||notas.length===1){
+      await armar(notas,notas.length===1?_imgNombre(notas[0],fm):(notas.length+' notas - '+limpio+' - '+td()+'.'+fm));
     }else{
-      for(var i=0;i<notas.length;i++)await armar([notas[i]],_imgNombre(notas[i],fmt));
+      for(var i=0;i<notas.length;i++)await armar([notas[i]],_imgNombre(notas[i],fm));
     }
-    // Vista previa: siempre como imagen (el PDF tiene exactamente lo mismo)
-    st.prev=fmt==='pdf'?await _imgDeNotas(st.juntas||notas.length===1?notas:[notas[0]],st.fotos,obra,'jpg'):files[0];
-  }catch(e){if(est)est.textContent='No se pudo armar la imagen: '+((e&&e.message)||e);return;}
+  }catch(e){if(st.gen===gen&&est)est.textContent='No se pudo armar: '+((e&&e.message)||e);return;}
   if(st.gen!==gen||!document.getElementById('compM'))return;
   st.files=files;
+  // Vista previa: todas las páginas, tal como se mandan
   var pv=document.getElementById('comp_prev');
-  if(pv){if(st.url)URL.revokeObjectURL(st.url);st.url=URL.createObjectURL(st.prev||files[0]);pv.innerHTML='<img src="'+st.url+'" style="width:100%;display:block;border-radius:8px;border:1px solid var(--brd)">';}
-  var _q=(st.formato||'pdf')==='pdf'?'PDF':(st.formato||'').toUpperCase();
-  if(est)est.textContent=files.length>1?files.length+' archivos '+_q+' listos (se muestra el primero)':_q+' listo · '+Math.round(files[0].size/1024)+' KB';
+  if(pv){
+    (st.urls||[]).forEach(function(u){URL.revokeObjectURL(u);});st.urls=previa.map(function(b){return URL.createObjectURL(b);});
+    pv.innerHTML=st.urls.map(function(u,i){return '<img src="'+u+'" alt="Página '+(i+1)+'" style="width:100%;display:block;border-radius:8px;border:1px solid var(--brd);margin-bottom:6px">';}).join('');pv.scrollTop=0;
+  }
+  var _q=(st.formato||'pdf')==='pdf'?'PDF':(st.formato||'').toUpperCase(),_kb=files.reduce(function(a,x){return a+x.size;},0)/1024;
+  if(est)est.innerHTML=(files.length>1?files.length+' archivos '+_q+' listos':_q+' listo')+(previa.length>1&&_q==='PDF'?' · '+previa.length+' páginas':'')+' · '+(_kb>1024?(_kb/1024).toFixed(1).replace('.',',')+' MB':Math.round(_kb)+' KB')
+    +(faltan?'<div style="color:#b45309;font-weight:700;margin-top:3px">⚠ '+(faltan===1?'1 foto no se pudo cargar y sale':faltan+' fotos no se pudieron cargar y salen')+' como «no disponible». Revisá la conexión y volvé a abrir.</div>':'');
   _compBotones(true);
+}
+// Compartir solo algunas fotos de la nota, cada una con sus comentarios. La nota
+// no se toca: la elección vive en esta ventana y se pierde al cerrarla.
+function _compFotosDe(){var st=window._compSt,n=st&&(D.notas||[]).find(function(x){return x.id===st.ids[0];});return ((n&&n.photos)||[]).filter(function(x){return x&&!x.deletedAt;});}
+function _compElegir(on){
+  var st=window._compSt;if(!st)return;st.elegir=on;
+  document.querySelectorAll('#comp_modo button').forEach(function(b,i){b.className='btn btn-s '+((i===1)===on?'btn-p':'btn-sec');});
+  document.querySelectorAll('#compM .comp-toda').forEach(function(x){x.style.display=on?'none':'';});
+  var g=document.getElementById('comp_sel');if(g)g.style.display=on?'':'none';
+  _compGrilla();_compPreparar();
+}
+function _compGrilla(){
+  var st=window._compSt,g=document.getElementById('comp_fotos');if(!st||!g)return;
+  var l=_compFotosDe();
+  g.innerHTML=l.map(function(p,i){
+    var on=!!st.sel[i],u=_resolveImg(typeof p==='string'?p:p.url)||'',co=_imgComentariosFoto(p);
+    return '<button type="button" onclick="_compFoto('+i+')" aria-pressed="'+on+'" style="position:relative;display:block;padding:4px;border-radius:10px;border:3px solid '+(on?'#16a34a':'var(--brd)')+';background:'+(on?'#f0fdf4':'var(--white)')+';cursor:pointer;text-align:left;min-width:0;font-family:inherit;color:var(--text2)">'
+      +(String(u).indexOf('[')===0||!u?'<div style="height:88px;display:flex;align-items:center;justify-content:center;font-size:24px">📷</div>':'<img src="'+esc(u)+'" loading="lazy" style="width:100%;height:88px;object-fit:contain;background:var(--gray-ll);border-radius:6px;display:block">')
+      +'<span style="position:absolute;top:6px;right:6px;width:24px;height:24px;border-radius:50%;border:2px solid '+(on?'#16a34a':'#94a3b8')+';background:'+(on?'#16a34a':'#fff')+';color:#fff;font-size:14px;font-weight:800;display:flex;align-items:center;justify-content:center">'+(on?'✓':'')+'</span>'
+      +(co.length?'<div style="font-size:11.5px;line-height:1.3;margin-top:4px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden">'+esc(co.join(' · '))+'</div>':'')+'</button>';
+  }).join('');
+  var n=Object.keys(st.sel).length,c=document.getElementById('comp_cuenta');if(c)c.textContent=n?n+' de '+l.length+' elegida'+(n===1?'':'s'):'Ninguna elegida';
+}
+function _compFoto(i){
+  var st=window._compSt;if(!st)return;
+  if(st.sel[i])delete st.sel[i];else st.sel[i]=1;
+  _compGrilla();
+  // Mientras se siguen tocando fotos no se puede mandar lo anterior
+  st.gen=(st.gen||0)+1;st.files=null;_compBotones(false);
+  clearTimeout(st.reloj);st.reloj=setTimeout(_compPreparar,350);
 }
 function _compBotones(on){document.querySelectorAll('#compM .comp-acc').forEach(function(b){b.disabled=!on;b.style.opacity=on?'1':'.5';});}
 function abrirCompartirNotas(ids){
   ids=(ids||[]).filter(function(id){return (D.notas||[]).some(function(x){return x.id===id;});});
   if(!ids.length){toast('Elegí al menos una nota','var(--orange)',2500);return;}
-  window._compSt={ids:ids,juntas:ids.length<=4,fotos:S.compFotos!==false,formato:S.compFormato||'pdf'};
+  window._compSt={ids:ids,juntas:ids.length<=4,fotos:S.compFotos!==false,formato:S.compFormato||'pdf',elegir:false,sel:{},texto:false,cache:{}};
   var st=window._compSt;
   document.getElementById('compM')?.remove();
   var d=document.createElement('div');d.className='mo open';d.id='compM';
+  var nF=ids.length===1?_compFotosDe().length:0;
   var puede=!!(navigator.canShare&&navigator.canShare({files:[new File(['x'],'x.png',{type:'image/png'})]}));
   d.innerHTML='<div class="mo-c" style="max-width:460px"><div class="mo-h"><h3>'+_nodos(18)+' Compartir '+(ids.length>1?ids.length+' notas':'la nota')+'</h3><button class="tbtn" onclick="document.getElementById(\'compM\').remove()">'+I.x+'</button></div>'
     +(ids.length>1?'<div class="flex gap-6 mb-8"><button class="btn btn-s '+(st.juntas?'btn-p':'btn-sec')+'" style="flex:1" onclick="window._compSt.juntas=true;this.className=\'btn btn-s btn-p\';this.nextElementSibling.className=\'btn btn-s btn-sec\';_compPreparar()">Todas en una imagen</button><button class="btn btn-s '+(!st.juntas?'btn-p':'btn-sec')+'" style="flex:1" onclick="window._compSt.juntas=false;this.className=\'btn btn-s btn-p\';this.previousElementSibling.className=\'btn btn-s btn-sec\';_compPreparar()">Una imagen por nota</button></div>':'')
+    +(nF?'<div id="comp_modo" class="flex gap-6 mb-8"><button class="btn btn-s btn-p" style="flex:1;min-height:40px;justify-content:center" onclick="_compElegir(false)">📝 Nota completa</button><button class="btn btn-s btn-sec" style="flex:1;min-height:40px;justify-content:center" onclick="_compElegir(true)">☑️ Elegir fotos</button></div>'
+      +'<div id="comp_sel" style="display:none"><div id="comp_cuenta" class="txs fw7 mb-4"></div><div id="comp_fotos" style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;max-height:38vh;overflow-y:auto;margin-bottom:8px"></div>'
+      +'<label class="flex items-center gap-8 ts" style="cursor:pointer;margin-bottom:12px"><input type="checkbox" onchange="window._compSt.texto=this.checked;_compPreparar()" style="width:18px;height:18px">Sumar el título y el texto de la nota</label></div>':'')
     +'<div class="txxs tc3 fw6 mb-4" style="text-transform:uppercase;letter-spacing:.05em">Formato</div>'
     +'<div id="comp_fmt" style="display:flex;gap:4px;background:var(--gray-ll);border-radius:10px;padding:4px;margin-bottom:10px">'+['pdf','png','jpg'].map(function(f){var on=st.formato===f;return '<button data-f="'+f+'" onclick="_compFormato(\''+f+'\')" style="flex:1;border:none;border-radius:8px;padding:8px 4px;font-size:13px;font-weight:'+(on?'600':'500')+';cursor:pointer;background:'+(on?'var(--white)':'transparent')+';color:'+(on?'var(--text)':'var(--text3)')+';box-shadow:'+(on?'0 1px 3px rgba(16,24,40,.12)':'none')+'">'+(f==='pdf'?'📄 PDF':f==='png'?'🖼️ PNG':'🖼️ JPG')+'</button>';}).join('')+'</div>'
-    +'<label class="flex items-center gap-8 ts mb-8" style="cursor:pointer"><input type="checkbox" '+(st.fotos?'checked':'')+' onchange="window._compSt.fotos=this.checked;S.compFotos=this.checked;saveUIState();_compPreparar()" style="width:18px;height:18px">📷 Incluir las fotos con sus comentarios</label>'
+    +'<label class="comp-toda flex items-center gap-8 ts mb-8" style="cursor:pointer"><input type="checkbox" '+(st.fotos?'checked':'')+' onchange="window._compSt.fotos=this.checked;S.compFotos=this.checked;saveUIState();_compPreparar()" style="width:18px;height:18px">📷 Incluir las fotos con sus comentarios</label>'
     +'<div id="comp_prev" style="max-height:42vh;overflow-y:auto;background:var(--gray-ll);border-radius:10px;padding:6px;margin-bottom:6px;min-height:80px"></div>'
-    +'<div id="comp_est" class="txxs tc3 mb-10">Preparando la imagen…</div>'
+    +'<div id="comp_est" class="txxs tc3 mb-10">Preparando…</div>'
     +(puede?'<button class="btn btn-w comp-acc mb-6" style="background:#16a34a;color:#fff;justify-content:center;min-height:46px;font-size:15px;gap:8px" title="Se manda directo, sin guardarlo en el teléfono" onclick="_compCompartir()"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 2 11 13"/><path d="M22 2 15 22l-4-9-9-4 20-7z"/></svg>Enviar por WhatsApp o mail</button>'
       :'<div class="txxs mb-6" style="color:#b45309">Este navegador no abre el menú para compartir: descargá el archivo y adjuntalo en WhatsApp o en el mail. En el celular sí se manda directo.</div>')
-    +'<button class="btn btn-sec btn-w mb-6" style="justify-content:center" onclick="_compSumarMas()">＋ Elegir más notas para mandar juntas</button>'
+    +'<button class="comp-toda btn btn-sec btn-w mb-6" style="justify-content:center" onclick="_compSumarMas()">＋ Elegir más notas para mandar juntas</button>'
     +'<button class="btn btn-sec btn-w comp-acc mb-6" style="justify-content:center" onclick="_compDescargar()">'+'⬇️ Descargar (sin compartir)'+'</button>'
-    +(ids.length===1?'<button class="btn btn-sec btn-w" style="justify-content:center" onclick="document.getElementById(\'compM\').remove();compartirNotaColab(\''+ids[0]+'\')">👥 Mandar a un colaborador (como antes)</button>':'')
+    +(ids.length===1?'<button class="comp-toda btn btn-sec btn-w" style="justify-content:center" onclick="document.getElementById(\'compM\').remove();compartirNotaColab(\''+ids[0]+'\')">👥 Mandar a un colaborador (como antes)</button>':'')
     +'</div>';
   document.body.appendChild(d);
   _compPreparar();
@@ -11251,16 +11318,16 @@ async function _compCompartir(){
   var st=window._compSt;if(!st||!st.files)return;
   var n1=(D.notas||[]).find(function(x){return x.id===st.ids[0];});
   try{
-    await navigator.share({files:st.files,title:st.ids.length>1?st.ids.length+' notas':_notaTituloCorto(n1)});
+    await navigator.share({files:st.files,title:st.ids.length>1?st.ids.length+' notas':st.elegir&&!st.texto?'Fotos de la obra':_notaTituloCorto(n1)});
   }catch(e){
     if(e&&e.name==='AbortError')return;
-    toast('No se pudo abrir el menú para compartir: se descarga la imagen','var(--orange)',4000);_compDescargar();
+    toast('No se pudo abrir el menú para compartir: se descarga el archivo','var(--orange)',4000);_compDescargar();
   }
 }
 function _compDescargar(){
   var st=window._compSt;if(!st||!st.files)return;
   st.files.forEach(function(f,i){setTimeout(function(){var a=document.createElement('a');a.href=URL.createObjectURL(f);a.download=f.name;document.body.appendChild(a);a.click();a.remove();},i*350);});
-  toast(st.files.length>1?'Se descargan '+st.files.length+' imágenes':'Imagen descargada ✓','var(--green)',2500);
+  toast(st.files.length>1?'Se descargan '+st.files.length+' archivos':'Archivo descargado ✓','var(--green)',2500);
 }
 
 function _avisoElegirNotas(){toast('Tildá las notas y tocá 🖼️ Imagen','var(--pri)',3000);}
@@ -11668,7 +11735,7 @@ function abrirNota(id){
   var cuads=_notaCuadernos(),cu=n?(n.cuaderno||NOTA_CUADERNO_DEF):_cuadSel();
   document.getElementById('notaM')?.remove();
   var d=document.createElement('div');d.className='mo open';d.id='notaM';
-  d.innerHTML='<div class="mo-c" style="max-width:560px"><div class="mo-h"><h3 style="color:'+MC.notas+'">'+(n?'Editar nota':'Nueva nota')+'</h3><button class="tbtn" onclick="document.getElementById(\'notaM\').remove()">'+I.x+'</button></div>'
+  d.innerHTML='<div class="mo-c" style="max-width:560px;padding-bottom:0;scroll-padding-bottom:84px"><div class="mo-h"><h3 style="color:'+MC.notas+'">'+(n?'Editar nota':'Nueva nota')+'</h3><button class="tbtn" title="Salir" onclick="_notaSalir()">'+I.x+'</button></div>'
     +'<div class="fr"><div class="fg"><label class="fl">Fecha</label><input class="fi" type="date" id="nm_f" value="'+esc(n?n.fecha:td())+'"></div>'
     +'<div class="fg"><label class="fl">Hora</label><input class="fi" type="time" id="nm_h" value="'+esc(n?(n.hora||''):_notaHora())+'"></div></div>'
     +'<div class="fr"><div class="fg"><label class="fl">Tipo</label><select class="fs" id="nm_t" onchange="var _b=document.getElementById(\'nm_tarea\');if(_b)_b.style.display=this.value===\'pendiente\'?\'\':\'none\';var _ad=document.getElementById(\'nm_adic\');if(_ad)_ad.style.display=this.value===\'adicional\'?\'\':\'none\';var _c=document.getElementById(\'nm_c\');if(_c&&this.value===\'personal\'){if(![].some.call(_c.options,function(o){return o.value===NOTA_DIARIO;})){var _o=document.createElement(\'option\');_o.text=\'📒 \'+NOTA_DIARIO;_o.value=NOTA_DIARIO;_c.insertBefore(_o,_c.lastElementChild);}_c.value=NOTA_DIARIO;}else if(_c&&_c.value===NOTA_DIARIO){_c.value=NOTA_CUADERNO_DEF;}">'+Object.keys(NOTA_TIPOS).map(function(k){return '<option value="'+k+'"'+(k===((n&&n.tipo)||S.notaTipoNueva||'registro')?' selected':'')+'>'+NOTA_TIPOS[k]+'</option>';}).join('')+'</select></div>'
@@ -11685,12 +11752,73 @@ function abrirNota(id){
     +'<button class="btn btn-sec" onclick="abrirRafaga(\'edit\')">📷 Cámara</button>'
     +'<button class="btn btn-sec" onclick="abrirDibujoNota(\'edit\')">✏️ Dibujar</button>'
     +'</div>'
-    +'<button class="btn btn-w" style="background:'+MC.notas+';color:#fff" onclick="guardarNota()">'+I.save+' Guardar</button>'
+    // Siempre a la vista, abajo de la ventana
+    +'<div id="nm_pie" style="position:sticky;bottom:0;z-index:3;margin:0 -20px;padding:10px 20px 12px;background:var(--white);border-top:1px solid var(--brd)"><button class="btn btn-w" style="background:'+MC.notas+';color:#fff;min-height:44px;font-size:15px;font-weight:700;justify-content:center;margin:0" onclick="guardarNota()">'+I.save+' Guardar</button></div>'
     +'</div>';
   document.body.appendChild(d);
   _notaEditFotos();
   _notaEditItems();
+  window._notaEdit.base=_notaEstado();
+  _notaEmpujar();_notaAlto();
 }
+// ── Salir de la edición sin perder cambios ──
+// Atrás del teléfono, la ✕ y Escape pasan por acá: si algo cambió se pregunta; si
+// no, se cierra. Para atajar el Atrás se suma un paso al historial al abrir.
+var _notaHist=false,_notaIgnorar=false;
+function _notaEstado(){
+  var m=document.getElementById('notaM'),e=window._notaEdit;if(!m||!e)return '';
+  _notaEditLeer();
+  return JSON.stringify([[].map.call(m.querySelectorAll('input[id]:not([type=file]),select[id],textarea[id]'),function(x){return x.id+'='+x.value;}),e.photos,e.items]);
+}
+function _notaCambio(){var e=window._notaEdit;return !!(document.getElementById('notaM')&&e&&e.base&&_notaEstado()!==e.base);}
+function _notaEmpujar(){if(_notaHist)return;try{history.pushState({ocNota:1},'');_notaHist=true;}catch(_){}}
+function _notaCerrar(){
+  if(window._notaRec){window._notaRec._parar=true;try{window._notaRec.stop();}catch(_){}}
+  document.getElementById('notaSalM')?.remove();document.getElementById('notaM')?.remove();
+  window._notaVisitaNueva=null;
+  if(_notaHist){_notaHist=false;_notaIgnorar=true;history.back();}
+}
+function _notaSalir(){
+  if(!_notaCambio()){_notaCerrar();return;}
+  if(document.getElementById('notaSalM'))return;
+  try{document.activeElement&&document.activeElement.blur();}catch(_){}
+  var b=function(t,js,est){return '<button class="btn btn-w" style="min-height:48px;font-size:15px;font-weight:700;justify-content:center;margin:0 0 8px;'+est+'" onclick="document.getElementById(\'notaSalM\').remove();'+js+'">'+t+'</button>';};
+  var d=document.createElement('div');d.className='mo open';d.id='notaSalM';d.style.alignItems='center';d.style.paddingTop='0';
+  d.innerHTML='<div class="mo-c" style="max-width:360px"><h3 style="font-size:17px;font-weight:800;margin-bottom:4px">Hay cambios sin guardar</h3><div class="ts tc3" style="margin-bottom:14px">¿Qué hacemos con lo que cambiaste en la nota?</div>'
+    +b('Guardar cambios','guardarNota()','background:var(--green);color:#fff')
+    +b('Descartar cambios','_notaCerrar()','background:#fef2f2;color:#dc2626;border:1px solid #fecaca')
+    +b('Seguir editando','','background:var(--gray-ll);color:var(--text)')+'</div>';
+  document.body.appendChild(d);
+}
+function _notaAtras(){
+  var m=document.getElementById('notaM');if(!m)return;
+  if(document.getElementById('rafM')){_rafCerrar();return;}
+  if(document.getElementById('notaSalM')){document.getElementById('notaSalM').remove();return;}
+  // Con otra ventana encima, Atrás es para esa
+  var enc=[].filter.call(document.querySelectorAll('.mo.open'),function(x){return x!==m&&(m.compareDocumentPosition(x)&4);}).pop();
+  if(enc){
+    if(enc.id==='dibM'||enc.id==='camHoja')toast('Primero guardá o cerrá la foto','var(--orange)',2500);
+    else enc.classList.remove('open');
+    return;
+  }
+  _notaSalir();
+}
+window.addEventListener('popstate',function(){
+  if(_notaIgnorar){_notaIgnorar=false;return;}
+  _notaHist=false;_notaAtras();
+  if(document.getElementById('notaM'))_notaEmpujar();
+});
+window.addEventListener('beforeunload',function(e){if(_notaCambio()){e.preventDefault();e.returnValue='';}});
+// Con el teclado abierto la ventana se achica: «Guardar» queda arriba del teclado
+function _notaAlto(){
+  var m=document.getElementById('notaM'),v=window.visualViewport;if(!m)return;
+  var h=v?v.height:window.innerHeight,c=m.querySelector('.mo-c');
+  if(v){m.style.top=v.offsetTop+'px';m.style.bottom='auto';m.style.height=h+'px';}
+  c.style.maxHeight=Math.max(220,h-32)+'px';
+  var a=document.activeElement;if(a&&a!==document.body&&c.contains(a))a.scrollIntoView({block:'nearest'});
+}
+if(window.visualViewport){window.visualViewport.addEventListener('resize',_notaAlto);window.visualViewport.addEventListener('scroll',function(){var m=document.getElementById('notaM');if(m)m.style.top=window.visualViewport.offsetTop+'px';});}
+else window.addEventListener('resize',_notaAlto);
 function _notaEditFotos(){
   var el=document.getElementById('nm_ph');if(!el||!window._notaEdit)return;
   var ph=window._notaEdit.photos.filter(function(p){return p&&!p.deletedAt;});
@@ -11724,7 +11852,7 @@ function _camHoja(){
     +'<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px">'+_camLista.fotos.map(function(u){return '<img src="'+esc(u)+'" style="width:58px;height:58px;object-fit:cover;border-radius:8px;border:1px solid var(--brd)">';}).join('')+'</div>'
     +'<label class="btn btn-sec btn-w" style="min-height:50px;justify-content:center;font-size:16px;font-weight:800;cursor:pointer;margin-bottom:8px">📷 Sacar otra<input type="file" accept="image/*" capture="environment" style="display:none" onchange="_camCadena(this,_camLista?_camLista.dest:\'adj\')"></label>'
     +'<button class="btn btn-w" style="min-height:50px;justify-content:center;font-size:16px;font-weight:800;background:var(--green);color:#fff" onclick="_camGuardarTodas()">✓ Guardar '+(n>1?'las '+n:'la foto')+'</button>'
-    +'<button class="btn btn-sec btn-w" style="margin-top:6px;justify-content:center" onclick="_camListo()">✏️ Marcar o comentar una por una</button>'
+    +(_camLista.dest==='chat'?'':'<button class="btn btn-sec btn-w" style="margin-top:6px;justify-content:center" onclick="_camListo()">✏️ Marcar o comentar una por una</button>')
     +'<button class="btn btn-g btn-w" style="margin-top:6px;justify-content:center;color:var(--red)" onclick="_camDescartar()">Descartar estas fotos</button>'
     +'</div>';
   document.body.appendChild(d);
@@ -11779,7 +11907,7 @@ function guardarNota(){
   if(n)Object.assign(n,datos);
   else D.notas.push(Object.assign({id:uid(),projectId:S.proj,fijada:false,derivados:[],cargadoPor:(D.user&&D.user.name)||'',date:nw()},datos));
   if(datos.cuaderno!==NOTA_CUADERNO_DEF){_crearCuaderno(datos.cuaderno);S.notaCuadernoNuevo=datos.cuaderno;saveUIState();}
-  document.getElementById('notaM')?.remove();
+  _notaCerrar();
   audit('notas',n?'update':'create',(ti||tx).slice(0,30));sv();render();toast(n?'Nota actualizada ✓':'Nota guardada ✓','var(--green)');
 }
 function fijarNota(id){
@@ -12129,7 +12257,12 @@ function _dibComponer(){
 // teléfono (una por vez, con "Sacar otra").
 var _raf=null;
 async function _rafGuardarEn(dest,dus){
-  if(dest==='edit'&&!document.getElementById('nm_tx'))dest='adj';
+  // Cámara del chat: queda adjunta al mensaje, para mandarla cuando quiera
+  if(dest==='chat'&&document.getElementById('chatM')){
+    for(var j=0;j<dus.length;j++){var dc=dus[j];try{dc=await compressImage(dc,1280,0.72);}catch(_){}(window._chatAdj=window._chatAdj||[]).push(dc);}
+    _chatPintar();toast((dus.length>1?dus.length+' fotos adjuntadas':'Foto adjuntada')+' ✓ · tocá ➤ para mandar','var(--green)',2500);return;
+  }
+  if(dest!=='adj'&&!document.getElementById('nm_tx'))dest='adj';
   var ta=$('nota_q');if(dest==='adj'&&ta){S.notaBorrador=ta.value;}
   var refs=[];
   for(var i=0;i<dus.length;i++)refs.push(await _guardarImgNota(dus[i]));
@@ -13094,12 +13227,15 @@ function _chatPintar(){
     if(adj.length)h+='<div class="flex gap-6 mb-6" style="flex-wrap:wrap">'+adj.map(function(u,i){return '<div style="position:relative"><img src="'+esc(u)+'" style="width:56px;height:56px;object-fit:cover;border-radius:8px"><button onclick="window._chatAdj.splice('+i+',1);_chatPintar()" style="position:absolute;top:-6px;right:-6px;border:none;background:var(--red);color:#fff;border-radius:50%;width:18px;height:18px;font-size:10px;cursor:pointer">✕</button></div>';}).join('')+'</div>';
     if(adjA.length)h+='<div class="flex gap-6 mb-6" style="flex-wrap:wrap">'+adjA.map(function(a,i){return '<span style="display:inline-flex;align-items:center;gap:6px;background:var(--gray-ll);border:1px solid var(--brd);border-radius:10px;padding:5px 8px;font-size:12.5px;font-weight:600;max-width:100%"><span>📎</span><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:190px">'+esc(a.n)+'</span><button onclick="window._chatAdjA.splice('+i+',1);_chatPintar()" title="Quitar" style="border:none;background:none;color:var(--red);font-size:13px;cursor:pointer;padding:0 2px">✕</button></span>';}).join('')+'</div>';
     h+=_chatRespBarHtml(m);
-    var ib='flex-shrink:0;width:34px;height:38px;border:none;background:var(--gray-ll);border-radius:50%;font-size:17px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;padding:0';
-    h+='<div style="display:flex;gap:4px;align-items:flex-end">'
-      +'<label style="'+ib+'" title="Fotos">📷<input type="file" accept="image/*" multiple style="display:none" onchange="_chatFotos(this)"></label>'
-      +'<label style="'+ib+'" title="Archivo: PDF, planilla, plano (hasta 10 MB)">📎<input type="file" accept="'+_CHAT_ARCH_ACC+'" multiple style="display:none" onchange="_chatArchivos(this)"></label>'
-      +'<button style="'+ib+'" title="Dictar" onclick="dictarNota(\'chat_tx\',this)">🎤</button>'
-      +(_esPropietario(co)?'':'<button style="'+ib+'" title="Dibujar" onclick="abrirDibujoNota(\'chat\')">✏️</button>')
+    var ib='flex:1 1 auto;min-width:0;min-height:46px;border:none;background:var(--gray-ll);color:var(--text2);border-radius:10px;font-family:inherit;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:3px 1px;margin:0';
+    var il=function(ic,t){return '<span style="font-size:17px;line-height:1.25">'+ic+'</span><span style="font-size:11px;font-weight:700;line-height:1.3;white-space:nowrap">'+t+'</span>';};
+    h+='<div style="display:flex;gap:5px;margin-bottom:6px">'
+      +'<label style="'+ib+'" title="Elegir fotos de la galería">'+il('🖼️','Galería')+'<input type="file" accept="image/*" multiple style="display:none" onchange="_chatFotos(this)"></label>'
+      +'<button style="'+ib+'" title="Sacar una foto ahora" onclick="abrirRafaga(\'chat\')">'+il('📷','Cámara')+'</button>'
+      +'<label style="'+ib+'" title="Archivo: PDF, planilla, plano (hasta 10 MB)">'+il('📎','Documento')+'<input type="file" accept="'+_CHAT_ARCH_ACC+'" multiple style="display:none" onchange="_chatArchivos(this)"></label>'
+      +'<button style="'+ib+'" title="Dictar" onclick="dictarNota(\'chat_tx\',this.lastElementChild)">'+il('🎤','Dictar')+'</button>'
+      +(_esPropietario(co)?'':'<button style="'+ib+'" title="Dibujar" onclick="abrirDibujoNota(\'chat\')">'+il('✏️','Dibujar')+'</button>')
+      +'</div><div style="display:flex;gap:6px;align-items:flex-end">'
       +'<textarea id="chat_tx" rows="1" placeholder="Escribir…" style="flex:1;min-width:0;border:1px solid var(--brd);border-radius:19px;padding:9px 12px;font-size:15px;resize:none;max-height:120px;min-height:38px;line-height:1.3;font-family:inherit" oninput="this.style.height=\'auto\';this.style.height=Math.min(this.scrollHeight,120)+\'px\'">'+esc(txPrev)+'</textarea>'
       +'<button title="Enviar" onclick="enviarChat()" style="flex-shrink:0;width:42px;height:42px;border:none;background:#0d9488;color:#fff;border-radius:50%;font-size:18px;cursor:pointer;padding:0">➤</button></div>';
   }
