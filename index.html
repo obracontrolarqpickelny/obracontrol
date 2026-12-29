@@ -40,6 +40,8 @@ a{color:var(--blue);text-decoration:none}
 .topbar{position:sticky;top:0;z-index:100;background:var(--white);border-bottom:1px solid var(--brd);display:flex;align-items:center;gap:8px;padding:10px 16px;box-shadow:0 1px 3px #0001}
 .topbar h1{font-size:14px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:1;min-width:0}
 .content{padding:16px 16px 100px}
+.fab-mas{position:fixed;right:14px;bottom:calc(74px + env(safe-area-inset-bottom,0px));width:54px;height:54px;border-radius:50%;border:none;background:#4f46e5;color:#fff;font-size:32px;line-height:1;font-weight:400;padding:0 0 3px;box-shadow:0 4px 14px #0004;z-index:89;cursor:pointer;-webkit-tap-highlight-color:transparent}
+@media(min-width:768px){.fab-mas{right:max(24px,calc(50% - 430px))}}
 .bottomnav{position:fixed;bottom:0;left:0;right:0;background:var(--white);border-top:1px solid var(--brd);display:flex;z-index:90;box-shadow:0 -2px 12px #0001;padding:4px 0 env(safe-area-inset-bottom,0)}
 .bnav{flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 2px;background:0;font-family:inherit;color:var(--gray-l);font-size:11px;font-weight:500;position:relative;transition:color .15s}
 .bnav svg{width:23px;height:23px}
@@ -101,6 +103,21 @@ a{color:var(--blue);text-decoration:none}
    líneas, con hueco abajo a la derecha. En pantalla angosta el nombre pasa a
    ocupar todo el ancho y los botones bajan a su propio renglón, alineados
    a la derecha: filas parejas y sin espacio desperdiciado. */
+.mat-fila{padding:9px 0;border-bottom:1px solid var(--gray-ll)}
+.mat-fila.ya{background:#f0fdf4;border-radius:8px;padding:9px 8px}
+.mat-fila.ya .mat-nom{color:#166534}
+.mat-top{display:flex;align-items:flex-start;gap:10px}
+.mat-acc{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:7px}
+.mat-ya{flex:none;display:inline-flex;align-items:center;gap:7px;min-height:38px;padding:0 12px 0 9px;border:1.5px solid var(--c);border-radius:20px;background:transparent;color:var(--c);font:700 13px inherit;font-family:inherit;cursor:pointer;white-space:nowrap}
+.mat-ya-o{width:18px;height:18px;border:2px solid var(--c);border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-size:12px;line-height:1;box-sizing:border-box}
+.mat-ya.on{background:var(--c);color:#fff}.mat-ya.on .mat-ya-o{background:#fff;color:var(--c);border-color:#fff}
+.mat-paso{border:1px solid var(--c);color:var(--c);background:transparent;font-size:13px;min-height:38px;padding:0 11px;border-radius:20px;white-space:nowrap}
+.mat-ico{flex:none;display:flex;gap:2px}
+.mat-ico .btn{min-height:36px;min-width:36px;padding:0 6px;justify-content:center;font-size:13px;background:transparent;border-color:transparent}
+.mat-serv{background:#ede9fe;color:#6d28d9;border-radius:9px;padding:1px 7px;font-size:11px;font-weight:700;white-space:nowrap}
+.mat-tipo{display:flex;gap:6px}
+.mat-tipo button{flex:1;min-height:42px;border:1px solid var(--brd);border-radius:10px;background:transparent;color:var(--text2);font:600 13px inherit;font-family:inherit;cursor:pointer}
+.mat-tipo button.on{background:#ede9fe;color:#6d28d9;border-color:#7c3aed}
 .matrow{display:flex;align-items:flex-start;justify-content:space-between;gap:8px}
 .matrow-txt{flex:1;min-width:0}
 .matrow-acts{display:flex;gap:4px;flex-shrink:0;align-items:center;flex-wrap:wrap}
@@ -2943,7 +2960,7 @@ const _SK_UI=SK+'_s';
 // guardaba, así que al cerrar la app se perdían.
 const _UI_KEYS=[
   // Notas (filtros, cuaderno y borrador del asiento rápido)
-  'notasFiltros','notasCuaderno','notasTipo','notasBuscar','notasOrden','notasEstado','notasAlerta','notasChat','notaTipoNueva','notaCuadernoNuevo','notaBorrador','notaMontoNuevo','notaAdj','notasResp','notasVencF','notasSelMode','notasSel','notaPriNueva','notaVenNueva','notaRespNueva','notaChkAbierto','notaChkBorrador',
+  'notasFiltros','notasCuaderno','notasTipo','notasBuscar','notasOrden','notasEstado','notasAlerta','notasChat','notaTipoNueva','notaCuadernoNuevo','notaBorrador','niBorrador','notaMontoNuevo','notaAdj','notasResp','notasVencF','notasSelMode','notasSel','notaPriNueva','notaVenNueva','notaRespNueva','notaChkAbierto','notaChkBorrador',
   // PDF de Economía: incluir fotos de comprobantes
   'pdfEcoFotos',
   // Tareas
@@ -4316,6 +4333,7 @@ function openM(id){
   if(/^(new|lk)/.test(id))_limpiarModalNuevo(id);
   var pfx=_MATM_PREFIX[id];
   if(pfx)_resetMatModal(pfx);
+  if(id==='newAPedirM')_matTipo('nap',0);else if(id==='newPedidoM')_matTipo('np',0);
   $(id)?.classList.add('open');
 }
 function closeM(id){_escudoToque();$(id)?.classList.remove('open');}
@@ -4399,7 +4417,7 @@ function toggleAlerta(tbl,id){
 // sola: antes quedaba prendida semanas sobre algo ya resuelto.
 // Si la alerta se puso sobre algo que YA estaba resuelto (alertaManual), se
 // respeta hasta que la quiten a mano.
-var _MAT_ORD={a_pedir:0,pedido:1,comprado:2,ingresado:3,existente:3,recibido:3};
+var _MAT_ORD={a_pedir:0,pedido:1,comprado:2,alquilado:3,ingresado:3,existente:3,recibido:3};
 function _alertaCumplida(tbl,it){
   if(!it)return false;
   if(tbl==='tareas')return it.status==='completada';
@@ -4600,35 +4618,135 @@ function toggleMatGrupo(estado,key){
   try{saveUIState();}catch(_){}
   renderMatItems();
 }
+// ── Fila de «A pedir», «Pedidos» y «Comprados» (sueltos o dentro de un grupo) ──
+// Lo que llegó se tilda ahí mismo. Lo tildado queda a la vista, en su lugar, hasta
+// salir de Materiales: así se tildan varios seguidos sin que la lista se corra
+// bajo el dedo, y un toque de más se deshace con otro.
+window._matTild=null;
+function _matTildado(id){return (window._matTild&&window._matTild[id])||null;}
+function _matEnLista(i,est){var t=_matTildado(i.id);return t?t.est===est:i.estado===est;}
+var _MAT_TILD_K=['estado','fecha','fechaIngreso','fechaPedido','fechaCompra','qty','remito','observations'];
+// Pasa a ingresado con la fecha de hoy, sin perder cuándo se pidió o se compró
+function _matMarcarIngresado(i){
+  var f=i.fecha||String(i.date||'').slice(0,10);
+  if(i.estado==='pedido'&&!i.fechaPedido)i.fechaPedido=f;
+  if(i.estado==='comprado'&&!i.fechaCompra)i.fechaCompra=f;
+  i.estado='ingresado';i.fecha=td();i.fechaIngreso=td();i.updatedAt=nw();
+}
+function matTildar(id){
+  if(typeof requireWrite==='function'&&!requireWrite())return;
+  var i=(D.matIngresos||[]).find(function(x){return x.id===id;});if(!i)return;
+  var t=_matTildado(id);
+  if(t){
+    _MAT_TILD_K.forEach(function(k){if(t.antes[k]===undefined)delete i[k];else i[k]=t.antes[k];});
+    i.updatedAt=nw();delete window._matTild[id];
+    audit('matIngresos','ingreso_deshecho',i.matNombre||'');
+  }else{
+    var antes={};_MAT_TILD_K.forEach(function(k){antes[k]=i[k];});
+    window._matTild=window._matTild||{};window._matTild[id]={est:i.estado,antes:antes};
+    _matMarcarIngresado(i);
+    audit('matIngresos','confirmar',i.matNombre||'');
+  }
+  sv();renderMatItems();
+}
+function _matFila(p,est){
+  var t=_matTildado(p.id),srv=!!p.esServicio,mn=p.materialId?(D.materiales||[]).find(function(m){return m.id===p.materialId;}):null;
+  var pill=function(txt,on,col,fn,tit){return '<button class="mat-ya'+(on?' on':'')+'" style="--c:'+col+'" aria-pressed="'+(on?'true':'false')+'" title="'+tit+'" onclick="'+fn+'"><span class="mat-ya-o">'+(on?'✓':'')+'</span>'+txt+'</button>';};
+  var chico=function(ico,tit,fn){return '<button class="btn btn-sec btn-s" title="'+tit+'" aria-label="'+tit+'" onclick="'+fn+'">'+ico+'</button>';};
+  var paso=function(txt,col,fn,tit){return '<button class="btn btn-s mat-paso" style="--c:'+col+'" title="'+tit+'" onclick="'+fn+'">'+txt+'</button>';};
+  var q="('"+p.id+"')";
+  var h='<div class="mat-fila'+(t?' ya':'')+'"><div class="mat-top"><div style="flex:1;min-width:0"><div class="ts fw6 mat-nom">'+esc(p.matNombre||(mn&&mn.name)||'Sin nombre')+(srv?' <span class="mat-serv">🛠️ Servicio</span>':'')+(t?'':_alertTag(p)+_notaBadge('matIngresos',p.id,'observations')+_envioColabBadge(p.id)+_ojo('matIngresos',p))+'</div>';
+  if(t)h+='<div class="txxs mt-2" style="color:#166534;font-weight:700">Ingresó '+(p.fecha===td()?'hoy':'el '+fmts(p.fecha))+(p.qty?' · '+p.qty+' '+esc(p.unit||''):'')+' <button class="link-tag" style="font-size:12px;padding:4px 6px" onclick="confirmarPedido'+q+'">Cambiar cantidad o fecha</button></div>';
+  else{
+    var f=est==='comprado'?(p.fechaCompra||p.fecha):p.fecha;
+    h+='<div class="txxs tc3 mt-2">'+[p.qty?p.qty+' '+esc(p.unit||''):'',p.proveedor?esc(p.proveedor):'',f?(est==='comprado'?'Comprado ':'')+fmts(f):'',p.fechaNecesaria?'<span style="color:var(--orange)">📅 Necesario '+fmts(p.fechaNecesaria)+'</span>':''].filter(Boolean).join(' | ')+'</div>';
+    if(mn)h+='<div class="txxs mt-2" style="color:var(--purple)">&#x1F4E6; '+esc(mn.name)+'</div>';
+    if(p.sourceType==='formulario'&&p.cargadoPor)h+='<div class="txxs mt-1" style="color:#16a34a;font-weight:700">&#x1F464; '+esc(p.cargadoPor||p.sourceName||'')+(p.date?' · '+fmts(p.date):'')+'</div>';
+    if(p.visitaId){var vn=(D.visitas||[]).find(function(v){return v.id===p.visitaId;});h+='<div class="txxs mt-1" style="color:var(--blue)">&#x1F4CB; <button class="link-tag" style="font-size:10px" onclick="_escudoToque();S.visitaDetail=\''+p.visitaId+'\';S.mod=\'visitas\';render();">'+(vn?esc(vn.title||''):'Visita')+'</button></div>';}
+  }
+  h+='</div>';
+  if(!t)h+='<div class="mat-ico">'+_alertBtn('matIngresos',p.id,p.alerta)
+    +chico(I.edit,'Editar',(est==='a_pedir'?'editAPedir':'editPedidoRegistrado')+q)
+    +chico('⋯','Más opciones','_matMasOpc(\''+p.id+'\',\''+est+'\')')+'</div>';
+  // A la izquierda, lejos del botón ➕, para poder tildar varios seguidos
+  h+='</div><div class="mat-acc">';
+  if(!t&&est==='a_pedir')h+=paso('→ Pedido','#ea580c','pasarAPedido'+q,'Ya se pidió');
+  if(srv)h+=pill('Alquilado',false,'#7c3aed','matAlquilar'+q,'Ya está alquilado o contratado: poner la fecha');
+  else{
+    if(est!=='a_pedir')h+=pill('Ingresó',!!t,'#16a34a','matTildar'+q,t?'Tocá para deshacer':'Ya llegó a la obra');
+    if(!t&&est==='pedido')h+=paso('Comprado','#0f766e','pasarAComprado'+q,'Ya se compró, todavía no llegó a obra');
+    if(!t&&est!=='comprado')h+=paso('Alquilado','#7c3aed','matAlquilar'+q,'Es un servicio o un alquiler: poner la fecha');
+  }
+  h+='</div>';
+  return h+'</div>';
+}
+function _matMasOpc(id,est){
+  var ops=[{ico:'📋',t:'Vincular con una visita',fn:function(){vincularVisitaMat(id);}}];
+  if(est==='pedido')ops.push({ico:'↩️',t:'Volver a «A pedir»',fn:function(){retrocederAPedir(id);}});
+  if(est==='comprado')ops.push({ico:'↩️',t:'Volver a «Pedidos»',fn:function(){retrocederAPedido(id);}});
+  ops.push({ico:'🗑',t:'Eliminar',rojo:true,bg:'#fef2f2',fn:function(){delMatItem(id);}});
+  _hoja('Más opciones',ops);
+}
+// Material o servicio: se elige al cargar y al editar
+function _matTipo(pre,on){
+  window._matServ=window._matServ||{};window._matServ[pre]=!!on;
+  var b=document.getElementById(pre+'_tipo');if(!b)return;
+  b.querySelectorAll('button').forEach(function(x){var si=(x.getAttribute('data-s')==='1')===!!on;x.classList.toggle('on',si);x.setAttribute('aria-pressed',si?'true':'false');});
+  document.querySelectorAll('.'+pre+'-solomat').forEach(function(x){x.style.display=on?'none':'';});
+}
+function _matTipoHtml(pre){
+  var on=_matEsServ(pre);
+  return '<div class="fg mat-tipo" id="'+pre+'_tipo"><button type="button" class="'+(on?'':'on')+'" data-s="0" aria-pressed="'+!on+'" onclick="_matTipo(\''+pre+'\',0)">📦 Material</button><button type="button" class="'+(on?'on':'')+'" data-s="1" aria-pressed="'+on+'" onclick="_matTipo(\''+pre+'\',1)">🛠️ Servicio o alquiler</button></div>';
+}
+function _matEsServ(pre){return !!(window._matServ&&window._matServ[pre]);}
+// Pedido → alquilado: sigue siendo el mismo registro (charla, 👁, fotos y pago
+// vinculado no se pierden) y pasa a verse en «Servicios y alquileres»
+function matAlquilar(id){
+  var p=(D.matIngresos||[]).find(function(x){return x.id===id;});if(!p)return;
+  document.getElementById('matAlqM')?.remove();
+  var d=document.createElement('div');d.className='mo open';d.id='matAlqM';d.onclick=function(e){if(e.target===d)d.remove();};
+  var fe=function(lbl,idc,val){return '<div class="fg"><label class="fl" for="'+idc+'">'+lbl+'</label><div class="flex gap-6"><input class="fi" type="date" id="'+idc+'" value="'+val+'" style="margin:0;flex:1"><button type="button" class="btn btn-sec btn-s" style="min-height:42px;padding:0 14px" onclick="document.getElementById(\''+idc+'\').value=td()">Hoy</button></div></div>';};
+  d.innerHTML='<div class="mo-c" style="max-width:420px"><div class="mo-h"><h3 style="color:#7c3aed">🛠️ Alquilado</h3><button class="tbtn" onclick="document.getElementById(\'matAlqM\').remove()">'+I.x+'</button></div>'
+    +'<div class="ts fw7 mb-10">'+esc(p.matNombre||'Servicio')+(p.proveedor?' <span class="txxs tc3">· '+esc(p.proveedor)+'</span>':'')+'</div>'
+    +fe('¿Cuándo se alquiló o contrató?','mal_al',td())
+    +fe('¿Cuándo ingresó a la obra?','mal_de','')
+    +'<div class="txxs tc3" style="margin:-4px 0 10px">Si todavía no llegó, dejalo vacío: lo tildás cuando llegue.</div>'
+    +'<button class="btn btn-w" style="background:#7c3aed;color:#fff;min-height:46px" onclick="_matAlquilarOk(\''+id+'\')">Guardar</button></div>';
+  document.body.appendChild(d);
+}
+function _matAlquilarOk(id){
+  if(typeof requireWrite==='function'&&!requireWrite())return;
+  var p=(D.matIngresos||[]).find(function(x){return x.id===id;});if(!p)return;
+  var al=($('mal_al')||{}).value||'',de=($('mal_de')||{}).value||'';
+  if(!al&&!de){toast('Poné al menos una fecha','var(--red)');return;}
+  _matPasarAlq(p,al,de);
+  document.getElementById('matAlqM')?.remove();sv();render();
+  toast((p.matNombre||'Servicio')+' → Servicios y alquileres ✓','#7c3aed',2800);
+}
+function _matPasarAlq(p,al,de){
+  p.antesAlq={estado:p.estado,materialId:p.materialId||null,esServicio:!!p.esServicio};
+  p.estado='alquilado';p.esServicio=true;p.materialId=null;p.fechaAlq=al||'';p.desde=de||'';p.hasta=p.hasta||'';p.updatedAt=nw();
+  audit('matIngresos','alquilado',p.matNombre||'');
+}
 function _renderMatGroupCard(key,group,estado){
   var color=estado==='a_pedir'?'#8b5cf6':estado==='comprado'?'#0f766e':'var(--orange)';
-  var editFn=estado==='a_pedir'?'editAPedir':'editPedidoRegistrado';
+  var pend=group.items.filter(function(p){return !_matTildado(p.id);}),nServ=pend.filter(function(p){return p.esServicio;}).length;
   var collapsed=!!(S.matGrupoCollapsed&&S.matGrupoCollapsed[estado+'|'+key]);
   var h='<div class="card mb-8" style="border-left:3px solid '+color+';padding:10px 12px">';
   h+='<div class="flex justify-between items-center" style="cursor:pointer" onclick="toggleMatGrupo(\''+estado+'\',\''+key+'\')">';
-  h+='<span class="ts fw7" style="color:'+color+'">&#x1F3D7; '+esc(group.label)+' ('+group.items.length+')</span>';
+  h+='<span class="ts fw7" style="color:'+color+'">&#x1F3D7; '+esc(group.label)+' ('+pend.length+')</span>';
   h+='<span class="txxs tc3">'+(collapsed?'&#x25B6;':'&#x25BC;')+'</span>';
   h+='</div>';
   if(!collapsed){
     h+='<div class="mt-8">';
-    group.items.forEach(function(p){
-      h+='<div style="padding:6px 0;border-bottom:1px solid var(--gray-ll)"><div class="matrow">';
-      h+='<div class="matrow-txt"><div class="ts fw6">'+(p.matNombre||'Sin nombre')+_alertTag(p)+_notaBadge('matIngresos',p.id,'observations')+_envioColabBadge(p.id)+_ojo('matIngresos',p)+'</div>';
-      h+='<div class="txxs tc3 mt-2">'+(p.qty?p.qty+' '+(p.unit||''):'-')+(p.proveedor?' | '+esc(p.proveedor):'')+(p.fecha?' | '+fmts(p.fecha):'')+(p.fechaNecesaria?' | <span style="color:var(--orange)">📅 Necesario '+fmts(p.fechaNecesaria)+'</span>':'')+'</div>';
-      h+='</div><div class="matrow-acts">';
-      h+=_alertBtn('matIngresos',p.id,p.alerta);
-      h+='<button class="btn btn-sec btn-s" style="font-size:10px" onclick="'+editFn+'(\''+p.id+'\')">'+I.edit+'</button>';
-      h+='<button class="btn btn-sec btn-s" style="font-size:10px;color:var(--blue)" title="Vincular con una visita" onclick="vincularVisitaMat(\''+p.id+'\')">&#x1F4CB;</button>';
-      h+='<button class="btn btn-sec btn-s" style="font-size:10px;color:var(--red)" onclick="delMatItem(\''+p.id+'\')">'+I.trash+'</button>';
-      h+='</div></div></div>';
-    });
-    h+='</div><div class="flex gap-6 mt-8">';
+    group.items.forEach(function(p){h+=_matFila(p,estado);});
+    h+='</div><div class="flex gap-6 mt-8" style="flex-wrap:wrap">';
     if(estado==='a_pedir')h+='<button class="btn btn-s" style="background:var(--orange);color:#fff;flex:1" onclick="pasarGrupoAPedido(\''+key+'\')">&rarr; Todos a Pedido</button>';
-    else{
+    else if(pend.length>nServ){
       if(estado==='pedido')h+='<button class="btn btn-s" style="flex:1;background:#0f766e;color:#fff" onclick="pasarGrupoAComprado(\''+key+'\')">&rarr; Todos Comprados</button>';
       h+='<button class="btn btn-ok btn-s" style="flex:1" onclick="confirmarGrupoIngresado(\''+key+'\',\''+estado+'\')">&#x2713; Todos Ingresados</button>';
     }
-    h+='<button class="btn btn-sec btn-s" title="Cambiar datos de todo el grupo" onclick="abrirEdicionMasiva(\''+estado+'\',\''+group.items.map(function(x){return x.id;}).join(',')+'\')">'+I.edit+' Grupo</button>';
+    h+='<button class="btn btn-sec btn-s" title="Cambiar datos de todo el grupo" onclick="abrirEdicionMasiva(\''+estado+'\',\''+pend.map(function(x){return x.id;}).join(',')+'\')">'+I.edit+' Grupo</button>';
     h+='<button class="btn btn-sec btn-s" style="color:var(--red)" onclick="eliminarGrupoMat(\''+estado+'\',\''+key+'\')">'+I.trash+' Grupo</button>';
     h+='</div>';
   }
@@ -4647,9 +4765,9 @@ function pasarGrupoAPedido(key){
   toast(items.length+' materiales pasados a Pedido','var(--orange)');
 }
 function confirmarGrupoIngresado(key,estado){
-  var items=_itemsDeGrupo(estado||'pedido',key);if(!items.length)return;
+  var items=_itemsDeGrupo(estado||'pedido',key).filter(function(i){return !i.esServicio;});if(!items.length)return;
   if(!confirm('¿Confirmar el ingreso de los '+items.length+' materiales de este grupo, tal como fueron pedidos?\n\nSi alguna cantidad llegó distinta, editala aparte después.'))return;
-  items.forEach(function(item){item.estado='ingresado';item.fechaIngreso=td();item.updatedAt=nw();});
+  items.forEach(_matMarcarIngresado);
   audit('matIngresos','grupo_ingresado',key);
   sv();render();
   toast(items.length+' materiales marcados como Ingresados','var(--green)');
@@ -5316,7 +5434,8 @@ function resolverAlerta(tbl,id){
   else if(tbl==='checklists')(it.items||[]).forEach(function(i){i.done=true;});
   else if(tbl==='matIngresos'&&it.estado==='a_pedir'){it.estado='pedido';it.fechaPedido=it.fechaPedido||td();}
   else if(tbl==='matIngresos'&&(it.estado==='pedido'||it.estado==='comprado')){
-    if(confirm('¿«'+_matPrevioNombre(it)+'» ya ingresó a la obra?\n\nAceptar: queda como Ingresado hoy.\nCancelar: solo se quita la alerta.')){it.estado='ingresado';it.fechaIngreso=td();}
+    if(it.esServicio){if(confirm('¿«'+_matPrevioNombre(it)+'» ya está alquilado y en la obra?\n\nAceptar: queda en Servicios y alquileres desde hoy.\nCancelar: solo se quita la alerta.'))_matPasarAlq(it,td(),td());}
+    else if(confirm('¿«'+_matPrevioNombre(it)+'» ya ingresó a la obra?\n\nAceptar: queda como Ingresado hoy.\nCancelar: solo se quita la alerta.')){it.estado='ingresado';it.fechaIngreso=td();}
   }
   else if(tbl==='notas'){it.hecha=true;_notaPropagarHecha(it,true);}
   it.alerta=false;it.alertaAt=null;delete it.alertaEstado;delete it.alertaManual;it.updatedAt=nw();
@@ -5338,7 +5457,7 @@ function _renderAlertasBandeja(){
     var titulo=it.title||it.titulo||it.matNombre||it.text||it.texto||it.name||it.concepto||'(sin título)';
     var sub=[];
     if(tbl==='tareas'){sub.push(it.status||'pendiente');if(it.encargado)sub.push('👤 '+it.encargado);}
-    else if(tbl==='matIngresos'){sub.push(it.estado==='a_pedir'?'A pedir':it.estado==='pedido'?'Pedido':it.estado==='comprado'?'Comprado':'Ingresado');if(it.qty)sub.push(it.qty+' '+(it.unit||''));}
+    else if(tbl==='matIngresos'){sub.push(it.estado==='a_pedir'?'A pedir':it.estado==='pedido'?'Pedido':it.estado==='comprado'?'Comprado':it.estado==='alquilado'?'Alquilado':'Ingresado');if(it.qty)sub.push(it.qty+' '+(it.unit||''));}
     else if(tbl==='checklists'){var _d=(it.items||[]).filter(function(i){return i.done;}).length;sub.push(_d+'/'+(it.items||[]).length+' completados');}
     else if(tbl==='comentarios'){sub.push(it.rubro||'General');if(it.cumplido)sub.push('✓ realizado');}
     var _hecho=(tbl==='tareas'&&it.status==='completada')||(tbl==='comentarios'&&it.cumplido)||(tbl==='notas'&&_notaHecha(it));
@@ -5721,6 +5840,7 @@ function renderShell(){
   <div class="ov${S.menu?' open':''}" onclick="S.menu=false;render();"><div class="smenu" onclick="event.stopPropagation()"><div class="smenu-hdr"><div class="flex items-center gap-10 mb-4"><span style="color:var(--pri)">${I.building}</span><span style="font-size:15px;font-weight:800">${p.name}</span></div><div class="txxs tc3">${p.client||''} ${p.location?'| '+p.location:''}</div></div><div style="flex:1;overflow-y:auto;padding:4px 0">${mi}</div><div style="padding:12px 16px;border-top:1px solid var(--gray-ll)"><button class="btn btn-g btn-s btn-w" style="color:var(--red)" onclick="D.user=null;sv();render();">${I.out} Cerrar sesion</button></div></div></div>
   <div class="mo${S.searchOpen?' open':''}" onclick="S.searchOpen=false;render();"><div class="mo-c" style="max-width:600px" onclick="event.stopPropagation()"><div class="mo-h"><h3>${I.search} Buscador</h3><button class="tbtn" onclick="S.searchOpen=false;render();">${I.x}</button></div><div class="searchbar"><span style="position:absolute;left:12px;top:50%;transform:translateY(-50%);color:var(--gray-l)">${I.search}</span><input class="fi" style="padding-left:38px" id="searchInput" placeholder="Buscar..." value="${S.searchQ||''}" oninput="S.searchQ=this.value;renderSR();"></div><div id="searchResults"></div></div></div>
   <div class="content" id="mc"></div>
+  <button class="fab-mas" onclick="cargarMenu()" aria-label="Cargar algo" title="Cargar algo">+</button>
   <div class="bottomnav">${_BNAV_FIJA.map(t=>{const act=S.mod===t.id||(t.id==='mas'&&_BNAV_MAS.some(x=>x.id===S.mod));const c=act?(MC[t.id]||'var(--pri)'):'var(--gray-l)';return `<button class="bnav${act?' active':''}" style="color:${c}" onclick="${t.id==='mas'?'_navMas()':"S.mod='"+t.id+"';S.visitaDetail=null;S.matDetail=null;S.matSinCompDetail=null;render();"}">${t.id==='mas'?'<span style="font-size:20px;line-height:1">•••</span>':I[t.ic]}<span>${t.l}</span>${t.id==='notas'&&_nNotasMsg>0?'<span class="nbadge" style="background:#0d9488">'+_nNotasMsg+'</span>':t.id==='notas'&&_nNotasVen>0?'<span class="ndot"></span>':t.id==='mas'&&_nBdjToca>0?'<span class="nbadge" style="background:#16a34a">'+_nBdjToca+'</span>':t.id==='bandeja'&&_nBdjToca>0?'<span class="nbadge" style="background:#dc2626">'+_nBdjToca+'</span>':''}</button>`;}).join('')}</div>`);
   renderModule(S.mod,p);
 }
@@ -5758,7 +5878,7 @@ function renderModule(mod,p){
   }
 }
 function _errorPantalla(e){return '<div class="card tac" style="margin-top:12px"><div class="ts" style="font-weight:800;margin-bottom:6px">Esta pantalla no se pudo mostrar</div><div class="txxs tc3" style="margin-bottom:10px">'+esc(String(e&&e.message||e).slice(0,160))+'</div><button class="btn btn-p btn-s" onclick="render()">Reintentar</button></div>';}
-function _renderModuloImpl(mod,p){const mc=$('mc');if(!mc)return;if(S.visitaDetail){var _vck=(D.visitas||[]).find(function(x){return x.id===S.visitaDetail;});if(!_vck||_vck.projectId!==S.proj){S.visitaDetail=null;}else{rVisitaDetail(mc,S.visitaDetail);return;}}if(S.matDetail){rMatDetail(mc,S.matDetail);return;}if(S.matSinCompDetail){if(mod==='materiales'){rSinCompDetail(mc,S.matSinCompDetail);return;}S.matSinCompDetail=null;}switch(mod){case 'dashboard':rDash(mc,p);break;case 'visitas':rVisitas(mc);break;case 'notas':rNotas(mc);break;case 'fotos':rFotos(mc,p);break;case 'tareas':rTareas(mc);break;case 'materiales':rMat(mc);break;case 'alertas':rAlertas(mc);break;case 'checklist':rChecklist(mc);break;case 'documentos':rDocs(mc);break;case 'comentarios':rComentarios(mc);break;case 'informes':rInformes(mc,p);break;case 'colaboradores':rColaboradores(mc,p);break;case 'bandeja':rBandeja(mc,p);break;case 'economia':rEconomia(mc,p);break;case 'config':rConfig(mc,p);break;}if(S.searchOpen)setTimeout(()=>{const si=$('searchInput');if(si)si.focus();},100);}
+function _renderModuloImpl(mod,p){const mc=$('mc');if(!mc)return;if(mod!=='materiales')window._matTild=null;if(S.visitaDetail){var _vck=(D.visitas||[]).find(function(x){return x.id===S.visitaDetail;});if(!_vck||_vck.projectId!==S.proj){S.visitaDetail=null;}else{rVisitaDetail(mc,S.visitaDetail);return;}}if(S.matDetail){rMatDetail(mc,S.matDetail);return;}if(S.matSinCompDetail){if(mod==='materiales'){rSinCompDetail(mc,S.matSinCompDetail);return;}S.matSinCompDetail=null;}switch(mod){case 'dashboard':rDash(mc,p);break;case 'visitas':rVisitas(mc);break;case 'notas':rNotas(mc);break;case 'fotos':rFotos(mc,p);break;case 'tareas':rTareas(mc);break;case 'materiales':rMat(mc);break;case 'alertas':rAlertas(mc);break;case 'checklist':rChecklist(mc);break;case 'documentos':rDocs(mc);break;case 'comentarios':rComentarios(mc);break;case 'informes':rInformes(mc,p);break;case 'colaboradores':rColaboradores(mc,p);break;case 'bandeja':rBandeja(mc,p);break;case 'economia':rEconomia(mc,p);break;case 'config':rConfig(mc,p);break;}if(S.searchOpen)setTimeout(()=>{const si=$('searchInput');if(si)si.focus();},100);}
 
 // Barra de abajo fija: lo que se usa todos los días, y «Más» para el resto
 // (antes eran 10 pestañas que se corrían con flechas)
@@ -7799,8 +7919,16 @@ function _matCargarMenu(){
     {ico:'🛒',t:'Comprado',d:'Pagado, todavía no llegó',fn:function(){openM('newCompradoM');}},
     {ico:'🚚',t:'Ingreso',d:'Llegó a la obra',fn:function(){openM('newIngM');}},
     {ico:'📦',t:'Remito',d:'Llegaron varios juntos',fn:function(){abrirIngresoMultiple();}},
+    {ico:'🛠️',t:'Servicio o alquiler',d:'Contenedor, martillo, andamio, flete…',fn:_matServMenu},
     {ico:'✅',t:'Existente',d:'Ya estaba en la obra',fn:function(){openM('newExistenteM');}},
     {ico:'➕',t:'Material con cómputo',d:'Para seguir cuánto falta',fn:function(){openM('newMatM');}}
+  ]);
+}
+function _matServMenu(){
+  _hoja('Servicio o alquiler',[
+    {ico:'📝',t:'A pedir',d:'Falta pedirlo',fn:function(){openM('newAPedirM');_matTipo('nap',1);}},
+    {ico:'📋',t:'Pedido',d:'Ya lo pedí, falta confirmarlo',fn:function(){openM('newPedidoM');_matTipo('np',1);}},
+    {ico:'🛠️',t:'Alquilado',d:'Ya está alquilado o contratado',fn:function(){abrirAlq();}}
   ]);
 }
 function rMat(mc){
@@ -7847,9 +7975,9 @@ function rMat(mc){
   <div class="mo" id="newMatM"><div class="mo-c"><div class="mo-h"><h3 style="color:${c}">Nuevo Material</h3><button class="tbtn" onclick="closeM('newMatM')">${I.x}</button></div><div class="fg"><label class="fl">Material *</label><input class="fi" id="nm_n"></div><div class="fr"><div class="fg"><label class="fl">Computado</label><input class="fi" id="nm_comp" type="number" min="0" placeholder="Cantidad prevista"></div><div class="fg"><label class="fl">Unidad</label><select class="fs" id="nm_u">${UNI.map(u=>`<option>${u}</option>`).join('')}</select></div></div><div class="fg"><label class="fl">Categoría</label><select class="fs" id="nm_c">${MATCAT.map(c=>`<option>${c}</option>`).join('')}</select></div><div class="fg"><label class="fl">Notas</label><textarea class="ft" id="nm_no"></textarea></div><div class="fg"><label class="fl">Fotos</label><input type="file" accept="image/*" multiple id="nm_ph" class="fi" style="padding:6px"></div><button class="btn btn-w mt-8" style="background:${c};color:#fff" onclick="saveMat()">Guardar</button></div></div>
   <div class="mo" id="newIngM"><div class="mo-c"><div class="mo-h"><h3 style="color:${c}">Ingreso de Material</h3><button class="tbtn" onclick="closeM('newIngM')">${I.x}</button></div><button class="btn btn-sec btn-s btn-w mb-10" style="color:#7c3aed" onclick="closeM('newIngM');abrirIngresoMultiple()">&#x1F4E6; ¿Llegaron varios? Cargar el remito entero</button>${allItems.length?`<div class="fg"><label class="fl">Material del cómputo</label>${_mcsHtml('ni_mat',allItems,'Buscar material...','— Ninguno (uso nombre libre) —')}<div id="ni_uinfo" style="display:none"></div></div>`:''}<div class="fg"><label class="fl">${allItems.length?'…o nombre libre (sin cómputo)':'Material (sin cómputo)'}</label><div style="display:flex;gap:8px"><div style="flex:2;min-width:0">${_pcHtml('ni_nombre',_sinCompNombres().map(x=>x.nombre),'Escribí o elegí uno ya ingresado','','onchange="_niUnidadSinComp()"')}</div><select class="fs" id="ni_u" style="flex:1;min-width:0">${UNI.map(u=>`<option>${u}</option>`).join('')}</select></div><div class="txxs tc3 mt-2">Al escribir aparecen los ya ingresados sin cómputo: elegí uno para sumarle a ese y no cargarlo dos veces.</div></div><div class="fr"><div class="fg"><label class="fl">Cantidad *</label><input class="fi" id="ni_q" type="number" min="0" oninput="_unidadInfo('ni')"></div><div class="fg"><label class="fl">Fecha</label><input class="fi" id="ni_d" type="date" value="${td()}" onchange="_unidadInfo('ni')"></div></div><div class="fg"><label class="fl">Proveedor</label>${_pcHtml('ni_prov',_provList,'Buscar o escribir proveedor...')}</div><div class="fg"><label class="fl">Remito</label><input class="fi" id="ni_rem"></div><div class="fg"><label class="fl">Observaciones</label><textarea class="ft" id="ni_obs"></textarea></div><div class="fg"><label class="fl">Fotos del ingreso</label><input type="file" accept="image/*" multiple id="ni_ph" class="fi" style="padding:6px"></div><button class="btn btn-w mt-8" style="background:${c};color:#fff" onclick="saveIng()">Registrar</button>
 </div></div>
-  <div class="mo" id="newPedidoM"><div class="mo-c"><div class="mo-h"><h3 style="color:var(--orange)">&#x1F4CB; Nuevo Pedido</h3><button class="tbtn" onclick="closeM('newPedidoM')">${I.x}</button></div><button class="btn btn-sec btn-s btn-w mb-10" style="color:var(--orange)" onclick="closeM('newPedidoM');abrirIngresoMultiple('pedido')">&#x1F4DD; ¿Son varios? Cargar por lista</button><div style="background:#fff7ed;border-left:3px solid var(--orange);border-radius:6px;padding:8px 12px;margin-bottom:12px;font-size:12px">Los pedidos <strong>no computan</strong> como ingresados. Se convierten en ingreso con un clic cuando lleguen.</div><div class="fg"><label class="fl">Material del c&oacute;mputo (opcional)</label>${_mcsHtml('np_mat',allItems,'Buscar o dejar vacío...','— Ninguno —')}<div id="np_uinfo" style="display:none"></div></div><div class="fg"><label class="fl">Nombre libre</label><input class="fi" id="np_nombre" placeholder="Si no est&aacute; en el c&oacute;mputo..."></div><div class="fr"><div class="fg"><label class="fl">Cantidad *</label><input class="fi" id="np_q" type="number" min="0" step="0.01" oninput="_unidadInfo('np')"></div><div class="fg"><label class="fl">Unidad</label><select class="fs" id="np_u">${UNI.map(u=>`<option>${u}</option>`).join('')}</select></div></div><div class="fg"><label class="fl">Proveedor</label>${_pcHtml('np_prov',_provList,'Buscar o escribir proveedor...')}</div><div class="fg"><label class="fl">Fecha pedido</label><input class="fi" id="np_fecha" type="date" value="${td()}" onchange="_unidadInfo('np')"></div><div class="fg"><label class="fl">📅 Fecha necesaria en obra</label><input class="fi" id="np_fnec" type="date"></div><div class="fg"><label class="fl">Grupo (opcional)</label>${_pcHtml('np_grupo',_grupoNames,'Buscar o crear un grupo...')}<div class="txxs tc3 mt-2">Agrupá varios materiales bajo el mismo nombre para no ver un listado tan largo.</div></div><div class="fg"><label class="fl">Notas</label><textarea class="ft" id="np_obs"></textarea></div><button class="btn btn-w mt-8" style="background:var(--orange);color:#fff" onclick="savePedido()">Registrar Pedido</button></div></div>
+  <div class="mo" id="newPedidoM"><div class="mo-c"><div class="mo-h"><h3 style="color:var(--orange)">&#x1F4CB; Nuevo Pedido</h3><button class="tbtn" onclick="closeM('newPedidoM')">${I.x}</button></div><button class="btn btn-sec btn-s btn-w mb-10" style="color:var(--orange)" onclick="closeM('newPedidoM');abrirIngresoMultiple('pedido')">&#x1F4DD; ¿Son varios? Cargar por lista</button><div style="background:#fff7ed;border-left:3px solid var(--orange);border-radius:6px;padding:8px 12px;margin-bottom:12px;font-size:12px">Los pedidos <strong>no computan</strong> como ingresados. Cuando llegan se tildan con un toque; un servicio pasa a Alquilado con su fecha.</div>${_matTipoHtml('np')}<div class="fg np-solomat" style="${_matEsServ('np')?'display:none':''}"><label class="fl">Material del c&oacute;mputo (opcional)</label>${_mcsHtml('np_mat',allItems,'Buscar o dejar vacío...','— Ninguno —')}<div id="np_uinfo" style="display:none"></div></div><div class="fg"><label class="fl">Nombre libre</label><input class="fi" id="np_nombre" placeholder="Ej.: cal, contenedor, martillo demoledor"></div><div class="fr"><div class="fg"><label class="fl">Cantidad *</label><input class="fi" id="np_q" type="number" min="0" step="0.01" oninput="_unidadInfo('np')"></div><div class="fg"><label class="fl">Unidad</label><select class="fs" id="np_u">${UNI.map(u=>`<option>${u}</option>`).join('')}</select></div></div><div class="fg"><label class="fl">Proveedor</label>${_pcHtml('np_prov',_provList,'Buscar o escribir proveedor...')}</div><div class="fg"><label class="fl">Fecha pedido</label><input class="fi" id="np_fecha" type="date" value="${td()}" onchange="_unidadInfo('np')"></div><div class="fg"><label class="fl">📅 Fecha necesaria en obra</label><input class="fi" id="np_fnec" type="date"></div><div class="fg"><label class="fl">Grupo (opcional)</label>${_pcHtml('np_grupo',_grupoNames,'Buscar o crear un grupo...')}<div class="txxs tc3 mt-2">Agrupá varios materiales bajo el mismo nombre para no ver un listado tan largo.</div></div><div class="fg"><label class="fl">Notas</label><textarea class="ft" id="np_obs"></textarea></div><button class="btn btn-w mt-8" style="background:var(--orange);color:#fff" onclick="savePedido()">Registrar Pedido</button></div></div>
   <div class="mo" id="newCompradoM"><div class="mo-c"><div class="mo-h"><h3 style="color:#0f766e">🛒 Nuevo comprado</h3><button class="tbtn" onclick="closeM('newCompradoM')">${I.x}</button></div><button class="btn btn-sec btn-s btn-w mb-10" style="color:#0f766e" onclick="closeM('newCompradoM');abrirIngresoMultiple('comprado')">&#x1F4DD; ¿Son varios? Cargar por lista</button><button class="btn btn-s btn-w mb-10" style="background:#0f766e;color:#fff" onclick="closeM('newCompradoM');leerTicketComprado()">📷 Desde la foto del ticket (arma la lista sola)</button><div style="background:#ecfdf5;border-left:3px solid #0f766e;border-radius:6px;padding:8px 12px;margin-bottom:12px;font-size:12px">Lo comprado <strong>todavía no llegó a obra</strong>: no computa como ingresado. Pasa a ingresado con un clic cuando llegue.</div><div class="fg"><label class="fl">Material del c&oacute;mputo (opcional)</label>${_mcsHtml('nc_mat',allItems,'Buscar o dejar vacío...','— Ninguno —')}<div id="nc_uinfo" style="display:none"></div></div><div class="fg"><label class="fl">Nombre libre</label><input class="fi" id="nc_nombre" placeholder="Si no est&aacute; en el c&oacute;mputo..."></div><div class="fr"><div class="fg"><label class="fl">Cantidad *</label><input class="fi" id="nc_q" type="number" min="0" step="0.01" oninput="_unidadInfo('nc')"></div><div class="fg"><label class="fl">Unidad</label><select class="fs" id="nc_u">${UNI.map(u=>`<option>${u}</option>`).join('')}</select></div></div><div class="fg"><label class="fl">Proveedor</label>${_pcHtml('nc_prov',_provList,'Buscar o escribir proveedor...')}</div><div class="fg"><label class="fl">Fecha de compra</label><input class="fi" id="nc_fecha" type="date" value="${td()}" onchange="_unidadInfo('nc')"></div><div class="fg"><label class="fl">Grupo (opcional)</label>${_pcHtml('nc_grupo',_grupoNames,'Buscar o crear un grupo...')}<div class="txxs tc3 mt-2">Agrupá varios materiales bajo el mismo nombre para no ver un listado tan largo.</div></div><div class="fg"><label class="fl">Notas</label><textarea class="ft" id="nc_obs"></textarea></div><button class="btn btn-w mt-8" style="background:#0f766e;color:#fff" onclick="saveComprado()">Registrar comprado</button></div></div>
-  <div class="mo" id="newAPedirM"><div class="mo-c"><div class="mo-h"><h3 style="color:#8b5cf6">&#x1F4DD; A pedir</h3><button class="tbtn" onclick="closeM('newAPedirM')">${I.x}</button></div><button class="btn btn-sec btn-s btn-w mb-10" style="color:#8b5cf6" onclick="closeM('newAPedirM');abrirIngresoMultiple('a_pedir')">&#x1F4DD; ¿Son varios? Cargar por lista</button><div style="background:#f5f3ff;border-left:3px solid #8b5cf6;border-radius:6px;padding:8px 12px;margin-bottom:12px;font-size:12px">Material pendiente de pedido. Pas&aacute;lo a Pedido cuando se solicite.</div><div class="fg"><label class="fl">Material del c&oacute;mputo (opcional)</label>${_mcsHtml('nap_mat',allItems,'Buscar o dejar vacío...','— Ninguno —')}<div id="nap_uinfo" style="display:none"></div></div><div class="fg"><label class="fl">Nombre</label><input class="fi" id="nap_nombre" placeholder="Nombre del material"></div><div class="fr"><div class="fg"><label class="fl">Cantidad</label><input class="fi" id="nap_q" type="number" min="0" step="0.01" oninput="_unidadInfo('nap')"></div><div class="fg"><label class="fl">Unidad</label><select class="fs" id="nap_u">${UNI.map(u=>`<option>${u}</option>`).join('')}</select></div></div><div class="fg"><label class="fl">Proveedor sugerido</label>${_pcHtml('nap_prov',_provList,'Buscar o escribir proveedor...')}</div><div class="fg"><label class="fl">Fecha estimada</label><input class="fi" id="nap_fecha" type="date" value="${td()}" onchange="_unidadInfo('nap')"></div><div class="fg"><label class="fl">📅 Fecha necesaria en obra</label><input class="fi" id="nap_fnec" type="date"></div><div class="fg"><label class="fl">Grupo (opcional)</label>${_pcHtml('nap_grupo',_grupoNames,'Buscar o crear un grupo...')}<div class="txxs tc3 mt-2">Agrupá varios materiales bajo el mismo nombre para no ver un listado tan largo.</div></div><div class="fg"><label class="fl">Notas</label><textarea class="ft" id="nap_obs"></textarea></div><button class="btn btn-w mt-8" style="background:#8b5cf6;color:#fff" onclick="saveAPedir()">Registrar A pedir</button></div></div>
+  <div class="mo" id="newAPedirM"><div class="mo-c"><div class="mo-h"><h3 style="color:#8b5cf6">&#x1F4DD; A pedir</h3><button class="tbtn" onclick="closeM('newAPedirM')">${I.x}</button></div><button class="btn btn-sec btn-s btn-w mb-10" style="color:#8b5cf6" onclick="closeM('newAPedirM');abrirIngresoMultiple('a_pedir')">&#x1F4DD; ¿Son varios? Cargar por lista</button><div style="background:#f5f3ff;border-left:3px solid #8b5cf6;border-radius:6px;padding:8px 12px;margin-bottom:12px;font-size:12px">Lo que falta pedir: un material, un servicio o un alquiler. Pas&aacute;lo a Pedido cuando se solicite.</div>${_matTipoHtml('nap')}<div class="fg nap-solomat" style="${_matEsServ('nap')?'display:none':''}"><label class="fl">Material del c&oacute;mputo (opcional)</label>${_mcsHtml('nap_mat',allItems,'Buscar o dejar vacío...','— Ninguno —')}<div id="nap_uinfo" style="display:none"></div></div><div class="fg"><label class="fl">Nombre</label><input class="fi" id="nap_nombre" placeholder="Ej.: cal, contenedor, martillo demoledor"></div><div class="fr"><div class="fg"><label class="fl">Cantidad</label><input class="fi" id="nap_q" type="number" min="0" step="0.01" oninput="_unidadInfo('nap')"></div><div class="fg"><label class="fl">Unidad</label><select class="fs" id="nap_u">${UNI.map(u=>`<option>${u}</option>`).join('')}</select></div></div><div class="fg"><label class="fl">Proveedor sugerido</label>${_pcHtml('nap_prov',_provList,'Buscar o escribir proveedor...')}</div><div class="fg"><label class="fl">Fecha estimada</label><input class="fi" id="nap_fecha" type="date" value="${td()}" onchange="_unidadInfo('nap')"></div><div class="fg"><label class="fl">📅 Fecha necesaria en obra</label><input class="fi" id="nap_fnec" type="date"></div><div class="fg"><label class="fl">Grupo (opcional)</label>${_pcHtml('nap_grupo',_grupoNames,'Buscar o crear un grupo...')}<div class="txxs tc3 mt-2">Agrupá varios materiales bajo el mismo nombre para no ver un listado tan largo.</div></div><div class="fg"><label class="fl">Notas</label><textarea class="ft" id="nap_obs"></textarea></div><button class="btn btn-w mt-8" style="background:#8b5cf6;color:#fff" onclick="saveAPedir()">Registrar A pedir</button></div></div>
   <div class="mo" id="newExistenteM"><div class="mo-c"><div class="mo-h"><h3 style="color:var(--green)">&#x2713; Registrar Existente</h3><button class="tbtn" onclick="closeM('newExistenteM')">${I.x}</button></div><div style="background:var(--green-bg);border-left:3px solid var(--green);border-radius:6px;padding:8px 12px;margin-bottom:12px;font-size:12px">Material ya disponible en obra — no genera pedido ni ingreso.</div><div class="fg"><label class="fl">Material del c&oacute;mputo (opcional)</label>${_mcsHtml('nex_mat',allItems,'Buscar o dejar vacío...','— Ninguno —')}<div id="nex_uinfo" style="display:none"></div></div><div class="fg"><label class="fl">Nombre</label><input class="fi" id="nex_nombre" placeholder="Nombre del material existente"></div><div class="fr"><div class="fg"><label class="fl">Cantidad</label><input class="fi" id="nex_q" type="number" min="0" step="0.01" oninput="_unidadInfo('nex')"></div><div class="fg"><label class="fl">Unidad</label><select class="fs" id="nex_u">${UNI.map(u=>`<option>${u}</option>`).join('')}</select></div></div><div class="fg"><label class="fl">Fecha</label><input class="fi" id="nex_fecha" type="date" value="${td()}" onchange="_unidadInfo('nex')"></div><div class="fg"><label class="fl">Notas</label><textarea class="ft" id="nex_obs"></textarea></div><button class="btn btn-w mt-8" style="background:var(--green);color:#fff" onclick="saveExistente()">Registrar Existente</button></div></div>`;
   // Sincrónico a propósito. Con setTimeout, entre que rMat deja la lista en
   // "Cargando..." y que se rellena, el navegador alcanza a calcular el layout
@@ -8024,22 +8152,7 @@ function renderMatItems(){
     if(!S.matAPedirMin){
       var _apGrp=_buildMatGroups(_apedir);
       var _apIni=_apedirH.length;
-      _apGrp.ungrouped.forEach(function(p){
-      var mn=p.materialId?D.materiales.find(function(m){return m.id===p.materialId;}):null;
-      _apedirH+='<div style="padding:8px 0;border-bottom:1px solid var(--gray-ll)"><div class="matrow">';
-      _apedirH+='<div class="matrow-txt"><div class="ts fw6">'+(p.matNombre||'Sin nombre')+_alertTag(p)+_notaBadge('matIngresos',p.id,'observations')+_envioColabBadge(p.id)+_ojo('matIngresos',p)+'</div>';
-      _apedirH+='<div class="txxs tc3 mt-2">'+(p.qty?p.qty+' '+(p.unit||''):'-')+(p.proveedor?' | '+p.proveedor:'')+(p.fecha?' | '+fmts(p.fecha):'')+(p.fechaNecesaria?' | <span style="color:var(--orange)">📅 Necesario '+fmts(p.fechaNecesaria)+'</span>':'')+'</div>';
-      if(mn)_apedirH+='<div class="txxs mt-2" style="color:var(--purple)">&#x1F4E6; '+mn.name+'</div>';
-      if(p.sourceType==='formulario'&&p.cargadoPor)_apedirH+='<div class="txxs mt-1" style="color:#16a34a;font-weight:700">&#x1F464; '+esc(p.cargadoPor||p.sourceName||'')+(p.date?' · '+fmts(p.date):'')+'</div>';
-      if(p.visitaId){var _vn=D.visitas.find(function(v){return v.id===p.visitaId;});_apedirH+='<div class="txxs mt-1" style="color:var(--blue)">&#x1F4CB; '+'<button class="link-tag" style="font-size:10px" onclick="_escudoToque();S.visitaDetail=\''+p.visitaId+'\';;S.mod=\'visitas\';render();">'+(_vn?_vn.title:'Visita')+'</button></div>';}
-      _apedirH+='</div><div class="matrow-acts">';
-      _apedirH+=_alertBtn('matIngresos',p.id,p.alerta);
-      _apedirH+='<button class="btn btn-sec btn-s" style="font-size:10px" onclick="editAPedir(\''+p.id+'\')">'+I.edit+'</button>';
-      _apedirH+='<button class="btn btn-sec btn-s" style="font-size:10px;color:var(--blue)" title="Vincular con una visita" onclick="vincularVisitaMat(\''+p.id+'\')">&#x1F4CB;</button>';
-      _apedirH+='<button class="btn btn-s" style="background:var(--orange);color:#fff;font-size:10px" onclick="pasarAPedido(\''+p.id+'\')">&rarr; Pedido</button>';
-      _apedirH+='<button class="btn btn-sec btn-s" style="font-size:10px;color:var(--red)" onclick="delMatItem(\''+p.id+'\')">' +I.trash+'</button>';
-      _apedirH+='</div></div></div>';
-      });
+      _apGrp.ungrouped.forEach(function(p){_apedirH+=_matFila(p,'a_pedir');});
       // Grupos primero; los sueltos, en su carpeta "SIN AGRUPAR"
       var _apSueltos=_apedirH.slice(_apIni);_apedirH=_apedirH.slice(0,_apIni);
       var _apHayGrupos=Object.keys(_apGrp.groups).length>0;
@@ -8048,86 +8161,51 @@ function renderMatItems(){
     }
     _apedirH+='</div>';
   }
-  var _peds=(D.matIngresos||[]).filter(function(i){return i.projectId===S.proj&&i.estado==='pedido'&&_ojoPasa(i);});
+  var _peds=(D.matIngresos||[]).filter(function(i){return i.projectId===S.proj&&_matEnLista(i,'pedido')&&_ojoPasa(i);});
   if(S.matFilter)_peds=_peds.filter(function(i){return _coincideBusqueda(i,S.matFilter);});
 
   var _pedH='';
   if(_peds.length){
     _pedH='<div class="card matsec" style="border-left:3px solid var(--orange)">';
     _pedH+='<div class="matsec-h">';
-    _pedH+='<button class="link-tag fw7" style="color:var(--orange);font-size:13px" onclick="S.matPedMin=!S.matPedMin;renderMatItems()">'+IB.pedido+' Pedidos ('+_peds.length+')'+(S.matPedMin?' &#x25B6;':' &#x25BC;')+'</button>';
+    _pedH+='<button class="link-tag fw7" style="color:var(--orange);font-size:13px" onclick="S.matPedMin=!S.matPedMin;renderMatItems()">'+IB.pedido+' Pedidos ('+_peds.filter(function(i){return !_matTildado(i.id);}).length+')'+(S.matPedMin?' &#x25B6;':' &#x25BC;')+'</button>';
     _pedH+='<div class="flex gap-4"><button class="btn btn-s btn-sec" title="Compartir con un colaborador" onclick="compartirMatColab(\'pedido\')">'+_nodos(16)+'</button><button class="btn btn-s btn-sec" title="Agregar al calendario" onclick="exportMatItemsGCal(\'pedido\')">&#x1F4C5;</button><button class="btn btn-s btn-sec" title="Cargar varios de una vez" onclick="abrirIngresoMultiple(\'pedido\')">📝 Lista</button><button class="btn btn-s btn-sec" onclick="openM(\'newPedidoM\')">' +I.plus+' Nuevo</button></div></div>';
     if(!S.matPedMin){
       var _pedGrp=_buildMatGroups(_peds);
       var _pedIni=_pedH.length;
-      _pedGrp.ungrouped.forEach(function(p){
-      var mn=p.materialId?D.materiales.find(function(m){return m.id===p.materialId;}):null;
-      _pedH+='<div style="padding:8px 0;border-bottom:1px solid var(--gray-ll)">';
-      _pedH+='<div class="matrow">';
-      _pedH+='<div class="matrow-txt"><div class="ts fw6">'+(p.matNombre||'Sin nombre')+_alertTag(p)+_notaBadge('matIngresos',p.id,'observations')+_envioColabBadge(p.id)+_ojo('matIngresos',p)+'</div>';
-      _pedH+='<div class="txxs tc3 mt-2">'+p.qty+' '+(p.unit||'')+(p.proveedor?' | '+p.proveedor:'')+(p.fecha?' | '+fmts(p.fecha):'')+(p.fechaNecesaria?' | <span style="color:var(--orange)">📅 Necesario '+fmts(p.fechaNecesaria)+'</span>':'')+'</div>';
-      if(mn) _pedH+='<div class="txxs mt-2" style="color:var(--purple)">&#x1F4E6; '+mn.name+'</div>';
-      if(p.sourceType==='formulario'&&p.cargadoPor)_pedH+='<div class="txxs mt-1" style="color:#16a34a;font-weight:700">&#x1F464; '+esc(p.cargadoPor||p.sourceName||'')+(p.date?' · '+fmts(p.date):'')+'</div>';
-      if(p.visitaId){var _pvn=D.visitas.find(function(v){return v.id===p.visitaId;});_pedH+='<div class="txxs mt-1" style="color:var(--blue)">&#x1F4CB; '+'<button class="link-tag" style="font-size:10px" onclick="_escudoToque();S.visitaDetail=\''+p.visitaId+'\';;S.mod=\'visitas\';render();">'+(_pvn?_pvn.title:'Visita')+'</button></div>';}
-      _pedH+='</div><div class="matrow-acts">';
-      _pedH+=_alertBtn('matIngresos',p.id,p.alerta);
-      _pedH+='<button class="btn btn-sec btn-s" style="font-size:10px" onclick="editPedidoRegistrado(\''+p.id+'\')">'+ I.edit +'</button>';
-      _pedH+='<button class="btn btn-sec btn-s" style="font-size:10px;color:var(--blue)" title="Vincular con una visita" onclick="vincularVisitaMat(\''+p.id+'\')">&#x1F4CB;</button>';
-      _pedH+='<button class="btn btn-ok btn-s" style="font-size:10px;white-space:nowrap" onclick="confirmarPedido(\''+p.id+'\')">&#x2713; Ingresado</button>';
-      _pedH+='<button class="btn btn-s" style="font-size:10px;white-space:nowrap;background:#0f766e;color:#fff" onclick="pasarAComprado(\''+p.id+'\')" title="Ya se compró, todavía no llegó a obra">&rarr; Comprado</button>';
-      _pedH+='<button class="btn btn-sec btn-s" style="font-size:10px;color:#8b5cf6;white-space:nowrap" onclick="retrocederAPedir(\''+p.id+'\')" title="Retroceder a A pedir">&larr; A pedir</button>';
-      _pedH+='<button class="btn btn-sec btn-s" style="font-size:10px;color:var(--red)" onclick="delMatItem(\''+p.id+'\')">' +I.trash+'</button>';
-      _pedH+='</div></div></div>';
-      });
+      _pedGrp.ungrouped.forEach(function(p){_pedH+=_matFila(p,'pedido');});
       var _pedSueltos=_pedH.slice(_pedIni);_pedH=_pedH.slice(0,_pedIni);
       var _pedHayGrupos=Object.keys(_pedGrp.groups).length>0;
       Object.keys(_pedGrp.groups).forEach(function(key){_pedH+=_renderMatGroupCard(key,_pedGrp.groups[key],'pedido');});
-      _pedH+=_pedHayGrupos?_carpetaSinAgrupar('pedido',_pedGrp.ungrouped.length,_pedSueltos,'var(--orange)'):_pedSueltos;
+      _pedH+=_pedHayGrupos?_carpetaSinAgrupar('pedido',_pedGrp.ungrouped.filter(function(i){return !_matTildado(i.id);}).length||(_pedGrp.ungrouped.length?'✓':0),_pedSueltos,'var(--orange)'):_pedSueltos;
     }
     _pedH+='</div>';
   }
   // ── Comprados: se compraron pero todavía no llegaron a obra ──
-  var _comps=(D.matIngresos||[]).filter(function(i){return i.projectId===S.proj&&i.estado==='comprado'&&_ojoPasa(i);});
+  var _comps=(D.matIngresos||[]).filter(function(i){return i.projectId===S.proj&&_matEnLista(i,'comprado')&&_ojoPasa(i);});
   if(S.matFilter)_comps=_comps.filter(function(i){return _coincideBusqueda(i,S.matFilter);});
 
   var _compH='';
   if(_comps.length){
     _compH='<div class="card matsec" style="border-left:3px solid #0f766e">';
     _compH+='<div class="matsec-h">';
-    _compH+='<button class="link-tag fw7" style="color:#0f766e;font-size:13px" onclick="S.matCompMin=!S.matCompMin;renderMatItems()">'+'🛒 Comprados ('+_comps.length+')'+(S.matCompMin?' &#x25B6;':' &#x25BC;')+'</button>';
+    _compH+='<button class="link-tag fw7" style="color:#0f766e;font-size:13px" onclick="S.matCompMin=!S.matCompMin;renderMatItems()">'+'🛒 Comprados ('+_comps.filter(function(i){return !_matTildado(i.id);}).length+')'+(S.matCompMin?' &#x25B6;':' &#x25BC;')+'</button>';
     _compH+='<div class="flex gap-4"><button class="btn btn-s btn-sec" title="Compartir con un colaborador" onclick="compartirMatColab(\'comprado\')">'+_nodos(16)+'</button><button class="btn btn-s btn-sec" title="Agregar al calendario" onclick="exportMatItemsGCal(\'comprado\')">&#x1F4C5;</button><button class="btn btn-s btn-sec" title="Cargar varios de una vez" onclick="abrirIngresoMultiple(\'comprado\')">📝 Lista</button><button class="btn btn-s btn-sec" onclick="openM(\'newCompradoM\')">' +I.plus+' Nuevo</button></div></div>';
     if(!S.matCompMin){
       var _compGrp=_buildMatGroups(_comps);
       var _compIni=_compH.length;
-      _compGrp.ungrouped.forEach(function(p){
-      var mn=p.materialId?D.materiales.find(function(m){return m.id===p.materialId;}):null;
-      _compH+='<div style="padding:8px 0;border-bottom:1px solid var(--gray-ll)">';
-      _compH+='<div class="matrow">';
-      _compH+='<div class="matrow-txt"><div class="ts fw6">'+(p.matNombre||'Sin nombre')+_alertTag(p)+_notaBadge('matIngresos',p.id,'observations')+_envioColabBadge(p.id)+_ojo('matIngresos',p)+'</div>';
-      _compH+='<div class="txxs tc3 mt-2">'+p.qty+' '+(p.unit||'')+(p.proveedor?' | '+p.proveedor:'')+((p.fechaCompra||p.fecha)?' | Comprado '+fmts(p.fechaCompra||p.fecha):'')+(p.fechaNecesaria?' | <span style="color:#0f766e">📅 Necesario '+fmts(p.fechaNecesaria)+'</span>':'')+'</div>';
-      if(mn) _compH+='<div class="txxs mt-2" style="color:var(--purple)">&#x1F4E6; '+mn.name+'</div>';
-      if(p.sourceType==='formulario'&&p.cargadoPor)_compH+='<div class="txxs mt-1" style="color:#16a34a;font-weight:700">&#x1F464; '+esc(p.cargadoPor||p.sourceName||'')+(p.date?' · '+fmts(p.date):'')+'</div>';
-      if(p.visitaId){var _pvn=D.visitas.find(function(v){return v.id===p.visitaId;});_compH+='<div class="txxs mt-1" style="color:var(--blue)">&#x1F4CB; '+'<button class="link-tag" style="font-size:10px" onclick="_escudoToque();S.visitaDetail=\''+p.visitaId+'\';;S.mod=\'visitas\';render();">'+(_pvn?_pvn.title:'Visita')+'</button></div>';}
-      _compH+='</div><div class="matrow-acts">';
-      _compH+=_alertBtn('matIngresos',p.id,p.alerta);
-      _compH+='<button class="btn btn-sec btn-s" style="font-size:10px" onclick="editPedidoRegistrado(\''+p.id+'\')">'+ I.edit +'</button>';
-      _compH+='<button class="btn btn-sec btn-s" style="font-size:10px;color:var(--blue)" title="Vincular con una visita" onclick="vincularVisitaMat(\''+p.id+'\')">&#x1F4CB;</button>';
-      _compH+='<button class="btn btn-ok btn-s" style="font-size:10px;white-space:nowrap" onclick="confirmarPedido(\''+p.id+'\')">&#x2713; Ingresado</button>';
-      _compH+='<button class="btn btn-sec btn-s" style="font-size:10px;color:var(--orange);white-space:nowrap" onclick="retrocederAPedido(\''+p.id+'\')" title="Volver a Pedido">&larr; Pedido</button>';
-      _compH+='<button class="btn btn-sec btn-s" style="font-size:10px;color:var(--red)" onclick="delMatItem(\''+p.id+'\')">' +I.trash+'</button>';
-      _compH+='</div></div></div>';
-      });
+      _compGrp.ungrouped.forEach(function(p){_compH+=_matFila(p,'comprado');});
       var _compSueltos=_compH.slice(_compIni);_compH=_compH.slice(0,_compIni);
       var _compHayGrupos=Object.keys(_compGrp.groups).length>0;
       Object.keys(_compGrp.groups).forEach(function(key){_compH+=_renderMatGroupCard(key,_compGrp.groups[key],'comprado');});
-      _compH+=_compHayGrupos?_carpetaSinAgrupar('comprado',_compGrp.ungrouped.length,_compSueltos,'#0f766e'):_compSueltos;
+      _compH+=_compHayGrupos?_carpetaSinAgrupar('comprado',_compGrp.ungrouped.filter(function(i){return !_matTildado(i.id);}).length||(_compGrp.ungrouped.length?'✓':0),_compSueltos,'#0f766e'):_compSueltos;
     }
     _compH+='</div>';
   }
   // Ingresados sin cómputo — SIEMPRE calcular, no solo cuando items.length==0
   const _allMatIds=new Set(allItems.map(function(m){return m.id;}));
   const _sinComp=(D.matIngresos||[]).filter(function(i){
-    return (i.estado==='ingresado'||!i.estado)&&(!i.materialId||!_allMatIds.has(i.materialId))&&i.projectId===S.proj&&_ojoPasa(i)&&(!S.matFilter||_coincideBusqueda(i,S.matFilter));
+    return (i.estado==='ingresado'||!i.estado)&&!_matTildado(i.id)&&(!i.materialId||!_allMatIds.has(i.materialId))&&i.projectId===S.proj&&_ojoPasa(i)&&(!S.matFilter||_coincideBusqueda(i,S.matFilter));
   });
   var _sinCompH='';
   if(_sinComp.length>0){
@@ -8190,7 +8268,7 @@ function renderMatItems(){
 
 // ═══════ MATERIALES PEDIDOS ═══════════════════════════════════
 async function saveAPedir(){
-  var mid=(document.getElementById('nap_mat')||{}).value||'';
+  var _srv=_matEsServ('nap'),mid=_srv?'':((document.getElementById('nap_mat')||{}).value||'');
   var nombre=((document.getElementById('nap_nombre')||{}).value||'').trim();
   var q=parseFloat((document.getElementById('nap_q')||{}).value||'0');
   var unit=(document.getElementById('nap_u')||{}).value||'u';
@@ -8203,10 +8281,10 @@ async function saveAPedir(){
   if(mid){var mm=D.materiales.find(function(m){return m.id===mid;});if(mm)nombre=nombre||mm.name;}
   D.matIngresos.push({id:uid(),projectId:S.proj,materialId:mid||null,
     matNombre:nombre,qty:q||0,unit:unit,unitEsNueva:_matUnitAt((D.materiales||[]).find(function(_m){return _m.id===mid;}),(document.getElementById('nap_fecha')||{}).value||td()).nueva,proveedor:prov,grupo:grupo||null,
-    fecha:fecha,fechaNecesaria:(document.getElementById('nap_fnec')||{}).value||'',observations:obs,estado:'a_pedir',date:td(),updatedAt:nw()});
+    fecha:fecha,fechaNecesaria:(document.getElementById('nap_fnec')||{}).value||'',observations:obs,estado:'a_pedir',esServicio:_srv,date:td(),updatedAt:nw()});
   audit('matIngresos','a_pedir',nombre);
   sv();closeM('newAPedirM');render();
-  toast('Material registrado como A pedir');
+  toast((_srv?'Servicio':'Material')+' registrado como A pedir');
 }
 
 function editExistente(itemId){
@@ -8375,7 +8453,7 @@ function pasarAComprado(itemId){
   toast((item.matNombre||'Material')+' pasado a Comprado','#0f766e');
 }
 function pasarGrupoAComprado(key){
-  var items=_itemsDeGrupo('pedido',key);if(!items.length)return;
+  var items=_itemsDeGrupo('pedido',key).filter(function(i){return !i.esServicio;});if(!items.length)return;
   if(!confirm('¿Pasar los '+items.length+' materiales de este grupo a Comprado?'))return;
   items.forEach(function(item){item.estado='comprado';item.fechaCompra=td();item.updatedAt=nw();});
   audit('matIngresos','grupo_comprado',key);
@@ -8453,7 +8531,8 @@ function editAPedir(itemId){
   d.innerHTML='<div class="mo-c"><div class="mo-h"><h3 style="color:#8b5cf6">&#x1F4DD; Editar A pedir</h3>'
     +'<button class="tbtn" onclick="document.getElementById(\'editAPedirM\').remove()">'+I.x+'</button></div>'
     +'<div class="fg"><label class="fl">Nombre</label><input class="fi" id="eap_n" value="'+esc(item.matNombre||'').replace(/"/g,'&quot;')+'"></div>'
-    +'<div class="fg"><label class="fl">Suma al material del cómputo</label>'+_selMatComputado('eap_mat',item.materialId)+'</div>'
+    +(item.estado==='comprado'?'':_matTipoHtml('eap'))
+    +'<div class="fg eap-solomat"><label class="fl">Suma al material del cómputo</label>'+_selMatComputado('eap_mat',item.materialId)+'</div>'
     +'<div class="fr"><div class="fg"><label class="fl">Cantidad</label><input class="fi" id="eap_q" type="number" value="'+(item.qty||0)+'"></div>'
     +'<div class="fg"><label class="fl">Unidad</label><select class="fs" id="eap_u">'+_optsUnidad(item.unit)+'</select></div></div>'
     +'<div class="fg"><label class="fl">Proveedor</label><input class="fi" id="eap_prov" value="'+esc(item.proveedor||'').replace(/"/g,'&quot;')+'"></div>'
@@ -8466,6 +8545,7 @@ function editAPedir(itemId){
     +'<button class="btn btn-w btn-sec" style="color:var(--orange)" onclick="pasarAPedido(\''+itemId+'\');document.getElementById(\'editAPedirM\').remove()">&#x2192; Pedido</button>'
     +'</div></div>';
   document.body.appendChild(d);
+  _matTipo('eap',item.esServicio);
 }
 
 // ── Editar varios materiales juntos ──
@@ -8571,7 +8651,8 @@ function saveEditAPedir(itemId){
   var item=(D.matIngresos||[]).find(function(i){return i.id===itemId;});if(!item)return;
   var n=((document.getElementById('eap_n')||{}).value||'').trim();if(!n){toast('Nombre obligatorio','var(--red)');return;}
   item.matNombre=n;
-  item.materialId=((document.getElementById('eap_mat')||{}).value)||null;
+  if(document.getElementById('eap_tipo'))item.esServicio=_matEsServ('eap');
+  item.materialId=item.esServicio?null:((document.getElementById('eap_mat')||{}).value)||null;
   var _eapMat=(D.materiales||[]).find(function(m){return m.id===item.materialId;});
   item.unitEsNueva=_matUnitAt(_eapMat,(document.getElementById('eap_fecha')||{}).value||td()).nueva;
   item.qty=parseFloat((document.getElementById('eap_q')||{}).value)||0;
@@ -8591,7 +8672,8 @@ function editPedidoRegistrado(itemId){
   d.innerHTML='<div class="mo-c"><div class="mo-h"><h3 style="color:var(--orange)">&#x1F4CB; Editar Pedido</h3>'
     +'<button class="tbtn" onclick="document.getElementById(\'editPedRegM\').remove()">'+I.x+'</button></div>'
     +'<div class="fg"><label class="fl">Nombre</label><input class="fi" id="epr_n" value="'+esc(item.matNombre||'').replace(/"/g,'&quot;')+'"></div>'
-    +'<div class="fg"><label class="fl">Suma al material del cómputo</label>'+_selMatComputado('epr_mat',item.materialId)+'</div>'
+    +(item.estado==='comprado'?'':_matTipoHtml('epr'))
+    +'<div class="fg epr-solomat"><label class="fl">Suma al material del cómputo</label>'+_selMatComputado('epr_mat',item.materialId)+'</div>'
     +'<div class="fr"><div class="fg"><label class="fl">Cantidad</label><input class="fi" id="epr_q" type="number" value="'+(item.qty||0)+'"></div>'
     +'<div class="fg"><label class="fl">Unidad</label><select class="fs" id="epr_u">'+_optsUnidad(item.unit)+'</select></div></div>'
     +'<div class="fg"><label class="fl">Proveedor</label><input class="fi" id="epr_prov" value="'+esc(item.proveedor||'').replace(/"/g,'&quot;')+'"></div>'
@@ -8601,16 +8683,18 @@ function editPedidoRegistrado(itemId){
     +'<div class="fg"><label class="fl">Notas</label><textarea class="ft" id="epr_obs">'+esc(item.observations||'')+'</textarea></div>'
     +'<div class="flex gap-6 mt-8">'
     +'<button class="btn btn-w" style="background:var(--orange);color:#fff;flex:1" onclick="saveEditPedReg(\''+itemId+'\')" >Guardar</button>'
-    +'<button class="btn btn-w btn-sec" style="color:var(--purple)" onclick="confirmarPedido(\''+itemId+'\');document.getElementById(\'editPedRegM\').remove()">&#x2713; Confirmar Ingreso</button>'
+    +'<button class="btn btn-w btn-sec" style="color:var(--purple)" onclick="'+(item.esServicio?'matAlquilar':'confirmarPedido')+'(\''+itemId+'\');document.getElementById(\'editPedRegM\').remove()">'+(item.esServicio?'🛠️ Alquilado':'&#x2713; Confirmar Ingreso')+'</button>'
     +'</div></div>';
   document.body.appendChild(d);
+  _matTipo('epr',item.esServicio);
 }
 
 function saveEditPedReg(itemId){
   var item=(D.matIngresos||[]).find(function(i){return i.id===itemId;});if(!item)return;
   var n=((document.getElementById('epr_n')||{}).value||'').trim()||item.matNombre;
   item.matNombre=n;
-  item.materialId=((document.getElementById('epr_mat')||{}).value)||null;
+  if(document.getElementById('epr_tipo'))item.esServicio=_matEsServ('epr');
+  item.materialId=item.esServicio?null:((document.getElementById('epr_mat')||{}).value)||null;
   var _eprMat=(D.materiales||[]).find(function(m){return m.id===item.materialId;});
   item.unitEsNueva=_matUnitAt(_eprMat,(document.getElementById('epr_fecha')||{}).value||td()).nueva;
   item.qty=parseFloat((document.getElementById('epr_q')||{}).value)||0;
@@ -8625,7 +8709,8 @@ function saveEditPedReg(itemId){
 }
 
 async function savePedido(){
-  var mid   = (document.getElementById('np_mat')    ||{}).value   || '';
+  var _srv=_matEsServ('np');
+  var mid   = _srv?'':((document.getElementById('np_mat')||{}).value || '');
   var nombre= ((document.getElementById('np_nombre')||{}).value   || '').trim();
   var q     = parseFloat((document.getElementById('np_q')||{}).value || '0');
   var unit  = (document.getElementById('np_u')      ||{}).value   || 'u';
@@ -8634,6 +8719,7 @@ async function savePedido(){
   var obs   = (document.getElementById('np_obs')    ||{}).value   || '';
   var grupo = ((document.getElementById('np_grupo')||{}).value||'').trim();
   if(!mid && !nombre){ toast('Seleccion\u00e1 un material o escrib\u00ed el nombre','var(--red)'); return; }
+  if(_srv&&!(q>0))q=1;
   if(!q || q<=0)     { toast('Cantidad obligatoria','var(--red)'); return; }
   if(!D.matIngresos) D.matIngresos=[];
   var matNombre = nombre;
@@ -8641,7 +8727,7 @@ async function savePedido(){
   D.matIngresos.push({
     id:uid(), projectId:S.proj, materialId:mid||null,
     matNombre:matNombre, qty:q, unit:unit, unitEsNueva:_matUnitAt((D.materiales||[]).find(function(_m){return _m.id===mid;}),(document.getElementById('np_fecha')||{}).value||td()).nueva, proveedor:prov,grupo:grupo||null,
-    fecha:fecha, fechaNecesaria:(document.getElementById('np_fnec')||{}).value||'', observations:obs, estado:'pedido', date:td(), updatedAt:nw()
+    fecha:fecha, fechaNecesaria:(document.getElementById('np_fnec')||{}).value||'', observations:obs, estado:'pedido', esServicio:_srv, date:td(), updatedAt:nw()
   });
   audit('matIngresos','pedido',matNombre);
   sv(); closeM('newPedidoM'); render();
@@ -8709,6 +8795,300 @@ async function _ticketProcesar(file){
   }catch(e){toast('No se pudo leer el ticket: '+((e&&e.message)||e),'var(--red)',6000);return;}
   if(!j||!Array.isArray(j.items)||!j.items.length){toast('No encontré materiales en la foto. Probá con una foto más nítida o cargalos por lista.','var(--orange)',6000);return;}
   _ticketRevisar(j,du);
+}
+// ── ✨ Nota IA ──
+// Se cuenta todo junto (dictado o escrito, con fotos) y la IA lo separa en fichas:
+// registros, tareas, materiales, servicios, gastos, adicionales. Se revisa una por
+// una y recién ahí se guarda: nada entra solo.
+var _NI=null,_niOcup=false;
+var _NI_TIPOS={registro:['📝','Registro','#2563eb'],reunion:['🤝','Reunión / acuerdo','#0891b2'],cliente:['🗣️','Comentario del cliente','#9333ea'],pendiente:['☑️','Tarea','#a16207'],adicional:['➕','Adicional de obra','#ea580c'],economico:['🗃️','Dato de interés','#475569'],material:['📦','Material','#16a34a'],servicio:['🛠️','Servicio o alquiler','#7c3aed'],gasto:['💸','Gasto','#dc2626'],ingreso:['💰','Ingreso de dinero','#0f766e']};
+var _NI_EST={material:{a_pedir:'A pedir',pedido:'Ya se pidió',comprado:'Comprado, falta que llegue',ingresado:'Ya llegó a la obra'},servicio:{a_pedir:'A pedir',pedido:'Ya se pidió',comprado:'Alquilado, falta que llegue',ingresado:'Ya está en la obra'}};
+function _niEsNota(t){return !!t&&['material','servicio','gasto','ingreso'].indexOf(t)<0;}
+function _niEsMat(t){return t==='material'||t==='servicio';}
+function _niEsEco(t){return t==='gasto'||t==='ingreso';}
+function abrirNotaIA(){
+  var k='';try{k=localStorage.getItem(_IA_KEY_LS)||'';}catch(_){}
+  if(!k){_iaPedirClave(abrirNotaIA);return;}
+  if(!_NI)_NI={arch:[]};
+  _NI.fichas=null;
+  document.getElementById('niM')?.remove();
+  var p=(D.projects||[]).find(function(x){return x.id===S.proj;})||{};
+  var d=document.createElement('div');d.className='mo open';d.id='niM';
+  d.innerHTML='<div class="mo-c" style="max-width:560px"><div class="mo-h"><h3 style="color:#4f46e5">✨ Nota IA</h3><button class="tbtn" aria-label="Cerrar" onclick="_niCerrar()">'+I.x+'</button></div>'
+    +'<div class="txxs tc3 mb-8">Contá todo junto, como te salga. Lo separo en registros, tareas, materiales y gastos de <b>'+esc(p.name||'esta obra')+'</b>, y lo revisás antes de guardar.</div>'
+    +'<textarea class="ft" id="ni_txt" rows="7" oninput="_niBorr()" placeholder="Ej: hoy terminaron el contrapiso del patio. Juan tiene que traer los caños el jueves. Pedí un contenedor para el lunes y pagué 45.000 de arena en efectivo.">'+esc(S.niBorrador||'')+'</textarea>'
+    +'<div class="nota-herr mt-6"><button class="btn btn-sec" style="grid-column:1/-1" onclick="dictarNota(\'ni_txt\',this)">🎤 Dictar</button>'
+    +'<label class="btn btn-sec" style="cursor:pointer">📷 Cámara<input type="file" accept="image/*" capture="environment" style="display:none" onchange="_niSumar(this)"></label>'
+    +'<label class="btn btn-sec" style="cursor:pointer">🖼️ Galería<input type="file" accept="image/*" multiple style="display:none" onchange="_niSumar(this)"></label></div>'
+    +'<div id="ni_arch" class="flex gap-6 mt-8" style="flex-wrap:wrap"></div>'
+    +'<button class="btn btn-w mt-8" id="ni_go" style="background:#4f46e5;color:#fff;min-height:50px;font-size:16px;font-weight:800;justify-content:center" onclick="_niLeer()">✨ Separar en fichas</button></div>';
+  document.body.appendChild(d);_niPintarArch();
+}
+function _niBorr(){var t=document.getElementById('ni_txt');if(t){S.niBorrador=t.value;saveUIState();}}
+function _niPararDictado(){var r=window._notaRec;if(!r)return false;r._parar=true;try{r.stop();}catch(_){}return true;}
+function _niCerrar(){
+  if(_NI&&_NI.fichas&&!confirm('¿Salir sin guardar las fichas?\n\nEl texto y las fotos quedan en Nota IA para seguir después.'))return;
+  _niPararDictado();_niBorr();document.getElementById('niM')?.remove();
+}
+async function _niSumar(input){
+  if(!_NI)return;
+  (await _niLeerImgs(input)).forEach(function(du){_NI.arch.push(du);});
+  _niPintarArch();
+}
+async function _niLeerImgs(input){
+  var fs=Array.from((input&&input.files)||[]),out=[];
+  for(var i=0;i<fs.length;i++){
+    if(!/^image\//.test(fs[i].type)){toast('«'+fs[i].name+'» no es una imagen','var(--orange)',3000);continue;}
+    var du=await new Promise(function(ok){var r=new FileReader();r.onload=function(){ok(r.result);};r.onerror=function(){ok(null);};r.readAsDataURL(fs[i]);});
+    if(!du)continue;
+    try{du=await compressImage(du,1600,0.8);}catch(_){}
+    out.push(du);
+  }
+  try{input.value='';}catch(_){}
+  return out;
+}
+function _niPintarArch(){
+  var el=document.getElementById('ni_arch');if(!el||!_NI)return;
+  el.innerHTML=_NI.arch.map(function(du,i){return '<span style="position:relative"><img src="'+du+'" alt="Foto '+(i+1)+'" style="width:64px;height:64px;object-fit:cover;border-radius:8px;border:1px solid var(--brd);display:block"><button aria-label="Quitar foto" onclick="_NI.arch.splice('+i+',1);_niPintarArch()" style="position:absolute;top:-8px;right:-8px;width:26px;height:26px;border-radius:50%;border:none;background:#dc2626;color:#fff;font-size:14px;font-weight:700;padding:0;cursor:pointer">✕</button></span>';}).join('');
+}
+function _niResps(){
+  var l=(D.colaboradores||[]).filter(function(c){return c&&!c.deletedAt&&(!c.projectId||c.projectId===S.proj);}).map(function(c){return String(c.name||'').trim();});
+  (D.notas||[]).forEach(function(n){if(n.projectId===S.proj&&n.responsable&&!_notaEsPersonal(n))l.push(String(n.responsable).trim());});
+  return [...new Set(l.filter(Boolean))].slice(0,60);
+}
+async function _niLeer(){
+  if(!_NI||_niOcup)return;
+  var b=document.getElementById('ni_go');
+  if(_niPararDictado()){if(b)b.textContent='Terminando de escuchar…';await new Promise(function(ok){setTimeout(ok,800);});}
+  var volver=function(){if(b){b.disabled=false;b.textContent='✨ Separar en fichas';}};
+  _niBorr();
+  var txt=String((document.getElementById('ni_txt')||{}).value||'').trim();
+  if(!txt&&!_NI.arch.length){toast('Contá qué pasó o sumá una foto','var(--orange)',3000);volver();return;}
+  var k='';try{k=localStorage.getItem(_IA_KEY_LS)||'';}catch(_){}
+  if(!k){volver();_iaPedirClave(abrirNotaIA);return;}
+  if(b){b.disabled=true;b.textContent='Separando…';}
+  _niOcup=true;
+  var dia=['domingo','lunes','martes','miércoles','jueves','viernes','sábado'][new Date(td()+'T12:00:00').getDay()];
+  var prompt='Sos asistente de un estudio de arquitectura en Argentina. Abajo está lo que contó el arquitecto sobre una obra, muchas veces dictado por voz y todo mezclado'+(_NI.arch.length?', junto con '+_NI.arch.length+' foto(s) numeradas desde 0':'')+'. Separalo en fichas, una por asunto. '
+    +'Devolvé SOLO un JSON, sin texto alrededor: {"fichas":[{"tipo":"","titulo":"","texto":"","fecha":"AAAA-MM-DD","personas":"","responsable":"","vence":"","importante":false,"monto":0,"proveedor":"","medioPago":"","cantidad":0,"unidad":"","estado":"","pago":-1,"fotos":[]}]}. '
+    +'tipo, uno de estos: registro = algo que pasó o se hizo en la obra, o una medida o dato técnico; reunion = una charla o acuerdo con alguien; cliente = lo que pidió u opinó el propietario; pendiente = algo que alguien tiene que hacer; adicional = trabajo extra fuera del presupuesto, a cobrar al propietario; economico = un dato para guardar (teléfono, precio averiguado, presupuesto recibido); material = un material a pedir, pedido, comprado o que llegó (una ficha por material); servicio = un servicio o alquiler (contenedor, volquete, martillo, andamio, flete, grúa); gasto = plata que salió; ingreso = plata que entró. '
+    +'No dejes nada afuera y no inventes nada: si algo no entra en otro tipo, va como registro. No repitas el mismo asunto en dos fichas, salvo un material o servicio que además se pagó: ahí va una ficha de material o servicio y otra de gasto, y en la primera «pago» es la posición de la ficha del gasto en la lista (desde 0); si no, -1. '
+    +'titulo: corto; en material o servicio, solo el nombre («Cemento», «Contenedor de escombros»); en gasto o ingreso, el concepto. texto: el detalle con las palabras del arquitecto, corrigiendo solo la puntuación y los errores del dictado; no lo resumas, y conservá medidas, cantidades y nombres. '
+    +'fecha: cuándo pasó. Hoy es '+dia+' '+td()+'; resolvé «hoy», «ayer», «el lunes». Si no se sabe, hoy. vence: solo en pendiente, si se dijo para cuándo. importante: true solo si dijo que es urgente o importante. '
+    +'responsable: solo en pendiente, quién lo tiene que hacer; si es uno de estos, escribilo igual: '+JSON.stringify(_niResps())+'. personas: con quién se habló. '
+    +'monto: número sin separador de miles; 0 si no se dijo. medioPago: uno de '+JSON.stringify(MEDIOS)+' o vacío. proveedor: si es uno de estos, igual: '+JSON.stringify(_acProveedores().slice(0,150))+'. '
+    +'cantidad: número con punto decimal; 0 si no se dijo. unidad: una de '+JSON.stringify(UNI)+' si corresponde. '
+    +'estado, solo en material o servicio: a_pedir = falta pedirlo; pedido = ya se pidió; comprado = ya se compró o alquiló pero no llegó a la obra; ingresado = ya llegó. '
+    +'fotos: los números de las fotos que corresponden a esa ficha. Lo que no se sepa, vacío, 0 o -1.'
+    +(txt?' Lo que contó el arquitecto: «'+txt+'»':' No escribió nada: guiate por las fotos.');
+  var content=_NI.arch.map(function(du){return {type:'image',source:{type:'base64',media_type:'image/jpeg',data:String(du).split(',')[1]}};});
+  content.push({type:'text',text:prompt});
+  var j=null;
+  try{
+    var r=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',
+      headers:{'Content-Type':'application/json','x-api-key':k,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},
+      body:JSON.stringify({model:'claude-sonnet-5-5',max_tokens:16000,messages:[{role:'user',content:content}]})});
+    if(r.status===401){try{localStorage.removeItem(_IA_KEY_LS);}catch(_){}toast('La clave de la IA no funciona: cargala de nuevo','var(--red)',5000);volver();_iaPedirClave(abrirNotaIA);return;}
+    if(!r.ok)throw new Error(r.status===429||r.status===529?'la IA está ocupada, probá en un minuto':'la IA respondió '+r.status);
+    var data=await r.json();
+    if(data.stop_reason==='refusal')throw new Error('la IA no quiso leer este texto');
+    if(data.stop_reason==='max_tokens')throw new Error('es demasiado largo: separalo en dos partes');
+    var t=(data.content||[]).filter(function(c){return c.type==='text';}).map(function(c){return c.text;}).join('\n'),m=t.match(/\{[\s\S]*\}/);
+    j=JSON.parse(m?m[0]:t);
+  }catch(e){
+    var msg=(e&&e.message)||String(e);if(/failed to fetch|networkerror|load failed/i.test(msg))msg='no hay conexión';else if(e instanceof SyntaxError)msg='la respuesta vino cortada, probá de nuevo';
+    toast('No se pudo separar: '+msg+'. Lo que contaste sigue acá.','var(--red)',6000);volver();return;
+  }finally{_niOcup=false;}
+  if(!_NI||!document.getElementById('niM'))return;
+  if(!j||!Array.isArray(j.fichas)||!j.fichas.length){toast('No encontré nada para separar. Contalo con un poco más de detalle.','var(--orange)',5000);volver();return;}
+  var fs=_niNormalizar(j.fichas);if(!fs.length){toast('No encontré nada para separar. Contalo con un poco más de detalle.','var(--orange)',5000);volver();return;}
+  _NI.dicho=txt;_NI.fichas=fs;_niRevisar();
+}
+// Lo que devuelve la IA se controla campo por campo antes de mostrarlo
+function _niNormalizar(l){
+  var fe=function(x){return /^\d{4}-\d{2}-\d{2}$/.test(x||'')?x:'';},s=function(x){return x==null||typeof x==='object'?'':String(x).trim();};
+  var nF=_NI.arch.length,uso={};
+  l=l.filter(function(f){return f&&typeof f==='object';});
+  var out=l.map(function(f){
+    var t=_NI_TIPOS[f.tipo]?f.tipo:'registro',fo=(Array.isArray(f.fotos)?f.fotos:[]).map(function(x){return parseInt(x,10);}).filter(function(x,i,a){return x>=0&&x<nF&&a.indexOf(x)===i;});
+    fo.forEach(function(x){uso[x]=1;});
+    var pg=parseInt(f.pago,10);
+    return {ok:true,tipo:t,titulo:s(f.titulo),texto:s(f.texto),fecha:fe(f.fecha)||td(),personas:s(f.personas),responsable:s(f.responsable),vence:fe(f.vence),pri:f.importante===true?'alta':'media',
+      monto:_notaMontoNum(f.monto),proveedor:s(f.proveedor),medioPago:MEDIOS.indexOf(f.medioPago)>=0?f.medioPago:'',cantidad:parseFloat(f.cantidad)>0?parseFloat(f.cantidad):0,
+      unidad:s(f.unidad),estado:_NI_EST.material[f.estado]?f.estado:'a_pedir',pago:_niEsMat(t)&&pg>=0&&l[pg]&&l[pg].tipo==='gasto'?pg:-1,fotos:fo,prev:undefined};
+  });
+  // Una ficha sin nada adentro se descarta (y se corrigen los vínculos con su gasto)
+  var va=out.filter(function(f){return f.titulo||f.texto||f.fotos.length||f.monto>0;}),todas=out;
+  va.forEach(function(f){if(f.pago>=0)f.pago=va.indexOf(todas[f.pago]);});out=va;
+  // Las fotos que la IA no ubicó van a la primera ficha, a la vista
+  for(var i=0;i<nF;i++)if(!uso[i]&&out[0])out[0].fotos.push(i);
+  return out;
+}
+function _niFichaHtml(i){
+  var f=_NI.fichas[i],T=_NI_TIPOS[f.tipo],id=function(k){return 'ni_'+k+'_'+i;};
+  var inp=function(k,lbl,val,ex){return '<div class="fg" style="margin-bottom:6px"><label class="fl" for="'+id(k)+'">'+lbl+'</label><input class="fi" id="'+id(k)+'" value="'+esc(val==null?'':String(val))+'" '+(ex||'')+'></div>';};
+  var sel=function(k,lbl,ops,val){return '<div class="fg" style="margin-bottom:6px"><label class="fl" for="'+id(k)+'">'+lbl+'</label><select class="fs" id="'+id(k)+'">'+ops.map(function(o){return '<option value="'+esc(o[0])+'"'+(o[0]===val?' selected':'')+'>'+esc(o[1])+'</option>';}).join('')+'</select></div>';};
+  var pes=function(x){return x?Math.round(x).toLocaleString('es-AR'):'';},plata='inputmode="decimal" placeholder="0"';
+  var h='<div class="flex items-center gap-8"><input type="checkbox" id="'+id('ok')+'"'+(f.ok?' checked':'')+' aria-label="Guardar esta ficha" onchange="_niTilde('+i+')" style="width:22px;height:22px;flex:none">'
+    +'<select class="fs no-edit-hl" id="'+id('tipo')+'" aria-label="Tipo de ficha" onchange="_niTipo('+i+')" style="margin:0;flex:1;min-width:0;font-weight:800;color:'+T[2]+'">'+Object.keys(_NI_TIPOS).map(function(t){return '<option value="'+t+'"'+(t===f.tipo?' selected':'')+'>'+_NI_TIPOS[t][0]+' '+_NI_TIPOS[t][1]+'</option>';}).join('')+'</select></div>';
+  if(!f.ok)return h+'<div class="txs tc3 mt-4" style="padding-left:30px">'+esc(f.titulo||f.texto.slice(0,80))+' · no se guarda</div>';
+  h+='<div class="mt-8">';
+  var fecha=inp('fecha','Fecha',f.fecha,'type="date"');
+  if(_niEsNota(f.tipo)){
+    h+=inp('titulo','Título (opcional)',f.titulo)
+      +'<div class="fg" style="margin-bottom:6px"><label class="fl" for="'+id('texto')+'">Texto</label><textarea class="ft" id="'+id('texto')+'" rows="3">'+esc(f.texto)+'</textarea></div>';
+    if(f.tipo==='pendiente')h+=inp('responsable','Responsable',f.responsable,'list="ni_resps" placeholder="Sin asignar"')+'<div class="fr">'+inp('vence','Para cuándo',f.vence,'type="date"')+sel('pri','Importancia',[['media','Normal'],['alta','⭐ Importante']],f.pri)+'</div>';
+    else if(f.tipo==='adicional')h+='<div class="fr">'+inp('monto','Valor (0 si no sabés)',pes(f.monto),plata)+fecha+'</div>';
+    else h+=(f.tipo==='reunion'||f.tipo==='cliente')?'<div class="fr">'+inp('personas','Con quién',f.personas)+fecha+'</div>':fecha;
+  }else if(_niEsMat(f.tipo)){
+    var mid=f.tipo==='material'?(_ticketMatSug(f.titulo)||''):'';
+    h+=inp('titulo',f.tipo==='material'?'Material':'Servicio o alquiler',f.titulo)
+      +'<div class="fr">'+inp('cantidad',f.tipo==='material'?'Cantidad *':'Cantidad',f.cantidad||'','type="number" step="any" inputmode="decimal"')+inp('unidad','Unidad',f.unidad||'u')+'</div>'
+      +sel('estado','Cómo está',Object.keys(_NI_EST[f.tipo]).map(function(e){return [e,_NI_EST[f.tipo][e]];}),f.estado)
+      +'<div class="fr">'+inp('proveedor','Proveedor',f.proveedor,'list="ni_provs"')+fecha+'</div>';
+    var usados={};_NI.fichas.forEach(function(o,k){if(k!==i&&o.ok&&_niEsMat(o.tipo)&&o.prev)usados[o.prev]=1;});
+    var ps=_matPrevioSel(id('prev'),f.titulo,mid,usados,false,'margin:0');
+    if(ps)h+='<div class="fg" style="margin-bottom:6px"><label class="fl" for="'+id('prev')+'">¿Ya estaba anotado?</label>'+ps+'</div>';
+    h+=inp('texto','Nota',f.texto);
+    if(f.pago>=0&&_NI.fichas[f.pago]&&_NI.fichas[f.pago].ok&&_NI.fichas[f.pago].tipo==='gasto')h+='<div class="txxs fw7" style="color:#0f766e">💰 Queda vinculado al gasto «'+esc(_NI.fichas[f.pago].titulo||'sin concepto')+'»</div>';
+  }else{
+    h+=inp('titulo','Concepto *',f.titulo)
+      +'<div class="fr">'+inp('monto','Monto *',pes(f.monto),plata)+sel('medioPago','Medio de pago',[['','— Sin aclarar —']].concat(MEDIOS.map(function(m){return [m,m];})),f.medioPago)+'</div>'
+      +'<div class="fr">'+inp('proveedor',f.tipo==='gasto'?'Proveedor':'De quién',f.proveedor,'list="ni_provs"')+fecha+'</div>'
+      +inp('texto','Detalle',f.texto);
+  }
+  if(_NI.arch.length)h+='<div class="fl mt-4">Fotos de esta ficha (tocá para poner o sacar)</div><div class="flex gap-6" style="flex-wrap:wrap">'+_NI.arch.map(function(du,n){var on=f.fotos.indexOf(n)>=0;
+    return '<button type="button" aria-pressed="'+on+'" aria-label="Foto '+(n+1)+'" onclick="_niFoto('+i+','+n+')" style="position:relative;padding:0;border:3px solid '+(on?'#16a34a':'transparent')+';border-radius:10px;background:none;cursor:pointer"><img src="'+du+'" alt="" style="width:56px;height:56px;object-fit:cover;border-radius:7px;display:block;opacity:'+(on?1:.4)+'">'+(on?'<span style="position:absolute;right:-4px;top:-6px;background:#16a34a;color:#fff;border-radius:50%;width:20px;height:20px;font-size:12px;line-height:20px;font-weight:800">✓</span>':'')+'</button>';}).join('')+'</div>';
+  return h+'</div>';
+}
+function _niPintar(i){
+  var c=document.getElementById('ni_f'+i);if(!c)return;var f=_NI.fichas[i];
+  c.style.borderLeft='4px solid '+(f.ok?_NI_TIPOS[f.tipo][2]:'var(--gray-l)');c.style.opacity=f.ok?1:.65;c.innerHTML=_niFichaHtml(i);
+  var p=document.getElementById('ni_prev_'+i);
+  if(p){if(f.prev!==undefined){p.value=f.prev;if(p.value!==f.prev)p.value='';_matPrevioMarca(p);}f.prev=p.value;}else f.prev='';
+}
+function _niLeerDom(){
+  if(!_NI||!_NI.fichas)return;
+  _NI.fichas.forEach(function(f,i){
+    var g=function(k){return document.getElementById('ni_'+k+'_'+i);},ok=g('ok');if(ok)f.ok=ok.checked;
+    ['titulo','texto','fecha','personas','responsable','vence','pri','proveedor','medioPago','unidad','estado','prev'].forEach(function(k){var x=g(k);if(x)f[k]=String(x.value||'').trim();});
+    var m=g('monto');if(m)f.monto=_notaMontoNum(m.value);
+    var q=g('cantidad');if(q)f.cantidad=parseFloat(q.value)||0;
+  });
+}
+function _niTipo(i){
+  _niLeerDom();var f=_NI.fichas[i],s=document.getElementById('ni_tipo_'+i);if(!s)return;
+  f.tipo=s.value;f.prev=undefined;_niRepintar(i);
+}
+function _niTilde(i){_niLeerDom();_niRepintar(i);}
+// También el material vinculado a este gasto: muestra u oculta el aviso
+function _niRepintar(i){_niPintar(i);_NI.fichas.forEach(function(o,k){if(k!==i&&o.pago===i)_niPintar(k);});_niPie();}
+function _niFoto(i,n){_niLeerDom();var a=_NI.fichas[i].fotos,p=a.indexOf(n);if(p>=0)a.splice(p,1);else a.push(n);_niPintar(i);}
+function _niPie(){
+  var n=_NI.fichas.filter(function(f){return f.ok;}).length,b=document.getElementById('ni_ok');
+  if(b){b.textContent=n?'Guardar '+n+(n===1?' ficha':' fichas'):'No hay fichas tildadas';b.disabled=!n;b.style.opacity=n?1:.5;}
+}
+function _niRevisar(){
+  var el=document.getElementById('niM');if(!el)return;var n=_NI.fichas.length;
+  el.innerHTML='<div class="mo-c" style="max-width:560px;padding-bottom:0"><div class="mo-h"><h3 style="color:#4f46e5">✨ Revisá antes de guardar</h3><button class="tbtn" aria-label="Cerrar" onclick="_niCerrar()">'+I.x+'</button></div>'
+    +'<div class="txs tc3 mb-8">'+(n===1?'Armé 1 ficha.':'Armé '+n+' fichas.')+' Corregí lo que haga falta y destildá lo que no va.</div>'
+    +(_NI.dicho?'<details class="mb-10"><summary class="txs fw7" style="cursor:pointer;padding:6px 0">Ver lo que contaste</summary><div class="txs" style="white-space:pre-wrap;background:var(--gray-ll);border-radius:8px;padding:8px 10px;max-height:200px;overflow:auto">'+esc(_NI.dicho)+'</div></details>':'')
+    +'<datalist id="ni_resps">'+_niResps().map(function(x){return '<option value="'+esc(x)+'">';}).join('')+'</datalist><datalist id="ni_provs">'+_acProveedores().map(function(x){return '<option value="'+esc(x)+'">';}).join('')+'</datalist>'
+    +_NI.fichas.map(function(f,i){return '<div class="card mb-10" id="ni_f'+i+'" style="padding:10px 12px"></div>';}).join('')
+    +(_NI.dicho?'<label class="flex items-center gap-8 txs mb-10" style="cursor:pointer;min-height:36px"><input type="checkbox" id="ni_completo" style="width:20px;height:20px;flex:none">Guardar también todo lo que conté, en un registro aparte</label>':'')
+    +'<div style="position:sticky;bottom:0;z-index:3;margin:0 -20px;padding:10px 20px 12px;background:var(--white);border-top:1px solid var(--brd);display:flex;gap:8px"><button class="btn btn-sec" style="min-height:48px" onclick="_niVolver()">← Texto</button>'
+    +'<button class="btn" id="ni_ok" style="flex:1;justify-content:center;background:#4f46e5;color:#fff;min-height:48px;font-size:16px;font-weight:800" onclick="_niGuardar()"></button></div></div>';
+  for(var i=0;i<n;i++)_niPintar(i);
+  _niPie();
+}
+function _niVolver(){if(!confirm('¿Volver al texto?\n\nLas correcciones que hiciste en las fichas se pierden.'))return;_NI.fichas=null;abrirNotaIA();}
+// Un servicio que ya se alquiló o ya llegó pasa a «Servicios y alquileres»; si
+// todavía falta pedirlo o que lo confirmen, queda en la lista que corresponde
+function _matRegServicio(reg,est,fecha){
+  reg.esServicio=true;reg.materialId=null;
+  if(est==='comprado'||est==='ingresado'){
+    reg.estado='alquilado';delete reg.fechaIngreso;delete reg.fechaCompra;
+    if(est==='ingresado')reg.desde=fecha;else reg.fechaAlq=fecha;
+    reg.antesAlq={estado:'pedido',materialId:null,esServicio:true};
+  }
+  return reg;
+}
+async function _niSubir(du,tipo,fecha){
+  if(tipo==='gasto'||tipo==='ingreso')return await _taGuardarArchivo({img:true,du:du});
+  if(_niEsNota(tipo))return await _guardarImgNota(du);
+  var id='mat_'+uid();
+  try{await queueImageUpload(id,du,'material_'+fecha+'_'+id+'.jpg',S.proj,null);var w=GD.idbReady?await idbGet('images',id):null;if(w&&w.data){GD._fotosEnCola=true;return '[foto:'+id+']';}}catch(_){}
+  return du;
+}
+async function _niGuardar(){
+  if(!_NI||!_NI.fichas||_niOcup)return;
+  if(typeof requireWrite==='function'&&!requireWrite())return;
+  _niLeerDom();
+  // Primero se controla todo: o entra completo, o no entra nada
+  var L=_NI.fichas.filter(function(f){return f.ok;});if(!L.length)return;
+  for(var i=0;i<_NI.fichas.length;i++){
+    var f=_NI.fichas[i],falta='',campo='';if(!f.ok)continue;
+    if(_niEsNota(f.tipo)){if(!f.titulo&&!f.texto&&!f.fotos.length){falta='está vacía';campo='texto';}}
+    else if(!f.titulo){falta=_niEsEco(f.tipo)?'falta el concepto':'falta el nombre';campo='titulo';}
+    else if(_niEsEco(f.tipo)&&!(f.monto>0)){falta='falta el monto';campo='monto';}
+    else if(f.tipo==='material'&&!(f.cantidad>0)){falta='falta la cantidad';campo='cantidad';}
+    if(falta){toast(_NI_TIPOS[f.tipo][1]+(f.titulo?' «'+f.titulo.slice(0,30)+'»':'')+': '+falta,'var(--red)',4000);var x=document.getElementById('ni_'+campo+'_'+i);if(x){x.scrollIntoView({block:'center'});x.focus({preventScroll:true});}return;}
+  }
+  if(_matPreviosRepetidos(L.filter(function(f){return _niEsMat(f.tipo);}).map(function(f){return f.prev;}))){toast('Elegiste el mismo material ya anotado en dos fichas','var(--red)',4000);return;}
+  var sueltas=_NI.arch.filter(function(_,n){return !L.some(function(f){return f.fotos.indexOf(n)>=0;});}).length;
+  if(sueltas&&!confirm((sueltas===1?'Hay 1 foto que no está':'Hay '+sueltas+' fotos que no están')+' en ninguna ficha y no se va a guardar.\n\n¿Guardar igual?'))return;
+  _niOcup=true;var b=document.getElementById('ni_ok');if(b){b.disabled=true;b.textContent='Guardando…';}
+  try{
+    // Las fotos primero: si algo falla acá, todavía no se tocó ningún dato
+    var refs=[];
+    for(var a=0;a<L.length;a++){var rf=[];for(var c=0;c<L[a].fotos.length;c++)rf.push(await _niSubir(_NI.arch[L[a].fotos[c]],L[a].tipo,L[a].fecha||td()));refs.push(rf);}
+    var quien=(D.user&&D.user.name)||'',cuad=_cuadSel()===NOTA_DIARIO?NOTA_CUADERNO_DEF:_cuadSel(),pid=S.proj,cta={nota:0,mat:0,eco:0},ecoDe={};
+    var nota=function(f,fotos){return {id:uid(),projectId:pid,fecha:f.fecha||td(),hora:_notaHora(),tipo:f.tipo,cuaderno:cuad,titulo:f.titulo||'',texto:f.texto||'',personas:f.personas||'',photos:fotos.map(function(u){return mkPhoto(u,'');}),fijada:false,derivados:[],auto:'ia',cargadoPor:quien,date:nw(),updatedAt:nw()};};
+    ['economia','matIngresos','notas'].forEach(function(t){if(!D[t])D[t]=[];});
+    L.forEach(function(f,n){
+      if(!_niEsEco(f.tipo))return;
+      var e={id:uid(),projectId:pid,tipo:f.tipo==='gasto'?'egreso':'ingreso',fecha:f.fecha||td(),concepto:f.titulo,monto:f.monto,medioPago:f.medioPago,proveedor:f.proveedor,rubro:'',item:'',detalle:f.texto||null,
+        imagen:refs[n][0]||'',fotosExtra:refs[n].slice(1).map(function(u){return {url:u,caption:''};}),auto:'ia',cargadoPor:quien,interno:false,date:nw(),updatedAt:nw()};
+      D.economia.push(e);ecoDe[_NI.fichas.indexOf(f)]=e;cta.eco++;
+    });
+    L.forEach(function(f,n){
+      if(_niEsMat(f.tipo)){
+        var fe=f.fecha||td(),mid=f.tipo==='material'?(_ticketMatSug(f.titulo)||''):'',mat=mid?(D.materiales||[]).find(function(m){return m.id===mid;}):null;
+        var reg={id:uid(),projectId:pid,materialId:mid||(f.estado==='ingresado'?'':null),matNombre:f.titulo,qty:f.cantidad||1,unit:f.unidad||'u',proveedor:f.proveedor,grupo:null,fecha:fe,estado:f.estado,observations:f.texto||'',auto:'ia',date:f.estado==='ingresado'?fe:td(),updatedAt:nw()};
+        if(mat)reg.unitEsNueva=_matUnitAt(mat,fe).nueva;
+        if(f.estado==='ingresado')reg.fechaIngreso=fe;else if(f.estado==='comprado')reg.fechaCompra=fe;
+        if(f.tipo==='servicio')_matRegServicio(reg,f.estado,fe);
+        if(refs[n].length)reg.photos=refs[n].map(function(u){return mkPhoto(u,'');});
+        var eco=ecoDe[f.pago]&&ecoDe[f.pago].tipo==='egreso'?ecoDe[f.pago]:null;if(eco)reg.ecoId=eco.id;
+        reg=_matPrevioAplicar(f.prev,reg);if(eco&&!eco.matIngresoId)eco.matIngresoId=reg.id;
+        cta.mat++;
+      }else if(_niEsNota(f.tipo)){
+        var N=nota(f,refs[n]);
+        if(f.tipo==='adicional')N.monto=f.monto||0;
+        if(f.tipo==='pendiente'){N.prioridad=f.pri||'media';N.vence=f.vence||'';N.responsable=f.responsable||'';}
+        D.notas.push(N);cta.nota++;
+      }
+    });
+    if((document.getElementById('ni_completo')||{}).checked){D.notas.push(nota({tipo:'registro',titulo:'Todo lo contado',texto:_NI.dicho},[]));cta.nota++;}
+    if(cta.nota)audit('notas','create','Nota IA: '+cta.nota);
+    if(cta.mat)audit('matIngresos','create','Nota IA: '+cta.mat);
+    if(cta.eco)audit('economia','create','Nota IA: '+cta.eco);
+    _NI=null;S.niBorrador='';saveUIState();document.getElementById('niM')?.remove();
+    sv();render();
+    toast('Guardado ✓ '+[cta.nota?cta.nota+' en Notas':'',cta.mat?cta.mat+' en Materiales':'',cta.eco?cta.eco+' en Economía':''].filter(Boolean).join(' · '),'var(--green)',4000);
+  }finally{_niOcup=false;if(_NI)_niPie();}
+}
+// ── ➕ Cargar, a mano en todas las pantallas ──
+function _irMod(m){S.mod=m;S.visitaDetail=null;S.matDetail=null;S.matSinCompDetail=null;S.menu=false;render();}
+function cargarMenu(){
+  _hoja('¿Qué querés cargar?',[
+    {ico:'✨',t:'Nota IA',d:'Contá todo junto y lo separo en fichas',bg:'#e0e7ff',fn:abrirNotaIA},
+    {ico:'📝',t:'Nota o tarea',d:'Escribir o dictar una sola',fn:function(){abrirNota();}},
+    {ico:'📷',t:'Fotos',d:'Sacá varias seguidas para una nota',fn:function(){_irMod('notas');abrirRafaga('adj');}},
+    {ico:'🧾',t:'Ticket',d:'Sacale una foto y se arma el gasto',fn:abrirTicketAuto},
+    {ico:'💰',t:'Gasto o ingreso',d:'Cargarlo a mano',fn:function(){_irMod('economia');openM('newEcoM');}},
+    {ico:'📦',t:'Material o servicio',d:'A pedir, pedido, comprado, alquilado…',fn:function(){_irMod('materiales');_matCargarMenu();}}
+  ]);
 }
 // ── 🧾 Ticket automático (Economía) ──
 // Foto, una o varias imágenes, o un archivo (PDF) del ticket o factura, más lo
@@ -9020,7 +9400,8 @@ async function _maLeer(){
   var comp=pf('materiales').filter(function(m){return !m.visitaId;}).slice(0,300),movs=_maMovs();
   var provs=[...new Set(_acProveedores().concat((D.matIngresos||[]).filter(function(x){return x.projectId===S.proj&&x.proveedor;}).map(function(x){return String(x.proveedor).trim();})))].slice(0,150);
   var prompt='Sos asistente de un estudio de arquitectura en Argentina. Te paso '+(_MA.arch.length?_MA.arch.length+' archivo(s) (remito, ticket, factura, presupuesto o lista de materiales de una obra)':'solo un texto')+' y lo que dijo el arquitecto, muchas veces dictado por voz y de manera informal. '
-    +'Armá la lista de materiales. Devolvé SOLO un JSON, sin texto alrededor: {"estado":"a_pedir|pedido|comprado|ingresado","fecha":"AAAA-MM-DD","proveedor":"","remito":"","grupo":"","movimiento":-1,"total":0,"medioPago":"","nota":"","items":[{"nombre":"","cantidad":0,"unidad":"","computo":-1}]}. '
+    +'Armá la lista de materiales. Devolvé SOLO un JSON, sin texto alrededor: {"estado":"a_pedir|pedido|comprado|ingresado","fecha":"AAAA-MM-DD","proveedor":"","remito":"","grupo":"","movimiento":-1,"total":0,"medioPago":"","nota":"","items":[{"nombre":"","cantidad":0,"unidad":"","computo":-1,"servicio":false}]}. '
+    +'servicio: true si no es un material sino un servicio o un alquiler (contenedor, volquete, martillo, andamio, flete, grúa); en ese caso «comprado» quiere decir que ya se alquiló o contrató y todavía no llegó. '
     +'total: el importe total pagado si se lee en el comprobante o lo dice el arquitecto (número con punto decimal, sin separador de miles); si no, 0. medioPago: uno de '+JSON.stringify(MEDIOS)+' o vacío. '
     +'estado: a_pedir = falta pedirlo; pedido = ya se pidió al proveedor; comprado = está pagado pero todavía no llegó a la obra; ingresado = ya llegó a la obra. Guiate por lo que dice el arquitecto («llegó», «ingresó», «lo compré», «hay que pedir»); si no lo dice, un remito es ingresado, una factura o ticket es comprado y una lista o presupuesto es a_pedir. '
     +'fecha: la del estado (cuándo llegó, se compró o se pidió). Hoy es '+td()+'; resolvé «hoy», «ayer», «el lunes». Si no se sabe, hoy. '
@@ -9083,6 +9464,7 @@ function _maRevisar(){
         +'<input class="fi" id="ma_u'+i+'" value="'+esc(_ticketUnidad(it.unidad))+'" style="margin:0;width:70px">'
         +'<select class="fs" id="ma_m'+i+'" style="margin:0;flex:1;min-width:0;font-size:12px">'+optM(mid)+'</select></div>'
         +(function(){var _ps=_matPrevioSel('ma_p'+i,it.nombre,mid,_usM,false,'margin:4px 0 0 24px;width:calc(100% - 24px)');return _ps;})()
+        +'<label class="flex items-center gap-6 txxs mt-4" style="padding-left:24px;cursor:pointer;color:#6d28d9;font-weight:700"><input type="checkbox" id="ma_s'+i+'"'+(it.servicio===true?' checked':'')+' style="width:16px;height:16px"> 🛠️ Es un servicio o alquiler</label>'
         +'</div>';
     }).join('')
     +'</div>'
@@ -9108,8 +9490,9 @@ async function _maCargar(estado){
     if(!(document.getElementById('ma_ok'+i)||{}).checked)continue;
     var nom=v('ma_n'+i),q=parseFloat(v('ma_q'+i));
     if(!nom)continue;
+    var srv=!!(document.getElementById('ma_s'+i)||{}).checked;if(srv&&!(q>0))q=1;
     if(!(q>0)){toast('«'+nom+'»: falta la cantidad','var(--red)',3500);return;}
-    filas.push({nom:nom,q:q,u:v('ma_u'+i)||'u',mid:v('ma_m'+i),prev:v('ma_p'+i)});
+    filas.push({srv:srv,nom:nom,q:q,u:v('ma_u'+i)||'u',mid:v('ma_m'+i),prev:v('ma_p'+i)});
   }
   if(_matPreviosRepetidos(filas.map(function(f){return f.prev;}))){toast('Elegiste el mismo material ya anotado en dos renglones','var(--red)',4000);return;}
   if(!filas.length){toast('No quedó ningún material tildado','var(--orange)',2500);return;}
@@ -9144,6 +9527,7 @@ async function _maCargar(estado){
       if(estado==='ingresado'){reg.fechaIngreso=fecha;reg.remito=rem;}
       else if(estado==='comprado'){reg.fechaCompra=fecha;if(rem)reg.observations=[nota,'Comprobante N° '+rem].filter(Boolean).join(' · ');}
       else if(rem)reg.observations=[nota,'N° '+rem].filter(Boolean).join(' · ');
+      if(f.srv)_matRegServicio(reg,estado,fecha);
       if(mov)reg.ecoId=mov.id;
       if(!primero&&fotos.length)reg.photos=fotos;
       reg=_matPrevioAplicar(f.prev,reg);
@@ -9171,9 +9555,9 @@ function confirmarPedido(pedidoId){
     +'<div class="fr"><div class="fg"><label class="fl">Cantidad recibida *</label>'
     +'<input class="fi" id="cpd_q" type="number" min="0" step="0.01" value="'+pedido.qty+'"></div>'
     +'<div class="fg"><label class="fl">Fecha recepción</label>'
-    +'<input class="fi" id="cpd_fecha" type="date" value="'+td()+'"></div></div>'
+    +'<input class="fi" id="cpd_fecha" type="date" value="'+(_matTildado(pedidoId)?pedido.fecha:td())+'"></div></div>'
     +'<div class="fg"><label class="fl">Remito / Nº</label>'
-    +'<input class="fi" id="cpd_rem"></div>'
+    +'<input class="fi" id="cpd_rem" value="'+esc(pedido.remito||'')+'"></div>'
     +'<div class="fg"><label class="fl">Observaciones</label>'
     +'<textarea class="ft" id="cpd_obs"></textarea></div>'
     +'<button class="btn btn-w mt-8" style="background:var(--purple);color:#fff" '
@@ -9237,8 +9621,41 @@ var _IM_ESTADO='ingresado'; // cómo se carga la lista: a_pedir | pedido | ingre
 // REAL del servicio (desde/hasta, tal como se cargó: nada se completa solo).
 // El pago vive en Economía; la ficha solo lo vincula (mov.alquilerId), así no
 // se duplica y cada fecha queda en su lugar: la del servicio acá, la del pago allá.
-function _alqDe(pid){return (D.alquileres||[]).filter(function(a){return a&&a.projectId===(pid||S.proj)&&!a.deletedAt;});}
-function _alqPagos(a){return (D.economia||[]).filter(function(e){return e&&e.alquilerId===a.id&&!e.deletedAt;});}
+function _alqDe(pid){
+  var ok=function(a){return a&&a.projectId===(pid||S.proj)&&!a.deletedAt;};
+  return (D.alquileres||[]).filter(ok).concat((D.matIngresos||[]).filter(function(i){return ok(i)&&i.estado==='alquilado';}).map(_alqVista));
+}
+// Un pedido que pasó a alquilado, visto con los campos de la ficha de alquiler
+function _alqVista(i){
+  var o={_mat:i};
+  var def=function(k,k2){Object.defineProperty(o,k,{enumerable:true,get:function(){return i[k2||k];},set:function(v){i[k2||k]=v;}});};
+  ['id','projectId','proveedor','fechaAlq','desde','hasta','duracion','caract','destino','photos','archivos','date','updatedAt'].forEach(function(k){def(k);});
+  def('que','matNombre');def('nota','observations');
+  return o;
+}
+function _alqBusca(id){
+  var a=(D.alquileres||[]).find(function(x){return x.id===id;});if(a)return a;
+  var i=(D.matIngresos||[]).find(function(x){return x.id===id&&x.estado==='alquilado';});return i?_alqVista(i):null;
+}
+function _alqPagos(a){return (D.economia||[]).filter(function(e){return e&&!e.deletedAt&&(e.alquilerId===a.id||(a._mat&&(e.matIngresoId===a.id||(a._mat.ecoId&&e.id===a._mat.ecoId))));});}
+var _alqToque={};
+function _alqTildar(id,k){
+  if(typeof requireWrite==='function'&&!requireWrite())return;
+  // Al tildar «Llegó» el botón pasa a decir «Se retiró»: un doble toque no lo marca
+  if(Date.now()-(_alqToque[id]||0)<1200)return;_alqToque[id]=Date.now();
+  var a=_alqBusca(id);if(!a)return;
+  a[k]=td();a.updatedAt=nw();audit(a._mat?'matIngresos':'alquileres',k==='desde'?'llegó':'se retiró',a.que||'');sv();renderMatItems();
+  toast(k==='desde'?'En obra desde hoy ✓':'Se retiró hoy ✓ · para corregir la fecha, tocá el renglón','#7c3aed',3000);
+}
+function _alqVolver(id){
+  var i=(D.matIngresos||[]).find(function(x){return x.id===id&&x.estado==='alquilado';});if(!i)return;
+  var b=i.antesAlq||{},est=b.estado||'pedido';
+  if(!confirm('¿Volver «'+(i.matNombre||'el servicio')+'» a '+(est==='a_pedir'?'A pedir':est==='comprado'?'Comprados':'Pedidos')+'?\n\nSe borran las fechas de alquiler, ingreso y retiro.'))return;
+  i.estado=est;i.materialId=b.materialId||null;i.esServicio=!!b.esServicio;
+  ['fechaAlq','desde','hasta','antesAlq'].forEach(function(k){delete i[k];});
+  i.updatedAt=nw();audit('matIngresos','retroceder_alquilado',i.matNombre||'');
+  sv();document.getElementById('alqM')?.remove();render();toast('Volvió a '+(est==='a_pedir'?'A pedir':est==='comprado'?'Comprados':'Pedidos'),'var(--orange)');
+}
 function _alqDias(a){
   if(!a.desde||!a.hasta)return null;
   var d=(_parseLocal(a.hasta)-_parseLocal(a.desde))/864e5;
@@ -9249,13 +9666,14 @@ function _alqPeriodoTxt(a){
   if(a.desde&&a.hasta)return f(a.desde)+' → '+f(a.hasta);
   if(a.desde)return 'Desde '+f(a.desde)+' · sin fecha de retiro';
   if(a.hasta)return 'Hasta '+f(a.hasta)+' · sin fecha de inicio';
+  if(a.fechaAlq)return 'Falta que llegue';
   return 'Sin fechas cargadas';
 }
 // Cobertura: por cada servicio (mismo nombre), sus períodos en orden y los
 // huecos entre uno y otro. Un período abierto (sin retiro) se muestra abierto.
 function _alqCobertura(pid){
   var g={},orden=[];
-  _alqDe(pid).forEach(function(a){var k=_normTxt(a.que||'')||'(sin nombre)';if(!g[k]){g[k]={nom:a.que||'(sin nombre)',l:[]};orden.push(k);}g[k].l.push(a);});
+  _alqDe(pid).filter(function(a){return a.desde||a.hasta||!a.fechaAlq;}).forEach(function(a){var k=_normTxt(a.que||'')||'(sin nombre)';if(!g[k]){g[k]={nom:a.que||'(sin nombre)',l:[]};orden.push(k);}g[k].l.push(a);});
   return orden.map(function(k){
     var l=g[k].l.slice().sort(function(a,b){return String(a.desde||'9999').localeCompare(String(b.desde||'9999'));});
     var filas=[],fin=null;
@@ -9280,14 +9698,19 @@ function _alqHtml(){
     +'<button class="btn btn-s" style="background:'+c+';color:#fff" onclick="abrirAlq()">+ Agregar</button></div></div>';
   if(S.matAlqMin)return h+'</div>';
   if(!l.length)return h+'<div class="txxs tc3" style="padding:6px 0">Martillo demoledor, andamio, contenedor, baño químico… No suman al stock. Se pueden cargar sin pago y sin fecha de retiro.</div></div>';
-  l.slice().sort(function(a,b){return String(b.desde||b.date||'').localeCompare(String(a.desde||a.date||''));}).forEach(function(a){
-    var pg=_alqPagos(a),tot=pg.reduce(function(x,e){return x+(parseFloat(e.monto)||0);},0),dias=_alqDias(a),abierto=a.desde&&!a.hasta;
+  l.slice().sort(function(a,b){return String(b.desde||b.fechaAlq||b.date||'').localeCompare(String(a.desde||a.fechaAlq||a.date||''));}).forEach(function(a){
+    var pg=_alqPagos(a),tot=pg.reduce(function(x,e){return x+(parseFloat(e.monto)||0);},0),dias=_alqDias(a),abierto=a.desde&&!a.hasta,cant=a._mat&&a._mat.qty>1?a._mat.qty+' '+(a._mat.unit||'')+' · ':'';
     h+='<div style="padding:9px 0;border-bottom:1px solid var(--gray-ll);cursor:pointer" onclick="abrirAlq(\''+a.id+'\')">'
-      +'<div class="flex items-center gap-6"><span class="ts fw6" style="flex:1;min-width:0">'+esc(a.que||'Servicio')+'</span>'
+      +'<div class="flex items-center gap-6"><span class="ts fw6" style="flex:1;min-width:0">'+esc(a.que||'Servicio')+(a._mat?_ojo('matIngresos',a._mat):'')+'</span>'
+      +'</div>'
+      +'<div class="flex items-center gap-6 mt-2" style="flex-wrap:wrap">'
+      +(!a.desde&&!a.hasta&&a.fechaAlq?'<span class="txxs fw7" style="background:#ede9fe;color:#6d28d9;border-radius:9px;padding:1px 8px;white-space:nowrap">Alquilado</span>':'')
+      +(a.hasta?'<span class="txxs fw7" style="background:#f1f5f9;color:#475569;border-radius:9px;padding:1px 8px;white-space:nowrap">Retirado</span>':'')
       +(abierto?'<span class="txxs fw7" style="background:#fef3c7;color:#92400e;border-radius:9px;padding:1px 8px;white-space:nowrap">En obra</span>':'')
       +(pg.length?'<span class="txxs fw7" style="background:#dcfce7;color:#166534;border-radius:9px;padding:1px 8px;white-space:nowrap">💰 $'+fmt$(tot)+'</span>':'<span class="txxs fw7" style="background:#f1f5f9;color:#64748b;border-radius:9px;padding:1px 8px;white-space:nowrap">Sin pago vinculado</span>')+'</div>'
-      +'<div class="txxs tc3 mt-2">📅 '+esc(_alqPeriodoTxt(a))+(dias?' · '+dias+' día'+(dias>1?'s':''):(a.duracion?' · '+esc(a.duracion):''))+(a.proveedor?' · '+esc(a.proveedor):'')+'</div>'
+      +'<div class="txxs tc3 mt-2">📅 '+cant+(a.fechaAlq?'Alquilado '+fmts(a.fechaAlq)+' · ':'')+esc(_alqPeriodoTxt(a))+(dias?' · '+dias+' día'+(dias>1?'s':''):(a.duracion?' · '+esc(a.duracion):''))+(a.proveedor?' · '+esc(a.proveedor):'')+'</div>'
       +(a.destino?'<div class="txxs mt-2" style="color:var(--text2)">🎯 '+esc(a.destino)+'</div>':'')
+      +(a.hasta?'':'<div class="mat-acc">'+(!a.desde&&!a.hasta?'<button class="mat-ya" style="--c:#7c3aed" title="Ya llegó a la obra" onclick="event.stopPropagation();_alqTildar(\''+a.id+'\',\'desde\')"><span class="mat-ya-o"></span>Llegó</button>':abierto?'<button class="mat-ya" style="--c:#64748b" title="Ya se lo llevaron" onclick="event.stopPropagation();_alqTildar(\''+a.id+'\',\'hasta\')"><span class="mat-ya-o"></span>Se retiró</button>':'')+'</div>')
       +'</div>';
   });
   return h+'</div>';
@@ -9308,7 +9731,7 @@ function _alqVerCobertura(){
   document.body.appendChild(d);
 }
 function abrirAlq(id){
-  var a=id?(D.alquileres||[]).find(function(x){return x.id===id;}):null;
+  var a=id?_alqBusca(id):null;
   var v=function(k){return esc((a&&a[k])||'');};
   var pg=a?_alqPagos(a):[];
   var d=document.createElement('div');d.className='mo open';d.id='alqM';
@@ -9316,19 +9739,21 @@ function abrirAlq(id){
   d.innerHTML='<div class="mo-c" style="max-width:520px"><div class="mo-h"><h3 style="color:#7c3aed">🛠️ '+(a?'Servicio o alquiler':'Nuevo servicio o alquiler')+'</h3><button class="tbtn" onclick="closeM(\'alqM\');document.getElementById(\'alqM\').remove()">'+I.x+'</button></div>'
     +fl('Qué se alquiló o contrató *','alq_que',v('que'),'text','Ej.: martillo demoledor 15 kg')
     +fl('Proveedor o persona','alq_pv',v('proveedor'))
-    +'<div class="fr">'+fl('Desde','alq_de',v('desde'),'date')+fl('Hasta (retiro)','alq_ha',v('hasta'),'date')+'</div>'
+    +fl('Alquilado o contratado el','alq_al',v('fechaAlq'),'date')
+    +'<div class="fr">'+fl('Ingresó a la obra','alq_de',v('desde'),'date')+fl('Se retiró','alq_ha',v('hasta'),'date')+'</div>'
     +'<div class="txxs tc3" style="margin:-4px 0 8px">Dejá vacío lo que todavía no sepas: no se completa solo.</div>'
     +fl('Duración (si se sabe)','alq_du',v('duracion'),'text','Ej.: 3 días, 1 semana')
     +fl('Características','alq_ca',v('caract'),'text','Ej.: 15 kg, con puntas y cincel')
     +fl('Destino o uso en obra','alq_ds',v('destino'),'text','Ej.: demoler el contrapiso del patio')
     +'<div class="fg"><label class="fl">Nota</label><textarea id="alq_no" class="fi" rows="2">'+v('nota')+'</textarea></div>'
-    +(a&&(a.photos||[]).length?photoGrid(a.photos,'alquileres',a.id):'')
+    +(a&&(a.photos||[]).length?photoGrid(a.photos,a._mat?'matIngresos':'alquileres',a.id):'')
     +'<div class="fg"><label class="fl">Fotos o adjuntos (opcional)</label><input id="alq_ph" type="file" accept="image/*" multiple class="fi"><input id="alq_af" type="file" accept=".pdf,.doc,.docx,.xls,.xlsx,.jpg,.jpeg,.png" multiple class="fi mt-4"></div>'
-    +(a&&(a.archivos||[]).length?'<div class="mb-8">'+a.archivos.map(function(f){return '<div class="flex items-center gap-6 txxs mb-2"><span style="flex:1;color:var(--cyan)">📎 '+esc(f.name||'archivo')+'</span><button class="btn btn-sec btn-s" onclick="viewArchivo(\'alquileres\',\''+a.id+'\',\''+esc(f.id||f.name||'')+'\')">👁</button></div>';}).join('')+'</div>':'')
+    +(a&&(a.archivos||[]).length?'<div class="mb-8">'+a.archivos.map(function(f){return '<div class="flex items-center gap-6 txxs mb-2"><span style="flex:1;color:var(--cyan)">📎 '+esc(f.name||'archivo')+'</span><button class="btn btn-sec btn-s" onclick="viewArchivo(\''+(a._mat?'matIngresos':'alquileres')+'\',\''+a.id+'\',\''+esc(f.id||f.name||'')+'\')">👁</button></div>';}).join('')+'</div>':'')
     +(a?'<div class="card" style="background:#f8fafc;padding:10px;margin:8px 0"><div class="ts fw7 mb-4">💰 Pago en Economía</div>'
       +(pg.length?pg.map(function(e){return '<div class="flex items-center gap-6 txs" style="padding:4px 0"><span style="flex:1">'+esc(fmts(e.fecha||e.date)||'')+' · '+esc(e.concepto||'')+' · <b>$'+fmt$(e.monto)+'</b></span><button class="btn btn-sec btn-s" onclick="_alqDesvincular(\''+a.id+'\',\''+e.id+'\')">Quitar</button></div>';}).join('')+'<div class="txxs tc3 mt-4">La fecha del pago es la de Economía; el período de arriba no cambia.</div>'
         :'<div class="txxs tc3 mb-4">Sin pago vinculado. Se puede vincular después.</div>')
       +'<button class="btn btn-sec btn-s mt-4" onclick="_alqVincularMenu(\''+a.id+'\')">🔗 Vincular un egreso de Economía</button></div>':'')
+    +(a&&a._mat?'<button class="btn btn-sec btn-s btn-w mt-4" style="justify-content:center;color:var(--orange)" onclick="_alqVolver(\''+a.id+'\')">← Volver a '+((a._mat.antesAlq||{}).estado==='a_pedir'?'A pedir':'Pedidos')+'</button>':'')
     +'<div class="flex gap-6 mt-8">'+(a?'<button class="btn btn-sec" style="color:var(--red)" onclick="borrarAlq(\''+a.id+'\')">Eliminar</button>':'')
     +'<button class="btn" style="flex:1;background:#7c3aed;color:#fff" onclick="guardarAlq(\''+(a?a.id:'')+'\')">Guardar</button></div></div>';
   document.getElementById('alqM')?.remove();
@@ -9343,27 +9768,28 @@ async function guardarAlq(id){
   var af=[],inp=$('alq_af');
   if(inp&&inp.files&&inp.files.length)await Promise.all(Array.from(inp.files).map(function(f){return new Promise(function(res){var r=new FileReader();r.onload=function(e){af.push({id:uid(),name:f.name,type:f.type,data:e.target.result,date:td()});res();};r.onerror=function(){res();};r.readAsDataURL(f);});}));
   if(!D.alquileres)D.alquileres=[];
-  var a=id?D.alquileres.find(function(x){return x.id===id;}):null;
+  var a=id?_alqBusca(id):null;if(id&&!a){toast('Ese servicio ya no está','var(--orange)');return;}
   if(!a){a={id:uid(),projectId:S.proj,photos:[],archivos:[],date:nw()};D.alquileres.push(a);}
-  a.que=que;a.proveedor=($('alq_pv').value||'').trim();a.desde=de;a.hasta=ha;
+  a.que=que;a.proveedor=($('alq_pv').value||'').trim();a.desde=de;a.hasta=ha;a.fechaAlq=$('alq_al').value||'';
   a.duracion=($('alq_du').value||'').trim();a.caract=($('alq_ca').value||'').trim();a.destino=($('alq_ds').value||'').trim();a.nota=($('alq_no').value||'').trim();
   a.photos=(a.photos||[]).concat(fotos.map(function(u){return mkPhoto(u,'');}));
   a.archivos=(a.archivos||[]).concat(af);
   a.updatedAt=nw();
-  audit('alquileres',id?'update':'create',que);
+  audit(a._mat?'matIngresos':'alquileres',id?'update':'create',que);
   sv();document.getElementById('alqM')?.remove();renderMatItems();
   toast(id?'Servicio actualizado':'Servicio cargado','var(--green)');
 }
 function borrarAlq(id){
-  var a=(D.alquileres||[]).find(function(x){return x.id===id;});if(!a)return;
+  var a=_alqBusca(id);if(!a)return;
   if(!confirm('¿Eliminar «'+(a.que||'servicio')+'»?\n\nEl pago de Economía no se borra: solo deja de estar vinculado.'))return;
-  _alqPagos(a).forEach(function(e){delete e.alquilerId;e.updatedAt=nw();});
-  D.alquileres=D.alquileres.filter(function(x){return x.id!==id;});addTombstone('alquileres',id);
-  audit('alquileres','delete',a.que||'');
+  var _t=a._mat?'matIngresos':'alquileres';
+  _alqPagos(a).forEach(function(e){delete e.alquilerId;if(e.matIngresoId===id)e.matIngresoId=null;e.updatedAt=nw();});
+  D[_t]=(D[_t]||[]).filter(function(x){return x.id!==id;});addTombstone(_t,id);
+  audit(_t,'delete',a.que||'');
   sv();document.getElementById('alqM')?.remove();renderMatItems();toast('Servicio eliminado');
 }
 function _alqVincularMenu(id){
-  var a=(D.alquileres||[]).find(function(x){return x.id===id;});if(!a)return;
+  var a=_alqBusca(id);if(!a)return;
   var l=(D.economia||[]).filter(function(e){return e&&e.projectId===a.projectId&&e.tipo!=='ingreso'&&!e.deletedAt&&!e.alquilerId;})
     .sort(function(x,y){return String(y.fecha||y.date||'').localeCompare(String(x.fecha||x.date||''));}).slice(0,60);
   if(!l.length){toast('No hay egresos sin vincular en esta obra','var(--orange)');return;}
@@ -9374,7 +9800,8 @@ function _alqVincularMenu(id){
 }
 function _alqDesvincular(id,ecoId){
   var e=(D.economia||[]).find(function(x){return x.id===ecoId;});if(!e)return;
-  delete e.alquilerId;e.updatedAt=nw();sv();abrirAlq(id);renderMatItems();
+  delete e.alquilerId;if(e.matIngresoId===id)e.matIngresoId=null;var _i=(D.matIngresos||[]).find(function(x){return x.id===id;});if(_i&&_i.ecoId===ecoId){_i.ecoId=null;_i.updatedAt=nw();}
+  e.updatedAt=nw();sv();abrirAlq(id);renderMatItems();
 }
 // ── Materiales ya anotados (a pedir, pedido o comprado) ──
 // Cuando llega el comprobante o el remito, se actualiza el que ya estaba anotado
@@ -9418,7 +9845,7 @@ function _matPrevioAplicar(prevId,reg){
   if(!p){D.matIngresos.push(reg);return reg;}
   var pend=parseFloat(p.qty)||0,q=parseFloat(reg.qty)||0,est0=_MP_EST[p.estado]||p.estado;
   // Llegó una parte: lo que falta sigue anotado como estaba
-  if(pend>0&&q>0&&q<pend&&_normTxt(p.unit||'u')===_normTxt(reg.unit||'u')){
+  if(!reg.esServicio&&pend>0&&q>0&&q<pend&&_normTxt(p.unit||'u')===_normTxt(reg.unit||'u')){
     p.qty=Math.round((pend-q)*1000)/1000;p.updatedAt=nw();
     if(!reg.materialId&&p.materialId)reg.materialId=p.materialId;
     if(!reg.grupo&&p.grupo)reg.grupo=p.grupo;
@@ -9426,7 +9853,8 @@ function _matPrevioAplicar(prevId,reg){
     reg.observations=[reg.observations,'Parte del '+est0.toLowerCase()+' de '+pend+' '+(p.unit||'')+' (quedan '+p.qty+' como '+est0.toLowerCase()+')'].filter(Boolean).join(' · ');
     D.matIngresos.push(reg);return reg;
   }
-  ['estado','qty','unit','fecha','fechaCompra','fechaIngreso','remito','ecoId','auto','unitEsNueva','proveedor'].forEach(function(k){if(reg[k]!==undefined&&reg[k]!==null&&reg[k]!=='')p[k]=reg[k];});
+  if(reg.estado==='alquilado'){p.antesAlq={estado:p.estado,materialId:p.materialId||null,esServicio:!!p.esServicio};p.materialId=null;}
+  ['estado','esServicio','fechaAlq','desde','qty','unit','fecha','fechaCompra','fechaIngreso','remito','ecoId','auto','unitEsNueva','proveedor'].forEach(function(k){if(reg[k]!==undefined&&reg[k]!==null&&reg[k]!=='')p[k]=reg[k];});
   if(!p.materialId&&reg.materialId)p.materialId=reg.materialId;
   if(!p.grupo&&reg.grupo)p.grupo=reg.grupo;
   if(reg.photos&&reg.photos.length)p.photos=(p.photos||[]).concat(reg.photos);
@@ -9866,7 +10294,7 @@ function rMatDetail(mc,mid){
   const _noteEdit=S.matNoteEditing===mid;
   const allMI=(D.matIngresos||[]).filter(i=>i.materialId===mid&&i.projectId===S.proj);
   const existentes=allMI.filter(i=>i.estado==='existente').sort((a,b)=>(b.date||'').localeCompare(a.date||''));
-  const ings=allMI.filter(i=>i.estado!=='pedido'&&i.estado!=='comprado'&&i.estado!=='a_pedir'&&i.estado!=='existente').sort((a,b)=>{const fa=a.fecha||a.date||'';const fb=b.fecha||b.date||'';return S.matIngSort==='ant'?fa.localeCompare(fb):fb.localeCompare(fa);});
+  const ings=allMI.filter(i=>i.estado!=='pedido'&&i.estado!=='comprado'&&i.estado!=='a_pedir'&&i.estado!=='existente'&&i.estado!=='alquilado').sort((a,b)=>{const fa=a.fecha||a.date||'';const fb=b.fecha||b.date||'';return S.matIngSort==='ant'?fa.localeCompare(fb):fb.localeCompare(fa);});
   const pedsMat=allMI.filter(i=>i.estado==='pedido').sort((a,b)=>(b.date||'').localeCompare(a.date||''));
   const totalIng=ings.reduce((s,i)=>s+_qtyEq(m,i),0);const comp=m.computado||0;const pct=comp>0?Math.round(totalIng/comp*100):0;
   const col=comp===0?'var(--gray-l)':pct>=100?'var(--green)':pct>=80?'var(--orange)':'var(--blue)';
@@ -11929,7 +12357,7 @@ function dictarNota(taId,btn){
   window._notaRec=rec;
   var txt0=btn?btn.textContent:'',ultimo='',inicio=0,cortes=0,lock=null;
   var pintar=function(on){if(!btn)return;btn.textContent=on?'🔴 Parar':txt0;btn.title=on?'Escuchando… tocá para terminar':'Dictar';btn.style.color=on?'var(--red)':'';};
-  var guardar=function(){var ta=document.getElementById(taId);if(ta&&taId==='nota_q'){S.notaBorrador=ta.value;saveUIState();}};
+  var guardar=function(){var ta=document.getElementById(taId);if(ta&&taId==='nota_q'){S.notaBorrador=ta.value;saveUIState();}else if(ta&&taId==='ni_txt'){S.niBorrador=ta.value;saveUIState();}};
   // El teléfono no apaga la pantalla mientras dictás
   try{if(navigator.wakeLock)navigator.wakeLock.request('screen').then(function(l){lock=l;}).catch(function(){});}catch(_){}
   var terminar=function(){window._notaRec=null;pintar(false);guardar();try{if(lock)lock.release();}catch(_){}};
@@ -21822,7 +22250,7 @@ function _chatProp(cid,est){
   toast(est==='a'?'✓ Le avisé que el cambio está aplicado':'Le avisé que no se aplicó','var(--green)',2500);
 }
 function _miObraCfg(co){var c=(co&&co.miObra)||{};return {dinero:c.dinero!==false,tareas:c.tareas!==false,notas:c.notas!==false,materiales:c.materiales!==false,total:parseFloat(c.total)||0};}
-var _MO_EST={a_pedir:'Falta pedir',pedido:'Pedido',comprado:'Comprado',ingresado:'Llegó a obra',recibido:'Llegó a obra',existente:'En obra'};
+var _MO_EST={a_pedir:'Falta pedir',pedido:'Pedido',comprado:'Comprado',ingresado:'Llegó a obra',recibido:'Llegó a obra',existente:'En obra',alquilado:'Alquilado'};
 function _miObraArmar(co){
   var pid=co.projectId,p=(D.projects||[]).find(function(x){return x.id===pid;})||{};
   var cfg=_miObraCfg(co);
