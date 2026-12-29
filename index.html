@@ -77,23 +77,32 @@ a{color:var(--blue);text-decoration:none}
 .stlbl{font-size:11px;color:var(--text3);font-weight:500;margin-top:2px}
 /* Tarjetas del panel más bajas: con los zócalos de alertas y novedades arriba,
    los accesos a + Visita / + Tarea tienen que seguir entrando sin scrollear. */
-/* Panel: botones grandes con un círculo si hay algo para resolver */
-.pnl{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
-.pnl-b{position:relative;min-width:0}
-.pnl-b>button:first-child{width:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:9px;min-height:104px;padding:12px 6px;border:1px solid var(--brd);border-radius:16px;background:#fff;box-shadow:0 1px 2px rgba(16,24,40,.04);cursor:pointer;color:var(--text);font-family:inherit}
-.pnl-b>button:first-child:active{transform:scale(.98)}
-.pnl-i{width:46px;height:46px;border-radius:14px;display:flex;align-items:center;justify-content:center}
-.pnl-i svg{width:24px;height:24px}
-.pnl-t{font-size:15px;font-weight:700;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.pnl-n{position:absolute;top:0;right:0;width:52px;height:48px;border:none;background:none;padding:0;cursor:pointer;display:flex;align-items:center;justify-content:center}
-.pnl-n>span{min-width:26px;height:26px;padding:0 7px;border-radius:13px;background:#dc2626;color:#fff;font-size:14px;font-weight:800;display:flex;align-items:center;justify-content:center;box-sizing:border-box}
-.pnl-ch{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
-.pnl-ch .pnl-b>button:first-child{min-height:74px;gap:6px;padding:9px 3px;border-radius:14px}
-.pnl-ch .pnl-i{width:30px;height:30px;border-radius:10px}
-.pnl-ch .pnl-i svg{width:17px;height:17px}
-.pnl-ch .pnl-t{font-size:12px;font-weight:650}
-.pnl-ch .pnl-n{width:44px;height:40px}
-.pnl-ch .pnl-n>span{min-width:21px;height:21px;font-size:12px;padding:0 5px}
+/* Zócalo de alertas: latido suave para que llame la atención sin molestar */
+@keyframes zocPulse{0%,100%{box-shadow:0 3px 12px #dc262650}50%{box-shadow:0 3px 20px #dc2626aa}}
+.zocalo-alerta{animation:zocPulse 2.4s ease-in-out infinite}
+@media (prefers-reduced-motion:reduce){.zocalo-alerta{animation:none}}
+.g2.dash-stats{gap:8px}
+.dash-stats .card{margin-bottom:0}
+.dash-stats .stat{padding:10.5px 12px;gap:11px}
+.dash-stats .stico{width:38px;height:38px;border-radius:10px}
+.dash-stats .stico svg{width:20px;height:20px}
+.dash-stats .stval{font-size:21px}
+.dash-stats .stlbl{font-size:11px;margin-top:2px}
+/* Círculo del Panel: avisa que hay algo para resolver y lleva directo a eso.
+   El ::after agranda la zona que se toca sin agrandar el círculo. */
+.g2.dash-stats{grid-template-columns:repeat(2,minmax(0,1fr))}
+.dash-stats .stat{position:relative}
+.pn-cs{position:absolute;top:9px;right:9px;display:flex;gap:4px}
+.pn-c{position:relative;min-width:22px;height:22px;padding:0 6px;border:none;border-radius:11px;background:#dc2626;color:#fff;font-size:12px;font-weight:800;line-height:1;font-family:inherit;display:inline-flex;align-items:center;justify-content:center;white-space:nowrap;box-sizing:border-box;cursor:pointer}
+.pn-c::after{content:"";position:absolute;inset:-11px -10px -12px -6px}
+.pn-ch{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.pn-ch>div{position:relative;min-width:0}
+.pn-ch .pn-b{width:100%;min-height:74px;padding:9px 3px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;border:1px solid var(--brd);border-radius:12px;background:#fff;box-shadow:0 1px 2px rgba(16,24,40,.04);cursor:pointer;color:var(--text);font-family:inherit}
+.pn-ch .pn-b:active{transform:scale(.98)}
+.pn-ch .pn-i{min-width:30px;height:30px;padding:0 6px;border-radius:9px;display:flex;align-items:center;justify-content:center;gap:5px;font-size:15px;font-weight:800}
+.pn-ch .pn-i svg{width:17px;height:17px}
+.pn-ch .pn-t{font-size:12px;font-weight:650;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pn-ch .pn-c{position:absolute;top:7px;right:7px}
 .bg{display:inline-flex;align-items:center;gap:4px;padding:3px 10px;border-radius:20px;font-size:11px;font-weight:600;white-space:nowrap;line-height:1.3}
 .bg-s{padding:2px 8px;font-size:10px}
 .bg-dot{width:6px;height:6px;border-radius:50%;flex-shrink:0}
@@ -131,7 +140,6 @@ a{color:var(--blue);text-decoration:none}
   .matrow-acts{width:100%;justify-content:flex-end;margin-top:6px;padding-top:2px}
   .matrow-acts .btn{font-size:10px;padding:4px 8px}
 }
-/* Zócalo de alertas: latido suave para que llame la atención sin molestar */
 /* Las cuatro secciones de Materiales (Existentes / Sin cómputo / A pedir /
    Pedidos): misma altura de encabezado y algo más finas, para que plegadas
    entren las cuatro de un vistazo. El nowrap evita que un título largo salte
@@ -320,6 +328,7 @@ body{font-family:'Inter','Roboto',system-ui,-apple-system,'Segoe UI',sans-serif;
 h1,h2,h3,.mod-hdr h2,.hero-lg,.topbar h1{font-weight:640!important;letter-spacing:-.015em}
 .txxs,.txs{letter-spacing:.005em}
 .card{box-shadow:0 1px 2px rgba(16,24,40,.04)}
+.dash-stats>.card:last-child:nth-child(odd){grid-column:1/-1}
 </style>
 </head>
 <body>
@@ -5190,6 +5199,17 @@ function _alertTag(it){
   return (it&&it.alerta)?'<span style="font-size:9px;background:#fef2f2;color:#dc2626;border:1px solid #fecaca;border-radius:9px;padding:1px 6px;font-weight:700;margin-left:3px;white-space:nowrap">&#x1F6A8; ALERTA</span>':'';
 }
 
+// Zócalo del panel: franja llamativa con el total de alertas activas
+function _zocaloAlertas(){
+  var n=_alertaCount();
+  if(!n)return '';
+  return '<div onclick="S.mod=\'bandeja\';S.bandejaTab=\'alertas\';render()" class="zocalo-alerta" style="cursor:pointer;background:linear-gradient(90deg,#dc2626,#f87171);color:#fff;border-radius:10px;padding:11px 14px;margin-bottom:12px;display:flex;align-items:center;gap:11px;box-shadow:0 3px 12px #dc262650">'
+    +'<span style="font-size:21px;line-height:1">&#x1F6A8;</span>'
+    +'<div style="flex:1;min-width:0"><div style="font-size:15px;font-weight:800;line-height:1.2">'+n+' alerta'+(n>1?'s':'')+' activa'+(n>1?'s':'')+'</div>'
+    +'<div style="font-size:11px;opacity:.92;margin-top:1px">Requieren atención inmediata — tocá para verlas</div></div>'
+    +'<span style="font-size:20px;opacity:.85">&#x203A;</span></div>';
+}
+
 // Novedades de la bandeja de entrada: lo que llegó y todavía no miraste.
 // Son las mismas tres fuentes que cuenta la pestaña Pendientes, para que el
 // número del zócalo y el de la bandeja nunca digan cosas distintas.
@@ -5244,6 +5264,16 @@ function _fotosEnEspera(pid){
     });
   });
   return out;
+}
+function _zocaloFotosEspera(){
+  var l=_fotosEnEspera(S.proj);if(!l.length)return '';
+  var aca=l.filter(function(f){return f.aca;}).length,otro=l.length-aca;
+  var det=[];if(aca)det.push(aca+' en este equipo');if(otro)det.push(otro+' en otro equipo');
+  return '<div onclick="verFotosEnEspera()" style="cursor:pointer;background:#fffbeb;border:1px solid #fcd34d;color:#92400e;border-radius:10px;padding:10px 14px;margin-bottom:12px;display:flex;align-items:center;gap:11px">'
+    +'<span style="font-size:20px;line-height:1">📸</span>'
+    +'<div style="flex:1;min-width:0"><div style="font-size:14px;font-weight:800;line-height:1.2">'+l.length+' foto'+(l.length>1?'s esperan':' espera')+' subirse a Drive</div>'
+    +'<div style="font-size:11px;margin-top:1px">'+esc(det.join(' · '))+' — tocá para ver de dónde son</div></div>'
+    +'<span style="font-size:20px;opacity:.85">&#x203A;</span></div>';
 }
 function verFotosEnEspera(){
   document.getElementById('fotosEspM')?.remove();
@@ -5391,6 +5421,18 @@ async function _feSubirAhora(){
   if(document.getElementById('fotosEspM'))verFotosEnEspera();
   toast(n?'Quedan '+n+' sin subir: probá de nuevo en un rato':'Fotos subidas ✓',n?'var(--orange)':'var(--green)',3500);
 }
+function _zocaloBandeja(){
+  var n=_bandejaNovedades();
+  if(!n.total)return '';
+  var partes=['Con '+n.quien.slice(0,3).join(', ')+(n.quien.length>3?' y '+(n.quien.length-3)+' más':'')];
+  var titulo='Te toca responder '+(n.total>1?n.total+' temas':'1 tema');
+  return '<div onclick="S.mod=\'bandeja\';S.bandejaTab=\'toca\';render()" style="cursor:pointer;background:linear-gradient(90deg,#0d9488,#2dd4bf);color:#fff;border-radius:10px;padding:11px 14px;margin-bottom:12px;display:flex;align-items:center;gap:11px;box-shadow:0 3px 12px #0d948850">'
+    +'<span style="font-size:21px;line-height:1">👋🏻</span>'
+    +'<div style="flex:1;min-width:0"><div style="font-size:15px;font-weight:800;line-height:1.2">'+titulo+'</div>'
+    +'<div style="font-size:11px;opacity:.92;margin-top:1px">'+esc(partes.join(' · '))+' — tocá para ver</div></div>'
+    +'<span style="font-size:20px;opacity:.85">&#x203A;</span></div>';
+}
+
 // Resolver una alerta desde la propia bandeja, sin ir a buscar el ítem.
 // Marca el ítem como hecho según su tipo y le quita la alerta.
 function resolverAlerta(tbl,id){
@@ -6380,11 +6422,8 @@ function renderSR(){
 
 /* ===== MÓDULO: PANEL PRINCIPAL ===== */
 // ═══════ PANEL DE LA OBRA ═══════
-// Botones y nada más: se toca y se entra. El toque se corta en el botón
-// (stopPropagation): la pantalla se rehace en el lugar y, si seguía subiendo, abría
-// también lo primero de la pestaña nueva. El círculo rojo aparece solo cuando hay
-// algo para resolver en esa parte, y tocarlo lleva derecho a eso. Acá no se
-// vuelca información: las cantidades y los detalles están en cada pestaña.
+// Las tarjetas con sus cantidades. El círculo rojo aparece solo cuando hay algo
+// para resolver en esa parte, y tocarlo lleva derecho a eso.
 function _pnPend(p){
   var n={bandeja:0,notas:0,materiales:0,economia:0,fotos:0},x={},q=function(f){try{return f()||0;}catch(_){return 0;}};
   x.toca=q(function(){return _bandejaNovedades().total;});x.alertas=q(_alertaCount);
@@ -6425,36 +6464,43 @@ function _pnEco(o){
   if(o&&o.pres){S.ecoAnalisisOpen=true;S.ecoPresOpen=true;}
   saveUIState();_irMod('economia');window.scrollTo(0,0);
 }
-function _pnBotonesHtml(p){
-  var d=_pnPend(p),n=d.n,x=d.x,de=function(c,s,m){return c?c+' '+(c===1?s:m):'';};
-  var que={bandeja:[de(x.toca,'para responder','para responder'),de(x.alertas,'alerta','alertas')],notas:[de(n.notas,'tarea vencida o por vencer','tareas vencidas o por vencer')],materiales:[de(x.pedir,'para pedir','para pedir'),de(x.tarde,'pedido atrasado','pedidos atrasados')],economia:[de(x.rendir,'gasto a rendir','gastos a rendir'),de(x.pres,'ítem pasado del presupuesto','ítems pasados del presupuesto')],fotos:[de(n.fotos,'foto sin subir a Drive','fotos sin subir a Drive')]};
-  var b=function(k,ic,t,c,f,fn){
-    var c_=n[k]||0,tx=c_?que[k].filter(Boolean).join(' y '):'';
-    return '<div class="pnl-b"><button type="button" onclick="event.stopPropagation();'+(fn||"_irMod('"+k+"')")+'"><span class="pnl-i" style="background:'+f+';color:'+c+'">'+ic+'</span><span class="pnl-t">'+t+'</span></button>'
-      +(c_?'<button type="button" class="pnl-n" onclick="event.stopPropagation();_pnIr(\''+k+'\')" title="'+tx+'" aria-label="'+t+': '+tx+'"><span>'+(c_>99?'99+':c_)+'</span></button>':'')+'</div>';
+function _pnCirculo(k,d){
+  var n=d.n[k]||0,x=d.x;if(!n)return '';
+  var de=function(c,s,m){return c?c+' '+(c===1?s:m):'';};
+  var t={notas:[de(n,'tarea vencida o por vencer','tareas vencidas o por vencer')],materiales:[de(x.pedir,'para pedir','para pedir'),de(x.tarde,'pedido atrasado','pedidos atrasados')],economia:[de(x.rendir,'gasto a rendir','gastos a rendir'),de(x.pres,'ítem pasado del presupuesto','ítems pasados del presupuesto')],fotos:[de(n,'foto sin subir a Drive','fotos sin subir a Drive')]}[k].filter(Boolean).join(' y ');
+  return '<button type="button" class="pn-c" onclick="event.stopPropagation();_pnIr(\''+k+'\')" title="Ver: '+t+'" aria-label="Ver: '+t+'">'+(n>99?'99+':n)+'</button>';
+}
+// El toque se corta en el botón (stopPropagation): la pantalla se rehace en el
+// lugar y, si seguía subiendo, abría también lo primero de la pestaña nueva.
+function _pnBotonesHtml(p,d){
+  var b=function(k,ic,t,c,f,fn,n){
+    return '<div><button type="button" class="pn-b" onclick="event.stopPropagation();'+(fn||"_irMod('"+k+"')")+'"><span class="pn-i" style="background:'+f+';color:'+c+'">'+ic+(n!=null?'<span>'+n+'</span>':'')+'</span><span class="pn-t">'+t+'</span></button>'+(k==='fotos'?_pnCirculo(k,d):'')+'</div>';
   };
-  return '<div class="pnl mb-12">'
-    +b('bandeja',I.inbox,'Bandeja','#0d9488','#f0fdfa')
-    +b('notas',I.nota,'Notas','#ca8a04','#fefce8',"S.notasVencF=false;_irMod('notas')")
-    +b('materiales',I.pkg,'Materiales','var(--purple)','var(--purple-bg)')
-    +b('economia',I.eco,'Economía','var(--cyan)','var(--cyan-bg)')
-    +b('visitas',I.clip,'Visitas','var(--blue)','var(--blue-bg)')
-    +b('documentos',I.file,'Documentos','var(--slate)','var(--gray-ll)')
-    +'</div><div class="pnl pnl-ch mb-12">'
+  return '<div class="pn-ch mb-12">'
     +b('fotos',I.cam,'Fotos','#16a34a','#f0fdf4')
-    +b('colaboradores',I.share,'Colaboradores','#16a34a','#f0fdf4')
+    +b('colaboradores',I.share,'Colaboradores','var(--green)','#f0fdf4',null,pf('colaboradores').length)
     +b('seg',I.casa3d,'Seguimiento','#0f766e','#f0fdfa',"_segAbrir('"+p.id+"')")
-    +b('informe',I.pdf,'Informe','#dc2626','#fef2f2','abrirInformeObra()')
-    +b('excel',IB.hoja,'Excel','#15803d','#f0fdf4',"exportExcel('obra')")
     +b('config',I.gear,'Configuración','var(--slate)','var(--gray-ll)')
+    +b('excel',IB.hoja,'Excel','#15803d','#f0fdf4',"exportExcel('obra')")
+    +b('informe',I.pdf,'Informe','#D97706','#fffbeb','abrirInformeObra()')
     +'</div>';
 }
 
 function rDash(mc,p){
+  const pV=pf('visitas');const pM=pf('materiales');const d=_pnPend(p);const nl=_nNotasChat();
+  const cs=(k,antes)=>{const c=(antes||'')+_pnCirculo(k,d);return c?`<div class="pn-cs">${c}</div>`:'';};
   mc.innerHTML=`
-  ${_bannerObraCerrada(p)}
-  <div class="flex justify-between items-center gap-8" style="padding:0 2px 10px"><div class="ts tc3" style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(p.client||'')}</div>${colBadge(p.status,SC[p.status]||'#94a3b8')}</div>
-  ${_pnBotonesHtml(p)}
+  ${_bannerObraCerrada(p)}${_zocaloAlertas()}${_zocaloBandeja()}${_zocaloFotosEspera()}
+  <div class="card hero mb-12"><div class="flex justify-between items-start"><div><div class="hero-sm">Obra activa</div><div class="hero-lg">${p.name}</div></div>${colBadge(p.status,SC[p.status]||'#94a3b8')}</div><div class="flex gap-10 mt-8 ts tc3 wrap">${p.client?`<span>${I.user} ${p.client}</span>`:''}${p.location?`<span>${I.pin} ${p.location}</span>`:''}${p.startDate?`<span>${I.cal} ${fmts(p.startDate)}</span>`:''}</div></div>
+  <div class="g2 dash-stats mb-12">
+    <div class="card stat card-click" onclick="event.stopPropagation();_irMod('visitas')"><div class="stico" style="background:var(--blue-bg);color:var(--blue)">${I.clip}</div><div><div class="stval" style="color:var(--blue)">${pV.length}</div><div class="stlbl">Visitas</div></div></div>
+    <div class="card stat card-click" onclick="event.stopPropagation();S.notasVencF=false;_irMod('notas')"><div class="stico" style="background:#FEFCE8;color:#ca8a04">${I.nota}</div><div><div class="stval" style="color:#ca8a04">${pf('notas').length}</div><div class="stlbl">Notas</div></div>${cs('notas',nl?`<span class="pn-c" style="background:#0d9488" title="Mensajes nuevos">${nl}</span>`:'')}</div>
+    <div class="card stat card-click" onclick="event.stopPropagation();_irMod('materiales')"><div class="stico" style="background:var(--purple-bg);color:var(--purple)">${I.pkg}</div><div><div class="stval" style="color:var(--purple)">${pM.length}</div><div class="stlbl">Materiales</div></div>${cs('materiales')}</div>
+    <div class="card stat card-click" onclick="event.stopPropagation();_irMod('economia')"><div class="stico" style="background:var(--cyan-bg);color:var(--cyan)">${I.eco}</div><div><div class="stval" style="color:var(--cyan)">${pf('economia').length}</div><div class="stlbl">Movimientos</div></div>${cs('economia')}</div>
+    <div class="card stat card-click" onclick="event.stopPropagation();S.notasVencF=false;S.mod='notas';_notasVer('tareas')"><div class="stico" style="background:var(--pink-bg);color:var(--pink)">${I.chklist}</div><div><div class="stval" style="color:var(--pink)">${pf('notas').filter(n=>n.tipo==='pendiente'&&!_notaHecha(n)).length}</div><div class="stlbl">Tareas pend.</div></div></div>
+    <div class="card stat card-click" onclick="event.stopPropagation();_irMod('documentos')"><div class="stico" style="background:var(--gray-ll);color:var(--slate)">${I.file}</div><div><div class="stval" style="color:var(--slate)">${pf('documentos').length+pf('enlaces').length}</div><div class="stlbl">Docs+Links</div></div></div>
+  </div>
+  ${_pnBotonesHtml(p,d)}
   ${renderNewVisitaModal()}
   <!-- Drive Setup Modal -->
   <div class="mo" id="driveSetupM"><div class="mo-c">
