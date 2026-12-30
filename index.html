@@ -95,6 +95,7 @@ a{color:var(--blue);text-decoration:none}
 .pn-cs{position:absolute;top:9px;right:9px;display:flex;gap:4px}
 .pn-c{position:relative;min-width:22px;height:22px;padding:0 6px;border:none;border-radius:11px;background:#dc2626;color:#fff;font-size:12px;font-weight:800;line-height:1;font-family:inherit;display:inline-flex;align-items:center;justify-content:center;white-space:nowrap;box-sizing:border-box;cursor:pointer}
 .pn-c::after{content:"";position:absolute;inset:-11px -10px -12px -6px}
+.ini-n{flex:1;min-width:0;font-size:15px;font-weight:800;line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .ini-c{flex:none;width:30px;display:inline-flex;justify-content:flex-end}
 .ini-bs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 .ini-b{min-height:28px;padding:1px 8px;border:1px solid;border-radius:8px;font-family:inherit;font-size:11.5px;font-weight:600;line-height:1.2;text-decoration:none;white-space:nowrap;display:flex;align-items:center;justify-content:center;cursor:pointer;box-sizing:border-box}
@@ -5998,7 +5999,7 @@ function _hoyHtml(){
   if(n>MAX)h+='<button onclick="S.hoyTodo=!S.hoyTodo;saveUIState();render()" style="width:100%;margin-top:6px;border:none;background:var(--gray-ll);border-radius:9px;padding:8px;font-size:13px;font-weight:800;color:var(--text2);cursor:pointer">'+(S.hoyTodo?'Ver menos':'Ver todo ('+n+')')+'</button>';
   return h+'</div>';
 }
-function renderProjects(){const pjs=D.projects.filter(p=>!p.cerrada);const _cerr=D.projects.filter(p=>p.cerrada);let h='';if(!pjs.length){h=`<div class="empty">${I.building}<div style="font-size:14px;margin:16px 0">${_cerr.length?'No hay obras activas':'No hay obras'}</div><button class="btn btn-p" onclick="openM('newProjM')">${I.plus} Crear obra</button></div>`;}else{const _pd={};pjs.forEach(p=>{_pd[p.id]=_inicioPend(p);});const _hayC=pjs.some(p=>_pd[p.id].total);h=pjs.map(p=>{return `<div class="card card-click" onclick="S.proj='${p.id}';S.mod='dashboard';S.visitaDetail=null;S.matDetail=null;render();"><div class="flex justify-between items-center mb-6" style="gap:8px"><div style="font-size:18px;font-weight:800;line-height:1.25;flex:1;min-width:0;overflow-wrap:anywhere">${p.name}</div>${colBadge(p.status,SC[p.status]||'#94a3b8',true)}${_hayC?`<span class="ini-c">${_inicioCirculo(p,_pd[p.id])}</span>`:''}</div><div class="flex gap-8 ts tc3 mb-8 wrap">${p.client?`<span>${I.user} ${p.client}</span>`:''}${p.location?`<span>${I.pin} ${p.location}</span>`:''}</div><div class="ini-bs"><a href="https://obracontrolarqpickelny.github.io/obracontrol/obragestion_proasistente.html?obra=${encodeURIComponent(p.name)}&proj=${encodeURIComponent(p.id)}" target="_blank" onclick="event.stopPropagation()" class="ini-b" style="color:#d97706;border-color:#d9770644;background:#d977060d">🔗 ObraGestión ↗</a><button onclick="event.stopPropagation();_segAbrir('${p.id}')" class="ini-b" style="color:#0f766e;border-color:#0f766e44;background:#0f766e0d">Seguimiento 3D</button></div></div>`;}).join('');}h+=_seccionObrasCerradas(_cerr);app.innerHTML=`<div style="min-height:100vh;padding:16px;background:var(--bg)"><div style="max-width:600px;margin:0 auto"><div class="flex items-center justify-between mb-16" style="padding-top:16px"><div class="flex items-center gap-12"><div style="width:46px;height:46px;border-radius:14px;background:linear-gradient(135deg,#D97706,#F59E0B);display:flex;align-items:center;justify-content:center;color:#fff;box-shadow:0 4px 14px #D9770630">${I.building}</div><div><div style="font-size:22px;font-weight:800">ObraControl</div><div class="ts tc3">Hola, ${D.user?.name||''}</div></div></div><div style="display:flex;gap:4px;align-items:center">${_syncDotHTML()}<button class="tbtn" onclick="showDrivePanel()" style="color:${SYNC.method?"var(--green)":"var(--pri)"}" title="Sincronización Drive">${I.cloud}</button><button class="tbtn" onclick="D.user=null;sv();render();" style="color:var(--gray-l)">${I.out}</button></div></div>${_hoyHtml()}<div class="flex justify-between items-center mb-12"><h2 style="font-size:16px;font-weight:700">Mis Obras</h2><div style="display:flex;gap:6px"><button class="btn btn-sec btn-s" onclick="document.getElementById('abrirObraF').click()" title="Abrir una obra desde su archivo de respaldo">📂 Abrir archivo</button><button class="btn btn-p btn-s" onclick="openM('newProjM')">${I.plus} Nueva</button></div><input type="file" id="abrirObraF" style="display:none" onchange="abrirArchivoObra(this)"></div>${h}</div></div><div class="mo" id="newProjM"><div class="mo-c"><div class="mo-h"><h3>Nueva Obra</h3><button class="tbtn" onclick="closeM('newProjM')">${I.x}</button></div><div class="fg"><label class="fl">Nombre *</label><input class="fi" id="pN" placeholder="Ej: Casa Gomez"></div><div class="fg"><label class="fl">Cliente</label><input class="fi" id="pCl"></div><div class="fg"><label class="fl">Ubicacion</label><input class="fi" id="pLoc"></div><div class="fr"><div class="fg"><label class="fl">Director</label><input class="fi" id="pDir"></div><div class="fg"><label class="fl">Capataz</label><input class="fi" id="pCap"></div></div><div class="fr"><div class="fg"><label class="fl">Inicio</label><input class="fi" id="pSt" type="date" value="${td()}"></div><div class="fg"><label class="fl">Fin</label><input class="fi" id="pEn" type="date"></div></div><div class="fg"><label class="fl">Estado</label><select class="fs" id="pSta"><option>En curso</option><option>Pausada</option><option>Finalizada</option><option>Por iniciar</option></select></div><button class="btn btn-p btn-w mt-8" onclick="createProj()">Crear Obra</button></div></div>`;}
+function renderProjects(){const pjs=D.projects.filter(p=>!p.cerrada);const _cerr=D.projects.filter(p=>p.cerrada);let h='';if(!pjs.length){h=`<div class="empty">${I.building}<div style="font-size:14px;margin:16px 0">${_cerr.length?'No hay obras activas':'No hay obras'}</div><button class="btn btn-p" onclick="openM('newProjM')">${I.plus} Crear obra</button></div>`;}else{const _pd={};pjs.forEach(p=>{_pd[p.id]=_inicioPend(p);});const _hayC=pjs.some(p=>_pd[p.id].total);h=pjs.map(p=>{return `<div class="card card-click" onclick="S.proj='${p.id}';S.mod='dashboard';S.visitaDetail=null;S.matDetail=null;render();"><div class="flex justify-between items-center mb-6" style="gap:8px"><div class="ini-n">${p.name}</div>${colBadge(p.status,SC[p.status]||'#94a3b8',true)}${_hayC?`<span class="ini-c">${_inicioCirculo(p,_pd[p.id])}</span>`:''}</div><div class="flex gap-8 ts tc3 mb-8 wrap">${p.client?`<span>${I.user} ${p.client}</span>`:''}${p.location?`<span>${I.pin} ${p.location}</span>`:''}</div><div class="ini-bs"><a href="https://obracontrolarqpickelny.github.io/obracontrol/obragestion_proasistente.html?obra=${encodeURIComponent(p.name)}&proj=${encodeURIComponent(p.id)}" target="_blank" onclick="event.stopPropagation()" class="ini-b" style="color:#d97706;border-color:#d9770644;background:#d977060d">🔗 ObraGestión ↗</a><button onclick="event.stopPropagation();_segAbrir('${p.id}')" class="ini-b" style="color:#0f766e;border-color:#0f766e44;background:#0f766e0d">Seguimiento 3D</button></div></div>`;}).join('');}h+=_seccionObrasCerradas(_cerr);app.innerHTML=`<div style="min-height:100vh;padding:16px;background:var(--bg)"><div style="max-width:600px;margin:0 auto"><div class="flex items-center justify-between mb-16" style="padding-top:16px"><div class="flex items-center gap-12"><div style="width:46px;height:46px;border-radius:14px;background:linear-gradient(135deg,#D97706,#F59E0B);display:flex;align-items:center;justify-content:center;color:#fff;box-shadow:0 4px 14px #D9770630">${I.building}</div><div><div style="font-size:22px;font-weight:800">ObraControl</div><div class="ts tc3">Hola, ${D.user?.name||''}</div></div></div><div style="display:flex;gap:4px;align-items:center">${_syncDotHTML()}<button class="tbtn" onclick="showDrivePanel()" style="color:${SYNC.method?"var(--green)":"var(--pri)"}" title="Sincronización Drive">${I.cloud}</button><button class="tbtn" onclick="D.user=null;sv();render();" style="color:var(--gray-l)">${I.out}</button></div></div>${_hoyHtml()}<div class="flex justify-between items-center mb-12"><h2 style="font-size:16px;font-weight:700">Mis Obras</h2><div style="display:flex;gap:6px"><button class="btn btn-sec btn-s" onclick="document.getElementById('abrirObraF').click()" title="Abrir una obra desde su archivo de respaldo">📂 Abrir archivo</button><button class="btn btn-p btn-s" onclick="openM('newProjM')">${I.plus} Nueva</button></div><input type="file" id="abrirObraF" style="display:none" onchange="abrirArchivoObra(this)"></div>${h}</div></div><div class="mo" id="newProjM"><div class="mo-c"><div class="mo-h"><h3>Nueva Obra</h3><button class="tbtn" onclick="closeM('newProjM')">${I.x}</button></div><div class="fg"><label class="fl">Nombre *</label><input class="fi" id="pN" placeholder="Ej: Casa Gomez"></div><div class="fg"><label class="fl">Cliente</label><input class="fi" id="pCl"></div><div class="fg"><label class="fl">Ubicacion</label><input class="fi" id="pLoc"></div><div class="fr"><div class="fg"><label class="fl">Director</label><input class="fi" id="pDir"></div><div class="fg"><label class="fl">Capataz</label><input class="fi" id="pCap"></div></div><div class="fr"><div class="fg"><label class="fl">Inicio</label><input class="fi" id="pSt" type="date" value="${td()}"></div><div class="fg"><label class="fl">Fin</label><input class="fi" id="pEn" type="date"></div></div><div class="fg"><label class="fl">Estado</label><select class="fs" id="pSta"><option>En curso</option><option>Pausada</option><option>Finalizada</option><option>Por iniciar</option></select></div><button class="btn btn-p btn-w mt-8" onclick="createProj()">Crear Obra</button></div></div>`;}
 function createProj(){const n=$('pN').value.trim();if(!n){toast('Nombre obligatorio','var(--red)');return;}D.projects.push({id:uid(),name:n,client:$('pCl').value,location:$('pLoc').value,director:$('pDir').value,capataz:$('pCap').value,startDate:$('pSt').value,endDate:$('pEn').value,status:$('pSta').value,createdAt:td(),updatedAt:nw()});sv();S.proj=D.projects[D.projects.length-1].id;S.mod='dashboard';render();toast('Obra creada');}
 
 // ═══════ SHELL ═══════
@@ -12588,6 +12589,39 @@ function dictarNota(taId,btn){
   arrancar();
 }
 // ── Dibujo a mano alzada ──
+// Botones de abajo al ver fotos nuevas. Si quedan varias, se pueden guardar todas de un toque.
+function _dibPie(dd){
+  var n=dd.cola.length-dd.i,b=function(t,fn,est){return '<button class="btn" style="min-height:52px;min-width:0;justify-content:center;white-space:normal;line-height:1.2;'+est+'" onclick="'+fn+'">'+t+'</button>';};
+  if(dd.reemplazo!=null||n<2)return b(dd.reemplazo!=null?'Cancelar':'Descartar','_dibDescartarNueva()','flex:1;font-size:15px;background:var(--gray-ll);color:var(--text)')+b(I.save+' Guardar','_dibGuardar()','flex:2;font-size:17px;font-weight:800;background:'+MC.notas+';color:#fff');
+  return b('Descartar','_dibDescartarNueva()','flex:1 1 0;padding:4px;font-size:13px;background:var(--gray-ll);color:var(--text)')
+    +b('Guardar y seguir','_dibGuardar()','flex:1 1 0;padding:4px;font-size:13.5px;font-weight:700;background:var(--white);color:'+MC.notas+';border:1.5px solid '+MC.notas)
+    +b('✓ Guardar todas ('+n+')','_dibGuardarTodas()','flex:1.5 1 0;padding:4px 6px;font-size:16px;font-weight:800;background:var(--green);color:#fff');
+}
+// Guarda la que está en pantalla (con lo marcado y su comentario) y todas las que faltan
+async function _dibGuardarTodas(){
+  var dd=window._dibDest,D2=window._dib;if(!D2||!dd||dd.k!=='nueva'||!document.getElementById('dibM'))return;
+  var cap=_valCampo('dib_cap'),l=dd.cola.slice(dd.i),mal=[],ok=0;
+  if(D2.trazos)l[0]=_dibComponer();
+  document.getElementById('dibM').remove();
+  var ta=$('nota_q');if(dd.target!=='edit'&&ta)S.notaBorrador=ta.value;
+  // Mientras guarda no se puede tocar otra cosa: así no se cierra la nota a mitad de camino
+  var a=document.createElement('div');a.id='camHoja';a.className='mo open';a.style.cssText='z-index:3000;align-items:center;padding-top:0';
+  a.innerHTML='<div class="mo-c" style="max-width:300px;text-align:center;font-size:16px;font-weight:800;padding:22px" id="cam_av"></div>';
+  document.body.appendChild(a);
+  for(var i=0;i<l.length;i++){
+    var av=document.getElementById('cam_av');if(av)av.textContent='Guardando '+(i+1)+' de '+l.length+'…';
+    try{
+      var ref=await _guardarImgNota(l[i]),c=i?'':(cap||'');
+      if(dd.target==='edit'&&window._notaEdit)window._notaEdit.photos.push(mkPhoto(ref,c));
+      else{S.notaAdj=(S.notaAdj||[]).concat([{url:ref,caption:c}]);saveUIState();}
+      ok++;
+    }catch(_){mal.push(l[i]);}
+  }
+  a.remove();
+  if(dd.target==='edit'&&window._notaEdit)_notaEditFotos();else render();
+  if(mal.length){toast((mal.length===1?'1 foto no se pudo guardar':mal.length+' fotos no se pudieron guardar')+': probá de nuevo','var(--orange)',4000);_abrirFotoNueva(mal,dd.target,0);return;}
+  toast(ok+' fotos agregadas ✓ · tocá una para marcarla o comentarla','var(--green)',3000);
+}
 function abrirDibujoNota(destino){
   window._dibDest=destino;
   var nueva=!!(destino&&destino.k==='nueva'),cerrar=nueva?'_dibDescartarNueva()':'document.getElementById(\'dibM\').remove()';
@@ -12599,7 +12633,7 @@ function abrirDibujoNota(destino){
   d.innerHTML='<div class="mo-c" style="max-width:900px;width:96vw;padding:10px;height:85vh;height:85dvh;max-height:85dvh;display:flex;flex-direction:column;overflow:hidden">'
     +'<div class="flex items-center gap-6 mb-6"><div class="ts fw7" id="dib_titulo" style="flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:'+MC.notas+'">'+(nueva?(destino.reemplazo!=null?'📷 Editar foto':'📷 Foto'+(destino.cola.length>1?' '+(destino.i+1)+' de '+destino.cola.length:'')):'✏️ Dibujo')+'</div>'
     // Girar, recortar, emojis y achicar: arriba, en la misma línea del título, para que la foto quede alta
-    +'<button class="btn btn-sec btn-s dib-hb" onclick="_dibGirar()" title="Girar 90°">⟳</button>'
+    +'<button class="btn btn-sec btn-s dib-hb" onclick="_dibGirar()" title="Girar 90° hacia la izquierda" aria-label="Girar la foto">⟲</button>'
     +'<button class="btn btn-sec btn-s dib-hb" onclick="_dibRecortar()" title="Recortar">✂️</button>'
     +'<button class="btn btn-sec btn-s dib-hb" id="dib_emo_btn" onclick="_dibEmojis()" title="Poner un emoji">😀</button>'
     +'<button class="btn btn-sec btn-s" id="dib_tam_btn" onclick="_dibTam()" title="Achicar la foto: pesa menos y se manda más rápido">🗜 Normal</button>'
@@ -12634,8 +12668,7 @@ function abrirDibujoNota(destino){
       +'<button class="btn btn-sec btn-s" title="Dictar el comentario" style="font-size:17px" onclick="dictarNota(\'dib_cap\',this)">🎤</button></div>'
       +(destino.reemplazo==null?'<div class="flex gap-6 mt-8"><button class="btn btn-sec" style="flex:2;justify-content:center" onclick="_dibSacarOtra()" title="Guarda esta y abre la cámara de nuevo">📷 Guardar y sacar otra</button>'
         +'<button class="btn btn-sec" style="flex:1;justify-content:center" onclick="_dibAgregarVarias()" title="Sumar varias fotos de la galería de una vez">🖼️ Varias</button></div>':'')
-      +'<div class="flex gap-6 mt-8" style="margin-bottom:10px"><button class="btn btn-sec" style="flex:1;min-height:52px;justify-content:center;font-size:15px" onclick="_dibDescartarNueva()">'+(destino.reemplazo!=null?'Cancelar':'Descartar')+'</button>'
-      +'<button class="btn" id="dib_guardar_btn" style="flex:2;min-height:52px;justify-content:center;font-size:17px;font-weight:800;background:'+MC.notas+';color:#fff" onclick="_dibGuardar()">'+I.save+' Guardar'+(destino.i+1<destino.cola.length?' y seguir':'')+'</button></div>':'')
+      +'<div class="flex gap-6 mt-8" id="dib_pie" style="margin-bottom:10px">'+_dibPie(destino)+'</div>':'')
     +'</div>';
   document.body.appendChild(d);
   var cv=document.getElementById('dib_cv'),bg=document.getElementById('dib_bg');
@@ -12749,11 +12782,12 @@ function _dibNuevaFoto(canvas){
   img.onload=function(){D2.fotoImg=img;D2.ctx.clearRect(0,0,D2.w,D2.h);_dibPintarFondo(null,false,true);D2.trazos=true;};
   img.src=canvas.toDataURL('image/jpeg',0.92);
 }
+// Contra el reloj: así las fotos sacadas de costado quedan derechas de un toque y no de tres
 function _dibGirar(){_dibZoomReset();
   if(!_dibHayFoto())return;_dibCropCerrar();
   _dibGeoSnap();
   var k=_dibLienzo(),r=document.createElement('canvas');r.width=k.height;r.height=k.width;
-  var x=r.getContext('2d');x.translate(r.width,0);x.rotate(Math.PI/2);x.drawImage(k,0,0);
+  var x=r.getContext('2d');x.translate(0,r.height);x.rotate(-Math.PI/2);x.drawImage(k,0,0);
   _dibNuevaFoto(r);
 }
 // Recortar: un recuadro con 4 esquinas que se arrastran; adentro se mueve entero
@@ -13134,7 +13168,7 @@ async function _camOtraLlego(input){
   dus.forEach(function(u){dd.cola.push(u);});
   if(window._camSoloSumar){
     window._camSoloSumar=false;
-    var b=document.getElementById('dib_guardar_btn');if(b)b.innerHTML=I.save+' Guardar y seguir';
+    var b=document.getElementById('dib_pie');if(b)b.innerHTML=_dibPie(dd);
     var t=document.getElementById('dib_titulo');if(t)t.textContent='📷 Foto '+(dd.i+1)+' de '+dd.cola.length+' · marcá con el lápiz y comentala';
     toast(dus.length+' foto'+(dus.length>1?'s':'')+' más: van después de esta','var(--green)',2200);
     return;
