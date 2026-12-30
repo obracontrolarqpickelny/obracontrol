@@ -1151,30 +1151,40 @@ async function _rescueBase64BeforeSync(){
       });
     });
   });
-  // 4. Documentos. El archivo vivía sólo dentro de los datos (fileData) y la
-  //    copia de Drive lo reemplaza por una marca: los PDF nunca llegaban a
-  //    Drive, así que en otro dispositivo —o si se perdía el celular— el
-  //    documento no existía. Se sube a la carpeta Documentos y se guarda su
-  //    link; la copia local se conserva para verlo sin conexión.
-  if(GD.online&&_hayNube()){
-    var _docs=(D.documentos||[]).filter(function(d){
-      return d&&d.projectId&&!d.driveId&&!d._subiendo&&typeof d.fileData==='string'&&d.fileData.indexOf('data:')===0;
-    });
-    for(var _di=0;_di<_docs.length;_di++){
-      var _d=_docs[_di];
-      _d._subiendo=true;
-      try{
-        var _dFid=GD.accessToken?await carpetaObra(_d.projectId,'documentos'):null;
-        var _r=await uploadImageToDrive(_d.fileData,'doc_'+(_d.fileName||_d.name||_d.id),_dFid,_d.projectId,'documentos');
-        if(_r&&_r.driveId){
-          _d.driveId=_r.driveId;
-          _d.url=(_d.fileData.indexOf('data:image')===0)?_r.url:_r.viewUrl;
-          _d.updatedAt=nw();
-        }
-      }catch(_e){}
-      finally{delete _d._subiendo;}
-    }
+  // 4. Documentos: ver _subirDocsPend
+  await _subirDocsPend();
+}
+// El archivo de un documento vive dentro de los datos (fileData) y la copia de
+// Drive lo reemplaza por una marca: hay que subirlo a la carpeta Documentos y
+// guardar su link. La copia local se conserva para verlo sin conexión. Si no
+// sube, se avisa en el indicador y se reintenta en cada pasada.
+var _docsSubiendo={};
+function _docSinSubir(d){
+  if(!d||d.driveId)return false;
+  var f=String(d.fileData||'');
+  return f.indexOf('data:')===0||(f.indexOf('[foto:')===0&&!!_docHref(d));
+}
+function _docsPend(){return (D.documentos||[]).filter(function(d){return d&&!d.driveId&&d.projectId&&typeof d.fileData==='string'&&d.fileData.indexOf('data:')===0;});}
+async function _subirDocsPend(){
+  if(!GD.online||!_hayNube())return 0;
+  var ids=_docsPend().map(function(d){return d.id;}),n=0;
+  for(var i=0;i<ids.length;i++){
+    var id=ids[i],busca=function(){return (D.documentos||[]).find(function(x){return x.id===id;});},d=busca();
+    if(_docsSubiendo[id]||!d||d.driveId)continue;
+    _docsSubiendo[id]=1;
+    try{
+      var fd=d.fileData,fid=GD.accessToken?await carpetaObra(d.projectId,'documentos'):null;
+      var r=await uploadImageToDrive(fd,'doc_'+(d.fileName||d.name||d.id),fid,d.projectId,'documentos');
+      d=busca(); // mientras subía pudo llegar una sincronización que reemplazó el registro
+      if(r&&r.driveId&&d){
+        d.driveId=r.driveId;
+        if(!d.urlElegida)d.url=(fd.indexOf('data:image')===0)?r.url:r.viewUrl;
+        delete d._subiendo;d.updatedAt=nw();n++;
+      }
+    }catch(e){console.warn('Documento sin subir:',id,e);}
+    finally{delete _docsSubiendo[id];}
   }
+  return n;
 }
 
 // ═══════════════════════════════════════════════════════════════
@@ -2464,7 +2474,7 @@ async function uploadImageToDrive(base64Data, fileName, folderId, pid, modulo) {
 async function processPendingImages(){
   if(GD._subiendoFotos){GD._repetirSubida=true;return;}
   GD._subiendoFotos=true;
-  try{ await _processPendingImagesImpl(); }
+  try{ await _processPendingImagesImpl(); if(await _subirDocsPend())sv(); }
   finally{
     GD._subiendoFotos=false;
     if(GD._repetirSubida){GD._repetirSubida=false;setTimeout(function(){processPendingImages().catch(function(){});},500);}
@@ -2560,6 +2570,7 @@ async function _processPendingImagesImpl() {
             });
           });
         });
+        (D.documentos||[]).forEach(function(d){if(d.fileData!==_newUrl)return;d.driveId=result.driveId;if(!d.urlElegida)d.url=_newUrl;delete d.fileData;d.updatedAt=nw();});
         try{IMG_CACHE[item.imageId]=_newUrl;}catch(_){} // liberar el base64 de memoria
         imgRec.uploaded=true;imgRec.driveId=result.driveId;imgRec.driveUrl=_newUrl;
         await idbPut('images',imgRec);await idbDelete('pending',item.id);_up++;
@@ -2807,6 +2818,7 @@ window.addEventListener('offline', () => {
 window.addEventListener('beforeunload', () => {
   // Synchronous localStorage save (can't await async here)
   _lsSave();
+  if (Date.now() - (window._yendoAApp || 0) < 3000) return; // abre un archivo en la app de Google, no se cierra
   // Queue async backup (best-effort)
   if (GD.online && GD.accessToken) {
     navigator.sendBeacon && navigator.sendBeacon('/ping'); // keep alive hint
@@ -2823,6 +2835,7 @@ var _SYNC_EST={
   ok:       {color:'var(--green)', icon:'✓',lbl:'Sincronizado',titulo:'Sincronizado',title:'Sincronizado: todo lo de este equipo ya está en Drive'},
   pendiente:{color:'var(--orange)',icon:'●',lbl:'Pendiente',titulo:'Pendiente de sincronizar',title:'Guardado en este equipo; falta subirlo a Drive (se sube solo en unos segundos)'},
   fotos:    {color:'var(--orange)',icon:'●',lbl:'Faltan fotos',titulo:'Datos en Drive, faltan fotos por subir',title:'Los datos ya están en Drive, pero hay fotos de este equipo que todavía no subieron'},
+  docs:     {color:'var(--orange)',icon:'●',lbl:'Falta archivo',titulo:'Datos en Drive, falta subir un documento',title:'Los datos ya están en Drive, pero hay documentos de este equipo que todavía no subieron'},
   syncing:  {color:'var(--pri)',   icon:'↻',lbl:'Subiendo…',titulo:'Sincronizando…',title:'Sincronizando con Drive…'},
   conectando:{color:'var(--pri)',  icon:'↻',lbl:'Conectando…',titulo:'Conectando con Drive…',title:'Conectando con Drive: lo que cargues ya quedó guardado en este equipo'},
   offline:  {color:'var(--orange)',icon:'⊘',lbl:'Sin conexión',titulo:'Sin conexión — guardado en este equipo',title:'Sin conexión: lo que cargues queda guardado en este equipo y se sube solo al volver la conexión'},
@@ -2835,6 +2848,7 @@ function _syncEstadoReal(st){
   if(!GD.online&&(st==='ok'||st==='pendiente'||st==='syncing'||st==='conectando'))return 'offline';
   if(st==='ok'&&GD._cambiosSinSubir)return 'pendiente';
   if(st==='ok'&&(GD._fotosPend||0)>0)return 'fotos';
+  if(st==='ok'&&_docsPend().length)return 'docs';
   return st;
 }
 function _syncDotInner(st){
@@ -3356,6 +3370,25 @@ function _verificarMiEscritura(dd){
   console.warn('Otro dispositivo guardó encima de este: se vuelve a subir lo de este equipo');
   setTimeout(function(){scheduleSync(800);},0);
 }
+// Lo que se sube a Drive no lleva el archivo sino una marca. Si al mezclar queda la
+// versión de Drive, el archivo que todavía no subió se perdía: era la única copia.
+// Donde Drive trae la marca y acá está el archivo, se conserva el de acá.
+function _conservarArchivoLocal(li,di){
+  if(!li||!di||typeof li!=='object'||typeof di!=='object')return;
+  if(Array.isArray(di)){
+    if(!Array.isArray(li))return;
+    di.forEach(function(x,i){
+      var y=(x&&typeof x==='object'&&x.id)?li.find(function(z){return z&&z.id===x.id;}):(li.length===di.length?li[i]:null);
+      if(x==='[foto-local-no-sincronizada]'){if(typeof y==='string'&&y.indexOf('data:')===0)di[i]=y;}
+      else _conservarArchivoLocal(y,x);
+    });
+    return;
+  }
+  Object.keys(di).forEach(function(k){
+    if(di[k]==='[foto-local-no-sincronizada]'){if(typeof li[k]==='string'&&li[k].indexOf('data:')===0)di[k]=li[k];}
+    else if(di[k]&&typeof di[k]==='object')_conservarArchivoLocal(li[k],di[k]);
+  });
+}
 function _silentMerge(driveData){
   if(!driveData)return false;
   _verificarMiEscritura(driveData);
@@ -3441,6 +3474,7 @@ function _silentMerge(driveData){
         if(_ganaLocal){Object.assign(di,li);changed=true;}
         else if(_gana==='drive'||_gana==='conflicto')changed=true;
         if(_perdedora&&_anotarConflicto(k,_perdedora,_ganaLocal?'otro dispositivo':'este equipo','edicion'))changed=true;
+        _conservarArchivoLocal(li,di);
         if(_aplicarBorradosMerge(li,di))changed=true;
         if(k==='carpetas'){
           // Carpetas de colaboradores: sin updatedAt confiable por archivo, así que
@@ -3846,6 +3880,8 @@ async function delVisitaArchivo(vid, idx){
 var _ES_ANDROID=/Android/i.test(navigator.userAgent||'');
 function _googleIntent(url){
   if(!_ES_ANDROID||typeof url!=='string')return '';
+  // Los links copiados con /u/1/ (segunda cuenta de Google) la app no los entiende
+  var orig=url;url=url.replace(/\/u\/\d+\//,'/');
   var m=url.match(/^https?:\/\/(drive|docs)\.google\.com\/([^?#]*)/i);if(!m)return '';
   var ruta=m[2],pkg='';
   if(m[1].toLowerCase()==='drive'){if(!/^(file\/d\/|open)/.test(ruta))return '';pkg='com.google.android.apps.docs';}
@@ -3854,28 +3890,74 @@ function _googleIntent(url){
   else if(/^presentation\//.test(ruta))pkg='com.google.android.apps.docs.editors.slides';
   else if(/^file\/d\//.test(ruta))pkg='com.google.android.apps.docs';
   else return '';
-  return 'intent://'+url.replace(/^https?:\/\//i,'')+'#Intent;scheme=https;package='+pkg+';S.browser_fallback_url='+encodeURIComponent(url)+';end';
+  return 'intent://'+url.replace(/^https?:\/\//i,'')+'#Intent;scheme=https;package='+pkg+';S.browser_fallback_url='+encodeURIComponent(orig)+';end';
+}
+// Si la app de Google falla (otra cuenta, app vieja), no hay forma de enterarse
+// desde acá. La primera vez se pregunta si abrió: «Sí» deja la app de Google para
+// siempre; «No» abre en el navegador y ese teléfono sigue así. Se cambia en ✏️.
+var _ABR_K='oc_abrir_google',_ABR_P='oc_abrir_prueba';
+function _abrirModo(){try{return localStorage.getItem(_ABR_K)||'';}catch(_){return '';}}
+function _abrirModoPoner(m){try{localStorage.setItem(_ABR_K,m);localStorage.removeItem(_ABR_P);}catch(_){}var b=document.getElementById('abrioB');if(b)b.remove();}
+function _irAppGoogle(it,u){
+  window._yendoAApp=Date.now(); // no es un cierre de la app: ver los beforeunload
+  if(_abrirModo()!=='app'){
+    try{localStorage.setItem(_ABR_P,JSON.stringify({u:u,t:Date.now()}));}catch(_){}
+    setTimeout(function(){if(document.visibilityState==='visible')_preguntarAbrio();},3000);
+  }
+  location.href=it;
+}
+function _preguntarAbrio(){
+  var p=null;try{p=JSON.parse(localStorage.getItem(_ABR_P)||'null');}catch(_){}
+  if(!p||!p.u||document.getElementById('abrioB'))return;
+  if(Date.now()-p.t>1800000){try{localStorage.removeItem(_ABR_P);}catch(_){}return;}
+  var d=document.createElement('div');d.id='abrioB';
+  d.style.cssText='position:fixed;left:12px;right:12px;bottom:84px;z-index:3000;max-width:460px;margin:0 auto;background:var(--surface,#fff);color:var(--text);border:1px solid var(--brd,#e2e8f0);border-radius:14px;box-shadow:0 8px 28px rgba(0,0,0,.22);padding:12px';
+  d.innerHTML='<div class="ts fw7" style="margin-bottom:8px">¿Se abrió bien el archivo?</div><div style="display:flex;gap:8px"><button id="abrioSi" class="btn btn-s btn-sec" style="flex:1">✓ Sí</button><button id="abrioNo" class="btn btn-s" style="flex:2;background:var(--blue);color:#fff">No, abrir en el navegador</button></div>';
+  document.body.appendChild(d);
+  document.getElementById('abrioSi').onclick=function(){_abrirModoPoner('app');};
+  document.getElementById('abrioNo').onclick=function(){_abrirModoPoner('nav');window.open(p.u,'_blank');toast('Este teléfono abre los archivos de Google en el navegador. Si dice que no tenés acceso, entrá con la cuenta dueña del archivo. Se cambia en ✏️','var(--blue)',7000);};
+}
+function _abrirModoHTML(){
+  if(!_ES_ANDROID)return '';
+  var m=_abrirModo()==='nav'?'nav':'app',b=function(k,t){return '<button type="button" class="btn btn-s" style="flex:1;'+(m===k?'background:var(--blue);color:#fff':'background:var(--gray-ll);color:var(--text2)')+'" onclick="_abrirModoPoner(\''+k+'\');this.closest(\'.fg\').outerHTML=_abrirModoHTML()">'+t+'</button>';};
+  return '<div class="fg"><label class="fl">En este teléfono, los archivos de Google se abren en</label><div style="display:flex;gap:8px">'+b('app','App de Google')+b('nav','Navegador')+'</div></div>';
 }
 (function(){
   if(!_ES_ANDROID)return;
   var _wo=window.open;
   window.open=function(u){
-    var it=_googleIntent(u);
-    if(it){location.href=it;return {closed:false,close:function(){},focus:function(){},document:null};}
+    var it=_abrirModo()==='nav'?'':_googleIntent(u);
+    if(it){_irAppGoogle(it,u);return {closed:false,close:function(){},focus:function(){},document:null};}
     return _wo.apply(window,arguments);
   };
   document.addEventListener('click',function(ev){
-    var a=ev.target&&ev.target.closest?ev.target.closest('a[href]'):null;if(!a)return;
-    var it=_googleIntent(a.href);if(!it)return;
-    ev.preventDefault();location.href=it;
+    var a=ev.target&&ev.target.closest?ev.target.closest('a[href]'):null;if(!a||a.hasAttribute('download'))return;
+    var it=_abrirModo()==='nav'?'':_googleIntent(a.href);if(!it)return;
+    ev.preventDefault();_irAppGoogle(it,a.href);
   },true);
+  document.addEventListener('visibilitychange',function(){if(document.visibilityState==='visible')setTimeout(_preguntarAbrio,500);});
+  setTimeout(_preguntarAbrio,2500); // por si el teléfono cerró la app al salir
 })();
+// ── Links escritos a mano ── «drive.google.com/…» sin https, o pegados con texto
+// alrededor, terminaban en una página de error de la propia app. Devuelve '' si
+// no hay ningún link.
+function _urlLimpia(u){
+  u=String(u||'').trim();if(!u)return '';
+  var m=u.match(/https?:\/\/[^\s<>"]+/i);if(m)return m[0];
+  if(/^(www\.)?[\w-]+(\.[\w-]+)+([\/?#:]|$)/.test(u)&&!/\s/.test(u)&&!/^[^\/]+\.(pdf|docx?|xlsx?|jpe?g|png|webp|dwg|dxf|skp|zip|rar|txt|csv)$/i.test(u))return 'https://'+u;
+  return '';
+}
+// La miniatura de Drive sirve para mostrar, no para abrir: se abre el archivo
+function _urlArchivo(u){
+  var m=String(u||'').match(/^https:\/\/drive\.google\.com\/thumbnail\?(?:.*&)?id=([\w-]+)/);
+  return m?'https://drive.google.com/file/d/'+m[1]+'/view':u;
+}
 
 // ── APERTURA DE ARCHIVOS/DOCUMENTOS ──────────────────────────────────
 // Chrome bloquea data: URIs en tabs nuevas. Convertimos a Blob URL primero.
 function openFileData(dataUrl, name){
   if(!dataUrl)return;
-  if(dataUrl.startsWith('http')||dataUrl.startsWith('blob:')){window.open(dataUrl,'_blank');return;}
+  if(dataUrl.startsWith('http')||dataUrl.startsWith('blob:')){window.open(_urlArchivo(dataUrl),'_blank');return;}
   if(dataUrl.startsWith('data:')){
     try{
       var arr=dataUrl.split(',');
@@ -3885,13 +3967,15 @@ function openFileData(dataUrl, name){
       for(var _i=0;_i<bstr.length;_i++)u8[_i]=bstr.charCodeAt(_i);
       var blob=new Blob([u8],{type:mime});
       var burl=URL.createObjectURL(blob);
+      setTimeout(function(){URL.revokeObjectURL(burl);},600000);
+      // En Android una pestaña no muestra un PDF guardado en el equipo: se baja y se abre
+      if(_ES_ANDROID&&mime.indexOf('image/')!==0){var al=document.createElement('a');al.href=burl;al.download=name||'archivo';document.body.appendChild(al);al.click();al.remove();toast('Archivo bajado: tocá el aviso para abrirlo','var(--green)',3500);return;}
       var win=window.open(burl,'_blank');
-      setTimeout(function(){URL.revokeObjectURL(burl);},30000);
       if(!win)toast('Activá ventanas emergentes para ver el archivo','var(--orange)',4000);
     }catch(e){console.warn('openFileData error:',e);toast('No se pudo abrir el archivo','var(--red)',3000);}
     return;
   }
-  window.open(dataUrl,'_blank');
+  toast('El archivo todavía no llegó a Drive: abrí la app en el equipo donde lo cargaste','var(--orange)',5000);
 }
 // Busca un archivo adjunto en D[tbl][itemId].archivos[archId] y lo abre
 // archId puede ser f.id o f.name (compatibilidad con registros sin id)
@@ -3903,9 +3987,9 @@ function viewArchivo(tbl,itemId,archId){
   if(!item)return;
   var af=_findAf(item.archivos,archId);
   if(!af){toast('Archivo no encontrado','var(--orange)');return;}
-  var url=af.driveUrl||(af.driveId?'https://drive.google.com/file/d/'+af.driveId+'/view':'')||_resolveImg(af.data)||af.url||'';
+  var url=af.driveUrl||(af.driveId?'https://drive.google.com/file/d/'+af.driveId+'/view':'')||_resolveImg(af.data)||_urlLimpia(af.url)||'';
   if(!url){toast('Sin datos adjuntos para este archivo','var(--orange)');return;}
-  if(url.startsWith('[foto')||url.startsWith('[arch')){toast('El archivo está pendiente de subir a Drive. Reconectá Drive y reintentá.','var(--orange)',5000);return;}
+  if(url.startsWith('[foto')||url.startsWith('[arch')){toast('El archivo todavía no llegó a Drive: abrí la app en el equipo donde lo cargaste para que suba','var(--orange)',5000);return;}
   openFileData(url,af.name||'archivo');
 }
 async function delArchivo(tbl,itemId,archId){
@@ -3930,11 +4014,25 @@ async function delArchivo(tbl,itemId,archId){
 // documento no abría.
 function _docHref(d){
   if(!d)return '';
-  if(typeof d.fileData==='string'&&d.fileData.indexOf('data:')===0)return d.fileData;
-  if(typeof d.url==='string'&&(/^https?:/.test(d.url)||d.url.indexOf('data:')===0))return d.url;
-  if(d.driveId)return 'https://drive.google.com/file/d/'+d.driveId+'/view';
-  if(typeof d.fileData==='string'&&d.fileData.indexOf('[foto:')===0)return _resolveImg(d.fileData)||'';
+  var fd=typeof d.fileData==='string'?d.fileData:'',dt=typeof d.url==='string'&&d.url.indexOf('data:')===0?d.url:'';
+  var w=dt?'':_urlArchivo(_urlLimpia(d.url)),dr=d.driveId?'https://drive.google.com/file/d/'+d.driveId+'/view':'';
+  if(d.urlElegida&&w)return w; // el link lo cambió la persona en ✏️
+  if(fd.indexOf('data:')===0){
+    // Copia de este equipo: anda sin señal. En el celular, con señal, mejor Drive
+    // (deja anotar y capturar)
+    if(_ES_ANDROID&&navigator.onLine&&(w||dr))return w||dr;
+    return fd;
+  }
+  if(w||dt||dr)return w||dt||dr;
+  if(/^https?:/.test(fd))return _urlArchivo(fd);
+  if(fd.indexOf('[foto:')===0){var x=String(_resolveImg(fd)||'');return x.indexOf('[')===0?'':x;}
   return '';
+}
+function _abrirDoc(id){
+  var d=(D.documentos||[]).find(function(x){return x.id===id;});if(!d)return;
+  var h=_docHref(d);
+  if(!h){toast(d.fileName?'El archivo no llegó a Drive: abrí la app en el equipo donde lo cargaste para que suba, o tocá ✏️ y pegá el link':'Este documento no tiene archivo ni link: tocá ✏️ y pegalo','var(--orange)',6000);return;}
+  openFileData(h,d.fileName||d.name||'documento');
 }
 async function delArchivoCmt(cmId,archId){
   var cm=(D.comentarios||[]).find(function(x){return x.id===cmId;});
@@ -6329,7 +6427,7 @@ function showDrivePanel() {
   var _pd=null;try{_pd=localStorage.getItem('oc_pend_desde');}catch(_){}
   const _fh=function(x){return new Date(x).toLocaleString('es-AR',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'});};
   const ts = (D.lastSync ? ('\u00daltima sincronizaci\u00f3n: ' + _fh(D.lastSync)) : 'Todav\u00eda no se sincroniz\u00f3')
-    + '<br>' + (_pd ? '● Hay cambios guardados en este equipo sin subir (desde ' + _fh(_pd) + ')' : ((GD._fotosPend||0) ? '● Los datos están en Drive, faltan ' + GD._fotosPend + ' foto(s) por subir' : '✓ Todo lo de este equipo ya está en Drive'))
+    + '<br>' + (_pd ? '● Hay cambios guardados en este equipo sin subir (desde ' + _fh(_pd) + ')' : ((GD._fotosPend||0) ? '● Los datos están en Drive, faltan ' + GD._fotosPend + ' foto(s) por subir' : (_docsPend().length ? '● Los datos están en Drive, falta subir: ' + esc(_docsPend().map(function(d){return d.name||d.fileName;}).join(', ')) : '✓ Todo lo de este equipo ya está en Drive')))
     + ((D.eliminadosPend||[]).length ? '<br>\ud83d\uddd1\ufe0f ' + D.eliminadosPend.length + ' eliminado(s) esperando copiarse al respaldo' : '')
     + (GD._ultimoError && status === 'error' ? '<br><span style="color:var(--red)">\u00daltimo error: ' + esc(GD._ultimoError.msg) + '</span>' : '');
   const _ncf = _conflictosNuevos(), _tcf = (D.conflictos||[]).length;
@@ -6677,7 +6775,7 @@ function rVisitaDetail(mc,vid){
   <!-- Linked entities -->
   <div class="card mb-12"><div class="flex justify-between items-center mb-8"><div class="ts fw7" style="color:#ca8a04">${I.nota} Notas (${lT.length})</div><div class="flex gap-4"><button class="btn btn-s btn-sec" title="Vincular notas ya cargadas" onclick="vincularItemsAVisita('${vid}','tareas')">&#x1F517;</button><button class="btn btn-s btn-sec" title="Nueva nota en esta visita" onclick="window._notaVisitaNueva='${vid}';abrirNota()">${I.plus}</button></div></div>${lT.length?lT.map((t,_i)=>((_i===0||_tipoVis(lT[_i-1])!==_tipoVis(t))?`<div class="txs fw7" style="color:#a16207;background:#fefce8;border-radius:6px;padding:3px 8px;margin-top:${_i?10:0}px">${esc(_notaTipoLabel(_tipoVis(t)))}</div>`:'')+`<div style="padding:8px 0;border-bottom:1px solid var(--gray-ll)"><div class="ts fw6" style="${t.status==='completada'?'text-decoration:line-through;color:var(--gray-l)':''}">${t._nota&&!t.tituloReal?'(Sin título)':esc(t.title)}</div>${t.description?`<div class="txxs tc3 mt-2" style="white-space:pre-wrap">${esc(t.description)}</div>`:''}<div class="flex items-center justify-between wrap mt-4" style="gap:6px"><div class="txxs tc3" style="min-width:0">${_tipoVis(t)==='pendiente'?priBadge(t.priority,true)+' '+stBadge(t.status,true):(t.status==='completada'?'✓ Hecha':'')}${t._nota&&_tipoVis(t)!=='pendiente'&&t.date?' 📅 '+fmts(t.date):''}${t.dueDate?' | '+fmts(t.dueDate):''}${t.encargado?` | <span style="color:var(--cyan);${t._nota?'cursor:pointer;text-decoration:underline':''}" ${t._nota?`onclick="asignarResponsableNota('${t.id}')"`:''}>👤 ${esc(t.encargado)}</span>`:''}</div><div class="flex gap-4" style="flex-shrink:0;margin-left:auto"><button class="btn btn-g btn-s" title="Calendario" onclick="exportTareaGCal('${t.id}')">&#128197;</button><button class="btn btn-g btn-s" onclick="editTarea('${t.id}')">${I.edit}</button><button class="btn btn-g btn-s" style="color:${t.status==='completada'?'var(--gray-l)':'var(--green)'}" onclick="updT('${t.id}','${t.status==='completada'?'pendiente':'completada'}')" title="${t.status==='completada'?'Reabrir':'Completar'}">${t.status==='completada'?'&#x21A9;':I.check}</button>${t._nota?`<button class="btn btn-g btn-s" style="color:var(--orange)" title="Quitar de esta visita (la nota sigue en Notas)" onclick="_quitarNotaDeVisita('${t.id}')">✕</button>`:`<button class="btn btn-g btn-s" style="color:var(--red)" onclick="if(confirmDel())delI('tareas','${t.id}')">${I.trash}</button>`}</div></div>${(t.photos&&t.photos.filter(function(p){var u=typeof p==='string'?p:p.url;return u&&!u.startsWith('[');}).length)?'<div style="margin-top:6px">'+photoGrid(t.photos,'tareas',t.id)+'</div>':''}</div>`).join(''):'<div class="txxs tc3">Sin notas</div>'}</div>
   <div class="card mb-12"><div class="flex justify-between items-center mb-8"><div class="ts fw7" style="color:var(--purple)">${I.pkg} Materiales (${lM.length+lMI.length})</div><div class="flex gap-4"><button class="btn btn-s btn-sec" title="Vincular materiales a pedir o existentes ya cargados" onclick="vincularMatAVisita('${vid}')">&#x1F517;</button><button class="btn btn-s btn-sec" title="Cargar un material nuevo en esta visita" onclick="openLkMM('${vid}')">${I.plus}</button></div></div>${lM.length?_ordenMatVisita(lM).map(m=>`<div style="padding:6px 0;border-bottom:1px solid var(--gray-ll)"><div class="flex items-center gap-4"><div class="flex-1"><div class="ts fw6">${m.name}</div><div class="txxs tc3 mt-2">${m.qty||0} ${m.unit||''} ${m.visitaTipo?colBadge(m.visitaTipo==='a_pedir'?'A pedir':'Existente',m.visitaTipo==='a_pedir'?'var(--orange)':'var(--green)',true):''}${m.notes?` | ${m.notes}`:''}</div></div><button class="btn btn-g btn-s" onclick="editMatVisita('${m.id}')">${I.edit}</button><button class="btn btn-g btn-s" style="color:var(--red)" onclick="if(confirmDel('¿Quitar?')){D.materiales=D.materiales.filter(x=>x.id!=='${m.id}');addTombstone('materiales','${m.id}');sv();render();}">${I.trash}</button></div>${m.photos&&m.photos.length?photoGrid(m.photos,'materiales',m.id):''}</div>`).join(''):''}${!lM.length&&!lMI.length?'<div class="txxs tc3">Sin materiales</div>':''}${lMI.length?`<div style="margin-top:8px;border-top:1px solid var(--gray-ll);padding-top:8px"><div class="txxs fw7 mb-4" style="color:var(--green)">&#x2713; Ingresos/Existentes cargados</div>`+_ordenMatVisita(lMI).map(i=>`<div style="padding:4px 0;border-bottom:1px solid var(--gray-ll)"><div class="flex items-center gap-4"><div class="flex-1"><div class="ts fw6">${i.matNombre}</div><div class="txxs tc3 mt-2">${i.qty||0} ${i.unit||''} ${i.estado==='ingresado'?'<span style="color:var(--green)">&#x2713; Ingresado</span>':i.estado==='pedido'?'<span style="color:var(--orange)">&#x1F4CB; Pedido</span>':i.estado==='a_pedir'?'<span style="color:var(--orange)">A pedir</span>':'<span style="color:var(--green)">Existente</span>'}${i.fechaNecesaria?` | <span style="color:var(--orange)">&#128197; ${fmts(i.fechaNecesaria)}</span>`:''}${i.observations?' | '+i.observations:''}</div></div><button class="btn btn-g btn-s" onclick="editLMI('${i.id}')">${I.edit}</button><button class="btn btn-g btn-s" style="color:var(--red)" onclick="if(confirmDel('¿Quitar material?')){D.matIngresos=D.matIngresos.filter(x=>x.id!=='${i.id}');addTombstone('matIngresos','${i.id}');sv();render();}">${I.trash}</button></div></div>`).join('')+`</div>`:''}</div>
-  <div class="card mb-12"><div class="flex justify-between items-center mb-8"><div class="ts fw7" style="color:var(--slate)">${I.file} Adjuntos (${lD.length})</div><button class="btn btn-s btn-sec" onclick="openM('lkDM')">${I.plus}</button></div>${lD.length?lD.map(d=>`<div class="flex items-center gap-8" style="padding:6px 0;border-bottom:1px solid var(--gray-ll)"><span style="color:var(--slate);flex-shrink:0">${I.file}</span><div class="flex-1 ts fw6 trun">${d.name}</div>${d.url?`<a href="${d.url}" target="_blank" onclick="event.stopPropagation()" class="btn btn-sec btn-s" style="flex-shrink:0">${I.eye} Ver</a>`:''}<button class="btn btn-g btn-s" style="color:var(--red);flex-shrink:0" onclick="if(confirmDel('¿Quitar?')){D.documentos=D.documentos.filter(x=>x.id!=='${d.id}');addTombstone('documentos','${d.id}');sv();render();}">${I.trash}</button></div>`).join(''):'<div class="txxs tc3">Sin adjuntos</div>'}</div>
+  <div class="card mb-12"><div class="flex justify-between items-center mb-8"><div class="ts fw7" style="color:var(--slate)">${I.file} Adjuntos (${lD.length})</div><button class="btn btn-s btn-sec" onclick="openM('lkDM')">${I.plus}</button></div>${lD.length?lD.map(d=>`<div class="flex items-center gap-8" style="padding:6px 0;border-bottom:1px solid var(--gray-ll)"><span style="color:var(--slate);flex-shrink:0">${I.file}</span><div class="flex-1 ts fw6 trun">${d.name}</div><button onclick="event.stopPropagation();_abrirDoc('${d.id}')" class="btn btn-sec btn-s" style="flex-shrink:0${_docHref(d)?'':';opacity:.5'}">${I.eye} Ver</button><button class="btn btn-g btn-s" style="color:var(--red);flex-shrink:0" onclick="if(confirmDel('¿Quitar?')){D.documentos=D.documentos.filter(x=>x.id!=='${d.id}');addTombstone('documentos','${d.id}');sv();render();}">${I.trash}</button></div>`).join(''):'<div class="txxs tc3">Sin adjuntos</div>'}</div>
   <!-- Checklist de visita -->
   
   <!-- Link modals -->
@@ -7200,7 +7298,7 @@ function saveLMIEdit(id){
 //            saveLD, saveLCk, aCI, dCI
 // ═══════════════════════════════════════════════════════════════
 
-function saveLD(vid){const n=$('ld_n').value.trim();if(!n){toast('Nombre obligatorio','var(--red)');return;}D.documentos.push({id:uid(),projectId:S.proj,visitaId:vid,name:n,category:$('ld_c').value,url:$('ld_u').value,date:td(),updatedAt:nw()});audit('documentos','create','[V] '+n);sv();closeM('lkDM');render();toast('Adjunto vinculado');}
+function saveLD(vid){const n=$('ld_n').value.trim();if(!n){toast('Nombre obligatorio','var(--red)');return;}const _lu=$('ld_u').value.trim(),_ll=_urlLimpia(_lu);if(_lu&&!_ll){toast('Eso no es un link: copiá el enlace del archivo y pegalo completo','var(--red)',5000);return;}D.documentos.push({id:uid(),projectId:S.proj,visitaId:vid,name:n,category:$('ld_c').value,url:_ll,date:td(),updatedAt:nw()});audit('documentos','create','[V] '+n);sv();closeM('lkDM');render();toast('Adjunto vinculado');}
 function saveLCk(vid){const t=$('lck_t').value.trim();if(!t){toast('Titulo obligatorio','var(--red)');return;}const lines=($('lck_i').value||'').split('\n').filter(l=>l.trim());D.checklists.push({id:uid(),projectId:S.proj,visitaId:vid,title:t,priority:'media',date:td(),updatedAt:nw(),items:lines.map(l=>({id:uid(),text:l.trim(),done:false}))});audit('checklists','create','[V] '+t);sv();closeM('lkCkM');render();toast('Checklist creada en visita');}
 function unlinkChkFromVisita(chkId){const ch=D.checklists.find(x=>x.id===chkId);if(!ch)return;ch.visitaId=null;ch.updatedAt=nw();sv();render();toast('Checklist desvinculada');}
 // ═══════════════════════════════════════════════════════════════
@@ -7364,7 +7462,7 @@ function exportVisitaPDF(vid){
       _dHtml='<h2>Documentos ('+lD.length+')</h2>';
       lD.forEach(function(d){
         const url=_docHref(d);
-        _dHtml+=url?'<div class="it"><a href="'+url+'" target="_blank" style="color:#2563eb;text-decoration:underline;font-weight:500">'+d.name+(d.category?' ['+d.category+']':'')+' &#x2197;</a></div>'
+        _dHtml+=/^https?:/.test(url)?'<div class="it"><a href="'+esc(url)+'" target="_blank" style="color:#2563eb;text-decoration:underline;font-weight:500">'+d.name+(d.category?' ['+d.category+']':'')+' &#x2197;</a></div>'
           :'<div class="it">'+d.name+(d.category?' ['+d.category+']':'')+'</div>';
       });
     }
@@ -10810,8 +10908,8 @@ function dCI(ci,ii){const c=D.checklists.find(x=>x.id===ci);if(c){c.items=c.item
 /* ===== MÓDULO: DOCUMENTOS ===== */
 function toggleDocStar(tbl,id){var item=(D[tbl]||[]).find(function(x){return x.id===id;});if(!item)return;item.starred=!item.starred;item.updatedAt=nw();sv();render();}
 function _abrirEnlaceUrl(u){
-  u=String(u||'').trim();
-  if(!/^https?:\/\//i.test(u)){toast('Este enlace no tiene un link válido: tocá ✏️ y pegá el link','var(--orange)',4500);return;}
+  u=_urlLimpia(u);
+  if(!u){toast('Este enlace no tiene un link válido: tocá ✏️ y pegá el link','var(--orange)',4500);return;}
   window.open(u,'_blank');
 }
 // Identidad del archivo: en Drive, el mismo archivo puede tener links distintos (?usp=…)
@@ -10820,9 +10918,10 @@ function _claveEnlace(u){u=String(u||'').trim();var m=u.match(/\/d\/([\w-]{15,})
 function _validarEnlace(u,idPropio){
   u=String(u||'').trim();
   if(!u){toast('Pegá el link en URL','var(--red)');return null;}
-  if(!/^https?:\/\//i.test(u)){
-    if(/^[\w-]+(\.[\w-]+)+(\/|$)/.test(u))u='https://'+u;
-    else{toast('Eso no es un link: copiá el enlace del archivo y pegalo en URL (el nombre va en Título)','var(--red)',5500);return null;}
+  var _ul=_urlLimpia(u);
+  if(_ul)u=_ul;
+  else{
+    {toast('Eso no es un link: copiá el enlace del archivo y pegalo en URL (el nombre va en Título)','var(--red)',5500);return null;}
   }
   var k=_claveEnlace(u),otro=(D.enlaces||[]).find(function(x){return x.id!==idPropio&&x.url&&_claveEnlace(x.url)===k;});
   if(otro){
@@ -10862,15 +10961,24 @@ function rDocs(mc){
       +(ab?_fPanel(_fSec('↕️ Orden','<div class="fila-igual">'+ord.map(function(o){return _fChip((S.docSort||'')===o[0],o[1],"S.docSort='"+o[0]+"';render()");}).join('')+'</div>')+(n?_fLimpiar("S.docSort='';render()"):'')):'')
       +((S.docBuscar&&!docs.length&&!enl.length)?'<div class="ts tc3" style="padding:16px 4px">Nada coincide con "'+esc(S.docBuscar)+'".</div>':'');
   })()}
-  ${docs.length?`<div class="mb-12"><div class="ts fw7 mb-8">Archivos (${docs.length})</div>${_sortArr(docs).map(d=>{const vN=d.visitaId?D.visitas.find(v=>v.id===d.visitaId)?.title:null;const docURL=_docHref(d);const _du=encodeURIComponent(docURL||'');const _dn=encodeURIComponent(d.name||'documento');return `<div class="card" style="padding:12px"><div class="flex items-center gap-10"><span style="color:${c}">${I.file}</span><div class="flex-1" style="min-width:0"><div class="ts fw6 trun">${d.name}</div><div class="txxs tc3">${d.category?colBadge(d.category,c,true):''} ${fmts(d.date)}${d.fileName?' — '+d.fileName:''}${vN?` <span class="link-tag">${I.link} ${vN}</span>`:''}</div>${d.notes?`<div class="txxs tc3 mt-4">${d.notes}</div>`:''}</div>${docURL?`<button class="btn btn-sec btn-s" data-href="${_du}" data-name="${_dn}" onclick="event.stopPropagation();var _h=this.getAttribute('data-href'),_n=decodeURIComponent(this.getAttribute('data-name')||'doc');if(_h)openFileData(decodeURIComponent(_h),_n);" title="Ver archivo">${I.eye} Ver</button>`:''}<button class="btn btn-sec btn-s" onclick="event.stopPropagation();editDoc('${d.id}')" title="Editar nombre">${I.edit}</button><button class="tbtn" onclick="event.stopPropagation();if(confirmDel())delI('documentos','${d.id}')">${I.trash}</button><button class="btn btn-g btn-s" style="color:${d.starred?'#f59e0b':'#cbd5e1'}" onclick="toggleDocStar('documentos','${d.id}')" title="Favorito">&#x2605;</button></div></div>`;}).join('')}</div>`:''}
+  ${docs.length?`<div class="mb-12"><div class="ts fw7 mb-8">Archivos (${docs.length})</div>${_sortArr(docs).map(d=>{const vN=d.visitaId?D.visitas.find(v=>v.id===d.visitaId)?.title:null;const docURL=_docHref(d);const _sinS=_docSinSubir(d);return `<div class="card" style="padding:12px"><div class="flex items-center gap-10"><span style="color:${c}">${I.file}</span><div class="flex-1" style="min-width:0"><div class="ts fw6 trun">${d.name}</div><div class="txxs tc3">${d.category?colBadge(d.category,c,true):''} ${fmts(d.date)}${d.fileName?' — '+d.fileName:''}${vN?` <span class="link-tag">${I.link} ${vN}</span>`:''}</div>${d.notes?`<div class="txxs tc3 mt-4">${d.notes}</div>`:''}${_sinS?'<div class="txxs mt-4" style="color:var(--orange)">● Falta subir a Drive</div>':(!docURL?'<div class="txxs mt-4" style="color:var(--orange)">● '+(d.fileName?'El archivo no llegó a Drive':'Sin archivo ni link')+'</div>':'')}</div><button class="btn btn-sec btn-s" onclick="event.stopPropagation();_abrirDoc('${d.id}')" title="Ver archivo"${docURL?'':' style="opacity:.5"'}>${I.eye} Ver</button><button class="btn btn-sec btn-s" onclick="event.stopPropagation();editDoc('${d.id}')" title="Editar nombre">${I.edit}</button><button class="tbtn" onclick="event.stopPropagation();if(confirmDel())delI('documentos','${d.id}')">${I.trash}</button><button class="btn btn-g btn-s" style="color:${d.starred?'#f59e0b':'#cbd5e1'}" onclick="toggleDocStar('documentos','${d.id}')" title="Favorito">&#x2605;</button></div></div>`;}).join('')}</div>`:''}
   ${enl.length?`<div class="mb-12"><div class="ts fw7 mb-8">Enlaces (${enl.length})</div>${_sortArr(enl).map(e=>{const _eu=encodeURIComponent(e.url||'');return `<div class="card" style="padding:12px"><div class="flex items-center gap-10"><span style="color:var(--blue)">${I.globe}</span><div class="flex-1 card-click" style="min-width:0" data-href="${_eu}" onclick="event.stopPropagation();var _h=this.getAttribute('data-href');_abrirEnlaceUrl(decodeURIComponent(_h||''))"><div class="ts fw6 trun">${e.title||e.url} <span style="font-size:9px;color:var(--blue)">⧉</span></div>${e.description?`<div class="txxs tc3">${e.description}</div>`:''}<div class="txxs tc3">${fmts(e.date)}${e.url&&e.url.includes('drive.google')?` ${colBadge('Google Drive','var(--green)',true)}`:''}</div></div><button class="btn btn-sec btn-s" onclick="event.stopPropagation();editEnl('${e.id}')" title="Editar enlace">${I.edit}</button><button class="tbtn" onclick="event.stopPropagation();if(confirmDel())delI('enlaces','${e.id}')">${I.trash}</button><button class="btn btn-g btn-s" style="color:${e.starred?'#f59e0b':'#cbd5e1'}" onclick="event.stopPropagation();toggleDocStar('enlaces','${e.id}')" title="Favorito">&#x2605;</button></div></div>`;}).join('')}</div>`:''}
   ${!docs.length&&!enl.length?`<div class="empty"><span style="color:${c}">${I.file}</span><div class="ts mt-8">Sin documentos ni enlaces</div></div>`:''}
   <div class="mo" id="newDocM"><div class="mo-c"><div class="mo-h"><h3 style="color:${c}">Agregar Archivo</h3><button class="tbtn" onclick="closeM('newDocM')">${I.x}</button></div><div class="fg"><label class="fl">Nombre *</label><input class="fi" id="nd_n"></div><div class="fg"><label class="fl">Categoria</label><select class="fs" id="nd_c"><option value="">-</option>${DCT.map(c=>`<option>${c}</option>`).join('')}</select></div><div class="fg"><label class="fl">Archivo (PDF recomendado)</label><input type="file" id="nd_f" class="fi" style="padding:6px" accept=".pdf,.doc,.docx,.xls,.xlsx,.jpg,.png"></div><div class="fg"><label class="fl">URL alternativa</label><input class="fi" id="nd_u" type="url" inputmode="url" autocomplete="off" spellcheck="false" placeholder="https://..."></div><div class="fg"><label class="fl">Notas</label><textarea class="ft" id="nd_no"></textarea></div><button class="btn btn-w mt-8" style="background:${c};color:#fff" onclick="saveDocF()">Guardar</button></div></div>
   <div class="mo" id="newEnlM"><div class="mo-c"><div class="mo-h"><h3 style="color:var(--blue)">Agregar Enlace</h3><button class="tbtn" onclick="closeM('newEnlM')">${I.x}</button></div><div class="fg"><label class="fl">URL *</label><input class="fi" id="ne_u" type="url" inputmode="url" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder="https://drive.google.com/..."></div><div class="fg"><label class="fl">Titulo</label><input class="fi" id="ne_t" autocomplete="off"></div><div class="fg"><label class="fl">Descripcion</label><textarea class="ft" id="ne_de"></textarea></div><button class="btn btn-w mt-8" style="background:var(--blue);color:#fff" onclick="saveEnl()">Guardar</button></div></div>`;
 }
+// Archivo grande que no pudo subir: va a la cola de subidas (la misma de las fotos)
+async function _docACola(doc,b64,nombre){
+  if(!b64||!GD.idbReady){toast('No se pudo guardar el archivo: probá de nuevo con señal o pegá el link de Drive','var(--red)',5000);return;}
+  var id='doc_'+uid();
+  await queueImageUpload(id,b64,'doc_'+id+'_'+nombre,doc.projectId,null);
+  doc.fileData='[foto:'+id+']';
+}
 async function saveDocF(){
   const n=$('nd_n').value.trim();if(!n){toast('Nombre obligatorio','var(--red)');return;}
-  const doc={id:uid(),projectId:S.proj,name:n,category:$('nd_c').value,url:$('nd_u').value,notes:$('nd_no').value,date:td(),updatedAt:nw()};
+  const _nu=$('nd_u').value.trim(),_nl=_urlLimpia(_nu);
+  if(_nu&&!_nl){toast('Eso no es un link: copiá el enlace del archivo y pegalo completo','var(--red)',5000);return;}
+  const doc={id:uid(),projectId:S.proj,name:n,category:$('nd_c').value,url:_nl,notes:$('nd_no').value,date:td(),updatedAt:nw()};
   const f=$('nd_f');
   if(f&&f.files&&f.files.length){
     const file=f.files[0];
@@ -10895,13 +11003,15 @@ async function saveDocF(){
       // Si la subida fallaba, la imagen se perdía y el documento quedaba "sin
       // archivo". Ahora se guarda en el dispositivo y la sincronización la sube.
       if(!doc.driveId&&_b64&&fileSizeMB<=5){ doc.fileData=_b64; if(file.type.startsWith('image/'))doc.url=_b64; }
+      else if(!doc.driveId&&_b64)await _docACola(doc,_b64,file.name);
     } else {
       // Guardar base64 solo si < 5 MB
       if(fileSizeMB <= 5){
         doc.fileData=await new Promise(res=>{const r=new FileReader();r.onload=e=>res(e.target.result);r.readAsDataURL(file);});
         if(file.type.startsWith('image/'))doc.url=doc.fileData;
       } else {
-        toast('Archivo no es imagen y pesa '+fileSizeMB.toFixed(1)+' MB — guardando solo referencia. Para verlo, subilo a Drive y pegá el link.','var(--orange)',5000);
+        // Pesado y sin conexión: antes se guardaba solo el nombre y el archivo se perdía
+        await _docACola(doc,await new Promise(res=>{const r=new FileReader();r.onload=e=>res(e.target.result);r.readAsDataURL(file);}),file.name);
       }
     }
   }
@@ -10920,18 +11030,19 @@ function editDoc(id){
     +'<div class="fg"><label class="fl">Nombre *</label><input class="fi" id="edoc_n" value="'+((doc.name||'').replace(/"/g,'&quot;'))+'"></div>'
     +'<div class="fg"><label class="fl">Categoría</label><select class="fs" id="edoc_c"><option value="">-</option>'+DCT_OPTS+'</select></div>'
     +'<div class="fg"><label class="fl">Notas</label><textarea class="ft" id="edoc_no">'+((doc.notes||'').replace(/<\//g,'<\\/'))+'</textarea></div>'
-    +'<div class="fg"><label class="fl">URL alternativa</label><input class="fi" id="edoc_u" value="'+((doc.url&&doc.url.startsWith('http')?doc.url:doc.driveUrl||'').replace(/"/g,'&quot;'))+'"></div>'
+    +'<div class="fg"><label class="fl">URL alternativa</label><input class="fi" id="edoc_u" value="'+((doc.url&&doc.url.startsWith('http')?doc.url:doc.driveUrl||'').replace(/"/g,'&quot;'))+'"></div>'+_abrirModoHTML()
     +'<button class="btn btn-w mt-8" style="background:var(--slate);color:#fff" onclick="saveEditDoc(\''+id+'\')">Guardar cambios</button></div>';
   document.body.appendChild(d);
 }
 function saveEditDoc(id){
   var doc=(D.documentos||[]).find(function(x){return x.id===id;});if(!doc)return;
   var n=($('edoc_n')?.value||'').trim();if(!n){toast('Nombre obligatorio','var(--red)');return;}
+  var newUrl=($('edoc_u')?.value||'').trim(),_nl=_urlLimpia(newUrl);
+  if(newUrl&&!_nl){toast('Eso no es un link: copiá el enlace del archivo y pegalo completo','var(--red)',5000);return;}
   doc.name=n;
   doc.category=$('edoc_c')?.value||doc.category||'';
   doc.notes=$('edoc_no')?.value||'';
-  var newUrl=($('edoc_u')?.value||'').trim();
-  if(newUrl)doc.url=newUrl; // actualizar si se ingresó algo (no requiere http)
+  if(_nl&&_nl!==doc.url){doc.url=_nl;doc.urlElegida=true;} // manda sobre la copia guardada
   doc.updatedAt=nw();
   audit('documentos','update',n.slice(0,30));sv();
   var modal=document.getElementById('editDocModal');if(modal)modal.remove();
@@ -10945,7 +11056,7 @@ function editEnl(id){
   d.innerHTML='<div class="mo-c"><div class="mo-h"><h3 style="color:var(--blue)">'+I.edit+' Editar Enlace</h3><button class="tbtn" onclick="this.closest(\'.mo\').remove()">'+(I.x||'✕')+'</button></div>'
     +'<div class="fg"><label class="fl">Título *</label><input class="fi" id="eenl_t" value="'+((enl.title||'').replace(/"/g,'&quot;'))+'"></div>'
     +'<div class="fg"><label class="fl">URL</label><input class="fi" id="eenl_u" type="url" inputmode="url" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" value="'+((enl.url||'').replace(/"/g,'&quot;'))+'"></div>'
-    +'<div class="fg"><label class="fl">Descripción</label><textarea class="ft" id="eenl_de">'+((enl.description||''))+'</textarea></div>'
+    +'<div class="fg"><label class="fl">Descripción</label><textarea class="ft" id="eenl_de">'+((enl.description||''))+'</textarea></div>'+_abrirModoHTML()
     +'<button class="btn btn-w mt-8" style="background:var(--blue);color:#fff" onclick="saveEditEnl(\''+id+'\')">Guardar cambios</button></div>';
   document.body.appendChild(d);
 }
@@ -12262,7 +12373,7 @@ window.addEventListener('popstate',function(){
   _notaHist=false;_notaAtras();
   if(document.getElementById('notaM'))_notaEmpujar();
 });
-window.addEventListener('beforeunload',function(e){if(_notaCambio()){e.preventDefault();e.returnValue='';}});
+window.addEventListener('beforeunload',function(e){if(Date.now()-(window._yendoAApp||0)>3000&&_notaCambio()){e.preventDefault();e.returnValue='';}});
 // Con el teclado abierto la ventana se achica: «Guardar» queda arriba del teclado
 function _notaAlto(){
   var m=document.getElementById('notaM'),v=window.visualViewport;if(!m)return;
@@ -13714,7 +13825,7 @@ function _chatArchAbrir(cid,i){
   if(!a)return;
   var u=_chatArchUrl(a);
   if(!u){toast('Ese archivo todavía se está subiendo desde otro equipo. Probá en un rato.','var(--orange)',4000);return;}
-  if(u.indexOf('data:')!==0){window.open(u,'_blank');return;}
+  if(u.indexOf('data:')!==0){window.open(_urlArchivo(u),'_blank');return;}
   try{
     var p=u.split(','),bin=atob(p[1]),arr=new Uint8Array(bin.length);for(var k=0;k<bin.length;k++)arr[k]=bin.charCodeAt(k);
     var bu=URL.createObjectURL(new Blob([arr],{type:(p[0].match(/data:([^;]+)/)||[])[1]||'application/octet-stream'}));
@@ -17302,8 +17413,13 @@ function _bajarBlob(blob,nombre){
   a.href=url;a.download=nombre;document.body.appendChild(a);a.click();
   setTimeout(function(){URL.revokeObjectURL(url);a.remove();},1500);
 }
-async function _bibDescargarUno(colabId,id){
-  var f=_bibliotecaColab(colabId).find(function(x){return x.id===id;});if(!f)return;
+function _bajarDeEnvio(subId,id){
+  var sub=(D.formulariosPendientes||[]).find(function(x){return x.id===subId;});
+  return _bajarArchivoBib(sub&&_archivosDeEnvioCarpeta(sub).find(function(x){return x.id===id;}));
+}
+function _bibDescargarUno(colabId,id){return _bajarArchivoBib(_bibliotecaColab(colabId).find(function(x){return x.id===id;}));}
+async function _bajarArchivoBib(f){
+  if(!f)return;
   toast('Preparando descarga...','var(--pri)',1500);
   var du=await _bibBytes(f,await _bibIndiceDisp());
   if(!du){
@@ -19386,7 +19502,7 @@ function _xlVisitas(p){
 }
 function _xlDocumentos(p){
   var C=_XL_C,cel=function(u,t){return /^https?:/i.test(u||'')?{v:t,url:u,s:{u:1,c:C.azul}}:'';};
-  var l=_cTbl('documentos',p.id).map(function(d){return {t:'Documento',n:d.name||d.fileName||'',k:d.category||'',o:d.notes||'',f:d.date,u:d.url};}).concat(_cTbl('enlaces',p.id).map(function(d){return {t:'Enlace',n:d.title||d.url||'',k:'',o:d.description||'',f:d.date,u:d.url};}));
+  var l=_cTbl('documentos',p.id).map(function(d){return {t:'Documento',n:d.name||d.fileName||'',k:d.category||'',o:d.notes||'',f:d.date,u:_urlArchivo(_urlLimpia(d.url))||(d.driveId?'https://drive.google.com/file/d/'+d.driveId+'/view':'')};}).concat(_cTbl('enlaces',p.id).map(function(d){return {t:'Enlace',n:d.title||d.url||'',k:'',o:d.description||'',f:d.date,u:_urlLimpia(d.url)};}));
   if(!l.length)return [];
   l.sort(function(a,b){return String(b.f||'').localeCompare(String(a.f||''));});
   return [_xlListado({n:'Documentos',c:'475569',titulo:'Documentos y enlaces',sub:_xlSub(p,l.length+' en total'),cols:[{t:'Tipo',w:13,h:'center'},{t:'Nombre',w:48,w1:1},{t:'Categoría',w:20,w1:1},{t:'Notas',w:44,w1:1},{t:'Fecha',w:12,n:'f',h:'left'},{t:'Abrir',w:12}],
@@ -20652,7 +20768,7 @@ function _modalCarpetaForm(sub){
     h+='</div>';
   }
   dc.forEach(function(a){
-    h+='<div style="display:flex;align-items:center;gap:8px;background:var(--gray-ll);border-radius:8px;padding:8px;margin-bottom:6px"><span style="font-size:20px">📄</span><div style="flex:1;min-width:0"><div class="txxs fw7 trun">'+esc(a.nombre||'archivo')+'</div>'+(a.descripcion?'<div class="txxs tc3">📝 '+esc(a.descripcion)+'</div>':'')+'</div><a href="'+esc(_resolveImg(a.data))+'" download="'+esc(a.nombre||'archivo')+'" class="btn btn-sec btn-s" style="text-decoration:none">⬇</a></div>';
+    h+='<div style="display:flex;align-items:center;gap:8px;background:var(--gray-ll);border-radius:8px;padding:8px;margin-bottom:6px"><span style="font-size:20px">📄</span><div style="flex:1;min-width:0"><div class="txxs fw7 trun">'+esc(a.nombre||'archivo')+'</div>'+(a.descripcion?'<div class="txxs tc3">📝 '+esc(a.descripcion)+'</div>':'')+'</div><button class="btn btn-sec btn-s" title="Descargar" onclick="_bajarDeEnvio(\''+esc(sub.id)+'\',\''+esc(a.id)+'\')">⬇</button></div>';
   });
   h+='</div><div class="flex gap-6" style="padding:12px 16px;border-top:1px solid var(--gray-ll)">';
   var _prop=_colabEsCliente(sub.token),_sinAcep=im.filter(function(a){return !a.aceptado;});
