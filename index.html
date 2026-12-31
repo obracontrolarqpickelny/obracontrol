@@ -187,6 +187,7 @@ a{color:var(--blue);text-decoration:none}
 .mat-barra>span b{color:#dc2626}
 .mat-g{margin:0 0 10px}
 .mat-gh{display:flex;align-items:center;gap:6px;width:100%;border:none;background:var(--gray-ll);border-radius:9px;padding:7px 10px;margin-bottom:7px;font:700 13px inherit;font-family:inherit;color:var(--text2);cursor:pointer;text-align:left}
+.mat-gt{display:flex;align-items:center;gap:6px;margin-bottom:7px}.mat-gt .mat-gh{flex:1;min-width:0;margin-bottom:0}.ojo-b{flex:none;border:1.5px solid var(--brd);background:transparent;border-radius:9px;padding:0 7px;font-size:12px;line-height:19px;cursor:pointer;vertical-align:middle;white-space:nowrap}.ojo-b>span{opacity:.5;filter:grayscale(1)}.ojo-b.on{border-color:#2563eb;background:#2563eb;box-shadow:0 0 0 2px #bfdbfe}.ojo-b.on>span{opacity:1;filter:brightness(0) invert(1)}.mat-gt .ojo-b{min-height:32px;min-width:40px;font-size:14px}
 .mat-gh>span{flex:1;min-width:0;overflow-wrap:anywhere}.mat-gh>b{color:#dc2626;font-size:12px;white-space:nowrap}
 @media (max-width:374px){.mat-pie,.mat-pie>.der{gap:4px}.mat-pie .mas{width:28px}.mat-pie .der>button:not(.mas),.mat-pie .mat-b{padding-left:6px!important;padding-right:6px!important}}
 @media (max-width:349px){.mat-c{padding:8px}.mat-pie,.mat-pie>.der{gap:4px}.mat-pie .mas{width:28px}.mat-pasos{gap:4px}.mat-pasos .mat-paso{font-size:11.5px}.mat-pie .cv{display:none}}
@@ -3814,6 +3815,7 @@ function sv(){
   if(GD._cedida)return;
   try{_propComentariosAuto();}catch(_){}
   try{_alertasLimpiarCumplidas();}catch(_){}
+  try{_ojoMatRepasar();}catch(_){}
   try{_miObraProgramar();}catch(_){}
   // 1. Always save to localStorage (instant, synchronous fallback)
   try{localStorage.setItem(SK,JSON.stringify(D));}
@@ -4916,7 +4918,7 @@ function _matRow(o){
 }
 // 👁 y Conversar van juntos arriba; quién contestó y el «visto», abajo
 function _matRef(p){
-  var v=p.alPropietario?_vistoOjo('matIngresos',p):'',h=_ojo('matIngresos',p),k=h.indexOf(' <span class="chat-ind"'),ind='';
+  var v=_ojoVe(p)?_vistoOjo('matIngresos',p):'',h=_ojo('matIngresos',p),k=h.indexOf(' <span class="chat-ind"'),ind='';
   if(k>=0){ind=h.slice(k);h=h.slice(0,k);}
   if(v)h=h.replace(v,'');
   return {ref:h.replace(/ · (\d+) nuevos?<\/button>/,' · $1</button>'),ind:v+ind};
@@ -4944,8 +4946,7 @@ function _matSituacion(p,est){
 function _matTarde(p,est){return !!_matSituacion(p,est).tarde;}
 function _matFila(p,est){
   var srv=!!p.esServicio,mn=p.materialId?(D.materiales||[]).find(function(m){return m.id===p.materialId;}):null;
-  var q="('"+p.id+"')",si=_matSituacion(p,est),ind=_matRef(p).ind,ojo=p.alPropietario?_ojo('matIngresos',p):'';
-  if(ojo)ojo=ojo.slice(0,ojo.indexOf('</button>')+9);
+  var q="('"+p.id+"')",si=_matSituacion(p,est),ind=_matRef(p).ind,ojo=_ojoMatB(p);
   var f=est==='comprado'?(p.fechaCompra||p.fecha):(p.fechaPedido||p.fecha);
   var dat=[p.qty?p.qty+' '+esc(p.unit||''):'',p.proveedor?esc(p.proveedor):'',f&&!si.f&&est!=='a_pedir'?(est==='comprado'?'comprado ':'pedido ')+_matDia(f):'',mn&&mn.name!==p.matNombre?'<span style="color:var(--purple)">&#x1F4E6; '+esc(mn.name)+'</span>':'',_matCargo(p),_matVisita(p.visitaId)].filter(Boolean).join(' · ');
   // Los pasos que siguen, todos del mismo tamaño y con el nombre de la lista a la que pasa
@@ -4966,7 +4967,9 @@ function _matMasOpc(id,est){
   var ops=[{ico:'✏️',t:'Editar',d:'Nombre, cantidad, proveedor, fecha en que se necesita, grupo',fn:function(){(est==='a_pedir'?editAPedir:editPedidoRegistrado)(id);}}];
   // Lo que ya se compró o se alquiló sin haberlo pedido antes
   if(est==='a_pedir')ops.push({ico:'🛒',t:'Comprado',d:'Ya se compró, sin pasar por Pedidos',bg:'#ccfbf1',fn:function(){pasarAComprado(id);}},{ico:'🛠️',t:'Alquilado',d:'Ya se alquiló, sin pasar por Pedidos',bg:'#ede9fe',fn:function(){matAlquilar(id);}});
-  ops.push({ico:'👁',t:p.alPropietario?'Dejar de mostrarlo al propietario':'Mostrarlo al propietario',bg:p.alPropietario?'#dbeafe':'',fn:function(){_ojoToggle('matIngresos',id);}});
+  var vm=!!(p.ojoMat||p.alPropietario),gk=_ojoGrupo(p);
+  ops.push({ico:'👁',t:vm?'Dejar de mostrarlo al propietario':'Mostrarlo al propietario',d:vm?'':'Este material con todo su historial, y lo que entre después',bg:vm?'#dbeafe':'',fn:function(){_ojoToggle('matIngresos',id,1);}});
+  if(gk)ops.push({ico:'👁',t:(p.ojoLista?'Dejar de mostrarle':'Mostrarle')+' toda la lista «'+esc(String(p.grupo).trim())+'»',d:p.ojoLista?'':'Todo lo que tiene y lo que le agregues',bg:p.ojoLista?'#dbeafe':'',fn:function(){_ojoListaToggle(gk);}});
   ops.push({ico:'📋',t:'Vincular con una visita',fn:function(){vincularVisitaMat(id);}});
   if(est==='pedido')ops.push({ico:'↩️',t:'Volver a «A pedir»',fn:function(){retrocederAPedir(id);}});
   if(est==='comprado')ops.push({ico:'↩️',t:'Volver a «Pedidos»',d:'Todavía no se compró',fn:function(){retrocederAPedido(id);}});
@@ -5012,7 +5015,7 @@ function _matSecc(k,items,conTit){
 }
 function _matGrupoTit(tit,items,k,key,ab,est){
   var n=items.length,tarde=items.filter(function(p){return _matTarde(p,est(p));}).length;
-  return '<div class="mat-g"><button class="mat-gh" aria-expanded="'+ab+'" onclick="toggleMatGrupo('+_argAttr(k)+','+_argAttr(key)+')"><span>'+tit+' ('+n+')</span>'+(tarde?'<b>'+tarde+' atrasado'+(tarde>1?'s':'')+'</b>':'')+'<i style="font-style:normal;font-size:10px">'+(ab?'▼':'▶')+'</i></button>';
+  return '<div class="mat-g"><div class="mat-gt"><button class="mat-gh" aria-expanded="'+ab+'" onclick="toggleMatGrupo('+_argAttr(k)+','+_argAttr(key)+')"><span>'+tit+' ('+n+')</span>'+(tarde?'<b>'+tarde+' atrasado'+(tarde>1?'s':'')+'</b>':'')+'<i style="font-style:normal;font-size:10px">'+(ab?'▼':'▶')+'</i></button>'+(key==='__sin__'?'':_ojoListaB(key,items))+'</div>';
 }
 // Material o servicio: se elige al cargar y al editar
 function _matTipo(pre,on){
@@ -5233,14 +5236,14 @@ function _filasSinComp(items){
 }
 function _filaSinCompAgregada(fila){
   var r=_resumenIngresos(fila.items),i0=fila.items[0],c=_argAttr(fila.clave);
-  return _matRow({nom:esc(fila.nombre)+' <span style="color:var(--cyan)">&#x203A;</span>',nomFn:"abrirSinCompDetalle('"+i0.id+"')",
+  return _matRow({nom:esc(fila.nombre)+' <span style="color:var(--cyan)">&#x203A;</span>',nomFn:"abrirSinCompDetalle('"+i0.id+"')",ref:_ojoMatB(fila.items.find(_ojoVe)||i0),
     dat:['<b style="color:var(--text2)">'+esc(r.totales.join(' · '))+'</b>',fila.items.length+' ingresos',r.hasta?'último '+esc(fmts(r.hasta)||r.hasta):'',r.proveedores.length?esc(r.proveedores.join(', ')):''].filter(Boolean).join(' · '),
     acc:_matPaso('Historial','#475569',"abrirSinCompDetalle('"+i0.id+"')",'Ver cada ingreso'),
     ico:_matChico('&#x1F3D7;','Agrupar con otros',"asignarGrupoSinComp('"+i0.id+"')")+_matChico('&#x1F4CA;','Pasar a computado','pasarSinCompClaveAComputado('+c+')')+_matChico('&#x1F517;','Vincular o fusionar con otro material','vincularSinCompClave('+c+')')});
 }
 function _filaSinComp(i,enGrupo){
   var q="('"+i.id+"')",f=i.fechaIngreso||i.fecha;
-  return _matRow({nom:esc(i.matNombre||'Sin nombre')+' <span style="color:var(--cyan)">&#x203A;</span>'+_alertTag(i),nomFn:'abrirSinCompDetalle'+q,
+  return _matRow({nom:esc(i.matNombre||'Sin nombre')+' <span style="color:var(--cyan)">&#x203A;</span>'+_alertTag(i),nomFn:'abrirSinCompDetalle'+q,ref:_ojoMatB(i),
     dat:[_fmtNum(i.qty)+' '+esc(i.unit||'u'),f?esc(fmts(f)||f):'',i.proveedor?esc(i.proveedor):''].filter(Boolean).join(' · '),
     not:_notaBadge('matIngresos',i.id,'observations'),ext:_matCargo(i),
     acc:enGrupo?'':_matPaso('← Pedido','#ea580c','retrocederAPedido'+q,'Retroceder a Pedido'),
@@ -5277,7 +5280,7 @@ function _renderSinCompGroupCard(key,group){
   var h='<div class="card mb-8" style="border-left:3px solid var(--cyan);padding:10px 12px">';
   h+='<div class="flex justify-between items-center" style="cursor:pointer" onclick="toggleMatGrupo(\'sincomp\',\''+esc(key)+'\')">';
   h+='<span class="ts fw7" style="color:var(--cyan)">&#x1F4E6; '+esc(group.label)+' ('+group.items.length+')</span>';
-  h+='<span class="txxs tc3">'+(collapsed?'&#x25B6;':'&#x25BC;')+'</span></div>';
+  h+='<span class="flex items-center gap-8" style="flex:none">'+_ojoListaB(key,group.items)+'<span class="txxs tc3">'+(collapsed?'&#x25B6;':'&#x25BC;')+'</span></span></div>';
   // El resumen se ve siempre, aunque el grupo esté plegado: es lo que interesa de un vistazo.
   h+='<div class="txxs tc3 mt-4" style="line-height:1.6">';
   if(r.totales.length)h+='<div><strong>Ingresado:</strong> '+esc(r.totales.join(' · '))+'</div>';
@@ -5455,6 +5458,7 @@ function rSinCompDetail(mc,clave){
   var h='<div class="flex items-center gap-8 mb-12">'
     +'<button class="tbtn back-btn" aria-label="Volver a Materiales" onclick="cerrarSinCompDetalle()">'+I.chevL+'</button>'
     +'<h2 class="fw7" style="font-size:20px;flex:1;min-width:0">'+esc(nombre)+'</h2></div>';
+  h+=_ojoHist('matIngresos',ings.find(_ojoVe)||ings[0]);
   h+='<div class="card mb-12">';
   h+='<div class="flex justify-between items-center mb-8 wrap gap-6"><span style="background:#ecfeff;color:var(--cyan);border:1px solid #a5f3fc;border-radius:10px;padding:1px 8px;font-size:11px;font-weight:700">&#x1F4E6; Ingresado sin cómputo</span>'
     +(grupos.length?'<span class="txxs tc3">&#x1F3D7; '+esc(grupos.join(', '))+'</span>':'')+'</div>';
@@ -8236,7 +8240,7 @@ function rMat(mc){
     const q=S.matFilter;
     items=items.filter(m=>_coincideBusqueda(m,q)||(D.matIngresos||[]).some(i=>i.materialId===m.id&&_coincideBusqueda(i,q)));
   }
-  if(S.matSoloOjo)items=items.filter(function(m){return m.alPropietario;});
+  if(S.matSoloOjo)items=items.filter(_ojoMatCompVe);
   const hasFilter=S.matFilter||S.matCatFilter||S.matSoloOjo;
   // Build display categories from filtered items
   const cats={};
@@ -8401,7 +8405,7 @@ function renderMatItems(){
   // Busca en todo el material (nombre, categoría, notas, nota) y en sus ingresos
   // (proveedor, remito, observaciones). Antes sólo nombre, categoría y notas.
   if(S.matFilter){const q=S.matFilter;items=items.filter(m=>_coincideBusqueda(m,q)||ings.some(i=>i.materialId===m.id&&_coincideBusqueda(i,q)));}
-  if(S.matSoloOjo)items=items.filter(function(m){return m.alPropietario;});
+  if(S.matSoloOjo)items=items.filter(_ojoMatCompVe);
   const hasFilter=S.matFilter||S.matCatFilter||S.matSoloOjo;
   const cats={};
   // Build enriched items with pct before sorting
@@ -8523,7 +8527,7 @@ function renderMatItems(){
   // los tres números van en una línea sola. Así entran bastantes más materiales
   // en la pantalla del celular sin perder ningún dato.
   el.innerHTML=_ojoFranja('mat','matIngresos',pf('matIngresos').concat(pf('materiales')))+_matAv+_apedirH+_pedH+_existH+_compH+_sinCompH+_alqH+Object.entries(cats).map(([cat,mats])=>`<div class="mb-12"><div class="ts fw7 mb-6" style="color:var(--purple)">${cat} (${mats.length})</div>${mats.map(m=>{const col=m.status==='ok'?'var(--green)':m.status==='limit'?'var(--orange)':m.status==='under'?'var(--blue)':'var(--gray-l)';return `<div class="card card-click matrow-compact" onclick="_escudoToque();S.matDetail='${m.id}';render();">
-    <div class="flex justify-between items-center gap-8"><div class="fw6 mat-nm">${m.name}${m.photos&&m.photos.length?`<span class="txxs tc3" style="font-weight:400;margin-left:5px">${I.cam}${m.photos.length}</span>`:''}</div>${m.computado?`<div class="fw8 mat-pct" style="color:${col}">${m.pct}%</div>`:''}</div>
+    <div class="flex justify-between items-center gap-8"><div class="fw6 mat-nm">${m.name}${m.photos&&m.photos.length?`<span class="txxs tc3" style="font-weight:400;margin-left:5px">${I.cam}${m.photos.length}</span>`:''}</div><div class="flex items-center gap-8" style="flex:none">${_ojoMatB(m,'materiales')}${m.computado?`<div class="fw8 mat-pct" style="color:${col}">${m.pct}%</div>`:''}</div></div>
     ${m.computado?`<div class="prog prog-slim"><div class="prog-bar" style="width:${m.computado>0?Math.min(m.totalIng/m.computado*100,100):0}%;background:${col}"></div></div><div class="flex justify-between mat-nums"><span>Comp: ${m.computado} ${m.unit||''}</span><span>Ing: ${m.totalIng}</span><span style="color:${col}">Falta: ${Math.max(m.computado-m.totalIng,0)}</span></div>`:`<div class="mat-nums tc3">${m.qty||0} ${m.unit||''}</div>`}
   </div>`;}).join('')}</div>`).join('');
 }
@@ -8680,6 +8684,7 @@ function ejecutarFusionMat(kv,dv){
       var dm=(D.materiales||[]).find(function(m){return m.id===del.id;});
       if(!dm)return;
       km.computado=(km.computado||0)+(dm.computado||0);
+      if(dm.alPropietario&&!km.alPropietario){km.alPropietario=true;km.alPropietarioAt=nw();}
       km.updatedAt=nw();
       (D.matIngresos||[]).forEach(function(i){if(i.materialId===dm.id){i.materialId=km.id;i.matNombre=km.name;i.updatedAt=nw();}});
       D.materiales=(D.materiales||[]).filter(function(m){return m.id!==dm.id;});
@@ -10597,6 +10602,7 @@ function rMatDetail(mc,mid){
     <button class="btn btn-s bt" style="--c:#dc2626" onclick="exportMatDetailPDF('${mid}')">${I.pdf} PDF</button><button class="btn btn-g btn-s" onclick="editMat('${mid}')">${I.edit}</button>
     <button class="btn btn-g btn-s" style="color:var(--red)" onclick="if(confirmDel('Eliminar material y todos sus ingresos?')){D.materiales=D.materiales.filter(x=>x.id!=='${mid}');addTombstone('materiales','${mid}');(D.matIngresos||[]).filter(x=>x.materialId==='${mid}').forEach(x=>addTombstone('matIngresos',x.id));D.matIngresos=(D.matIngresos||[]).filter(x=>x.materialId!=='${mid}');sv();S.matDetail=null;render();toast('Eliminado');}">${I.trash}</button>
   </div>
+  ${_ojoHist('materiales',m)}
   <div class="card mb-12">
     <div class="flex justify-between mb-6"><span class="txxs tc3">${colBadge(m.category||'General','var(--purple)',true)}</span><span class="txxs tc3">${fmts(m.date)}</span></div>
     ${comp?`<div class="flex justify-between items-center mb-8"><div><div class="txxs tc3">Computado</div><div class="fw8" style="font-size:20px">${comp} ${m.unit||''}</div></div><div class="tac"><div class="txxs tc3">Ingresado</div><div class="fw8" style="font-size:20px;color:var(--blue)">${totalIng}</div></div><div class="tac"><div class="txxs tc3">Falta</div><div class="fw8" style="font-size:20px;color:${col}">${Math.max(comp-totalIng,0)}</div></div></div>${progress(totalIng,comp,col)}<div class="tac mt-4 fw8" style="color:${col}">${pct}%</div>`:`<div class="ts tc3">Sin c\u00f3mputo definido — ${m.qty||0} ${m.unit||''}</div>`}
@@ -14128,7 +14134,7 @@ function _chatAsegurarMsg(){
   var ent=(D[c.tbl]||[]).find(function(x){return x.id===c.entId;})||{};
   // Algo compartido con 👁 al propietario: la charla es la misma que abre él desde «Mi obra»
   if(ent.id&&_OJO_T[c.tbl]){var _ev=_envioDeRef(c.tbl,ent.id,c.colabId);if(_ev){var _mp=_pendMaterializar(_ev.mid,c.colabId);if(_mp){c.msgId=_mp.id;return _mp;}}}
-  if(ent.alPropietario&&_OJO_T[c.tbl]){var _mo=_ojoMaterializar(_ojoMid(c.tbl,ent.id,c.colabId),c.colabId);if(_mo){c.msgId=_mo.id;return _mo;}}
+  if(_ojoVe(ent)&&_OJO_T[c.tbl]){var _mo=_ojoMaterializar(_ojoMid(c.tbl,ent.id,c.colabId),c.colabId);if(_mo){c.msgId=_mo.id;return _mo;}}
   var base={id:uid(),proyectoId:ent.projectId||S.proj,colabId:c.colabId,urgencia:'media',nota:'',fechaEnvio:nw(),updatedAt:nw(),estadoColab:'nuevo',respuesta:null,fechaRespuesta:null,chat:[]};
   if(c.tbl==='tareas')Object.assign(base,{tipo:'tarea',entidadId:ent.id,titulo:ent.title||'Tarea'});
   else if(c.tbl==='notas'&&ent.tipo==='pendiente')Object.assign(base,{tipo:'tarea',entidadId:ent.id,notaId:ent.id,titulo:_notaTituloCorto(ent)});
@@ -22623,18 +22629,184 @@ function _ojo(tbl,it){
   if(!it||!it.id)return '';
   if(tbl==='notas'&&_notaEsPersonal(it))return ' <span title="Personal: no se comparte" style="font-size:11px;color:#64748b">🔒</span>';
   if(tbl==='economia'&&it.interno)return '';
-  var on=!!it.alPropietario;
+  var on=_ojoVe(it);
   return ' <button onclick="event.stopPropagation();_ojoToggle(\''+tbl+'\',\''+it.id+'\')" title="'+(on?'Lo ve el propietario. Tocá para dejar de compartirlo':'Compartir con el propietario')+'" style="border:1.5px solid '+(on?'#2563eb':'var(--brd)')+';background:'+(on?'#2563eb':'transparent')+';border-radius:9px;padding:0 7px;font-size:12px;line-height:19px;cursor:pointer;vertical-align:middle;white-space:nowrap;'+(on?'box-shadow:0 0 0 2px #bfdbfe':'opacity:.5;filter:grayscale(1)')+'">'+(on?'<span style="filter:brightness(0) invert(1)">👁</span>':'👁')+'</button>'+(on?_vistoOjo(tbl,it):'')+(_esMatTbl(tbl)?_ojoChat(tbl,it):'');
 }
-function _ojoPasa(it){return !S.matSoloOjo||!!(it&&it.alPropietario);}
+function _ojoPasa(it){return !S.matSoloOjo||_ojoVe(it);}
+// ── 👁 en Materiales: por material o por lista, nunca ingreso por ingreso ──
+// · Material: el propietario ve el material con todo su historial, y lo que entre
+//   después aparece solo. Con cómputo la marca vive en el material (alPropietario);
+//   sin cómputo, en cada ingreso de ese nombre (ojoMat = a qué material pertenece).
+// · Lista: ve todo lo que tiene ese grupo, en el estado que esté (ojoLista = el grupo).
+// · alPropietario en un ingreso suelto es la marca de antes (y lo que él mismo mandó):
+//   sigue mostrando solo ese renglón.
+function _ojoVe(it){return !!(it&&(it.alPropietario||it.ojoMat||it.ojoLista));}
+function _ojoGrupo(i){return String((i&&i.grupo)||'').trim().toLowerCase();}
+function _ojoMatCompVe(m){return !!m.alPropietario||(D.matIngresos||[]).some(function(i){return i.materialId===m.id&&_ojoVe(i);});}
+function _ojoMatIdx(){
+  var x={id:{},nom:{}};
+  (D.materiales||[]).forEach(function(m){if(m.deletedAt)return;x.id[m.id]=m;var k=m.projectId+'|'+_normTxt(m.name||'');if(!m.visitaId&&!x.nom[k])x.nom[k]=m.id;});
+  return x;
+}
+// A qué material pertenece: al computado (vinculado o con el mismo nombre) o al nombre
+function _ojoMatClave(i,x){
+  if(i.materialId&&x.id[i.materialId])return 'm:'+i.materialId;
+  var n=_normTxt(i.matNombre||'');if(!n)return '';
+  var id=x.nom[i.projectId+'|'+n];return id?'m:'+id:'n:'+n;
+}
+// Antes de cada guardado: lo nuevo de un material o una lista compartidos hereda la
+// marca, y si cambió el nombre, se fusionó o pasó a computado, la marca lo sigue.
+function _ojoMatRepasar(){
+  var mi=(D.matIngresos||[]).filter(function(i){return i&&!i.deletedAt;});
+  if(!mi.some(function(i){return i.ojoMat||i.ojoLista;})&&!(D.materiales||[]).some(function(m){return m.alPropietario;}))return;
+  var x=_ojoMatIdx(),viva={},gn={},gv={},K=mi.map(function(i){return _ojoMatClave(i,x);}),G=mi.map(_ojoGrupo),h=nw();
+  mi.forEach(function(i,n){var p=i.projectId+'|';viva[p+K[n]]=1;if(G[n]){gn[p+G[n]]=(gn[p+G[n]]||0)+1;if(i.ojoLista&&i.ojoLista!==G[n]){var q=p+G[n]+'|'+i.ojoLista;gv[q]=(gv[q]||0)+1;}}});
+  var mk={},gk={};
+  mi.forEach(function(i,n){
+    var p=i.projectId+'|',k=K[n],g=G[n];
+    if(i.ojoMat&&i.ojoMat!==k){
+      var sigue=!k||(i.ojoMat.indexOf('m:')===0?!!x.id[i.ojoMat.slice(2)]:!!viva[p+i.ojoMat]);
+      // Se movió un solo ingreso y el material sigue existiendo: queda visible ese y nada más
+      if(sigue){delete i.ojoMat;i.alPropietario=true;i.updatedAt=h;}
+      else if(k.indexOf('m:')===0){var m=x.id[k.slice(2)];if(!m.alPropietario){m.alPropietario=true;m.alPropietarioAt=h;m.updatedAt=h;}}
+      else {i.ojoMat=k;i.updatedAt=h;}
+    }
+    if(i.ojoMat===k&&k.indexOf('n:')===0)mk[p+k]=1;
+    if(i.ojoLista&&i.ojoLista!==g){
+      // Lista con el nombre cambiado: la sigue. Si se sacó algo de la lista, deja de verse
+      if(g&&!gn[p+i.ojoLista]&&gv[p+g+'|'+i.ojoLista]===gn[p+g])gk[p+g]=1;
+      delete i.ojoLista;i.updatedAt=h;
+    }
+    if(i.ojoLista)gk[p+g]=1;
+  });
+  mi.forEach(function(i,n){
+    var p=i.projectId+'|',k=K[n],ve=k.indexOf('m:')===0?!!x.id[k.slice(2)].alPropietario:!!mk[p+k];
+    if(ve&&i.ojoMat!==k){i.ojoMat=k;i.updatedAt=h;}else if(!ve&&i.ojoMat){delete i.ojoMat;i.updatedAt=h;}
+    if(G[n]&&gk[p+G[n]]&&!i.ojoLista){i.ojoLista=G[n];i.updatedAt=h;}
+  });
+}
+function _ojoBtn(on,fn,tit){return '<button class="ojo-b'+(on?' on':'')+'" aria-pressed="'+!!on+'" title="'+tit+'" aria-label="'+tit+'" onclick="event.stopPropagation();'+fn+'"><span>👁</span></button>';}
+function _ojoMatB(it,tbl){
+  var on=_ojoVe(it),sl=on&&it.ojoLista&&!it.ojoMat&&!it.alPropietario;
+  return _ojoBtn(on,'_ojoToggle(\''+(tbl||'matIngresos')+'\',\''+it.id+'\')',!on?'Mostrarle al propietario este material y su historial':sl?'El propietario lo ve dentro de la lista':'Lo ve el propietario. Tocá para dejar de mostrarlo');
+}
+function _ojoListaB(key,items){
+  var on=(items||[]).some(function(i){return !!i.ojoLista;});
+  return _ojoBtn(on,'_ojoListaToggle('+_argAttr(key)+')',on?'El propietario ve toda esta lista. Tocá para dejar de mostrarla':'Mostrarle al propietario toda esta lista');
+}
+// Franja en la pantalla de historial de un material
+function _ojoHist(tbl,it){
+  if(!it)return '';
+  var on=!!(tbl==='materiales'?it.alPropietario:it.ojoMat),sl=!on&&_ojoVe(it);
+  return '<button aria-pressed="'+on+'" onclick="_ojoMatDe(\''+tbl+'\',\''+it.id+'\','+(on?0:1)+')" style="width:100%;display:flex;align-items:center;gap:10px;text-align:left;border:1.5px solid '+(on?'#2563eb':'var(--brd)')+';background:'+(on?'#eff6ff':'var(--surface,#fff)')+';border-radius:12px;padding:10px 12px;margin-bottom:12px;min-height:48px;cursor:pointer;font-family:inherit;color:var(--text)"><span class="ojo-b'+(on?' on':'')+'" style="font-size:15px;line-height:26px"><span>👁</span></span>'
+    +'<span style="flex:1;min-width:0"><span class="ts fw7" style="display:block">'+(on?'El propietario ve este material':'Mostrárselo al propietario')+'</span><span class="txxs tc3" style="display:block">'+(on?'Con todo su historial. Lo que entre después le aparece solo.':sl?'Hoy ve solo una parte. Tocá para mostrarle todo el historial.':'Con todo su historial y lo que entre después. Sin precios.')+'</span></span></button>';
+}
+function _ojoMatAviso(on,siOn,siOff){
+  var hay=_propietariosObra(S.proj).length;
+  toast(!on?siOff:hay?siOn:'👁 Marcado. Cargá al propietario en Colaboradores para que lo vea',!on?'var(--text2)':hay?'#2563eb':'var(--orange)',3400);
+}
+// Prende o apaga un material entero
+function _ojoMatDe(tbl,id,on){
+  if(typeof requireWrite==='function'&&!requireWrite())return;
+  var it=(D[tbl]||[]).find(function(y){return y.id===id;});if(!it)return;
+  var x=_ojoMatIdx(),k=tbl==='materiales'?'m:'+id:_ojoMatClave(it,x),h=nw(),enLista='';
+  if(!k){it.alPropietario=!!on;it.alPropietarioAt=on?h:null;it.updatedAt=h;}
+  if(k.indexOf('m:')===0){var m=x.id[k.slice(2)];if(m){m.alPropietario=!!on;m.alPropietarioAt=on?h:null;m.updatedAt=h;}}
+  if(k)(D.matIngresos||[]).forEach(function(i){
+    if(i.projectId!==it.projectId||i.deletedAt||_ojoMatClave(i,x)!==k)return;
+    if(on)i.ojoMat=k;else{delete i.ojoMat;if(i.alPropietario){i.alPropietario=false;i.alPropietarioAt=null;}if(i.ojoLista)enLista=String(i.grupo).trim();}
+    i.updatedAt=h;
+  });
+  sv();render();
+  _ojoMatAviso(on,'👁 El propietario ve este material y todo su historial',enLista?'Ya no ve su historial. Lo sigue viendo en la lista «'+esc(enLista)+'»':'Ya no lo ve el propietario');
+}
+// Prende o apaga una lista entera
+function _ojoListaToggle(key){
+  if(typeof requireWrite==='function'&&!requireWrite())return;
+  var l=(D.matIngresos||[]).filter(function(i){return i.projectId===S.proj&&!i.deletedAt&&_ojoGrupo(i)===key;});if(!key||!l.length)return;
+  var on=!l.some(function(i){return i.ojoLista;}),h=nw(),nom=esc(String(l[0].grupo).trim());
+  l.forEach(function(i){if(on)i.ojoLista=key;else delete i.ojoLista;i.updatedAt=h;});
+  sv();render();
+  _ojoMatAviso(on,'👁 El propietario ve toda la lista «'+nom+'» ('+l.length+')','Ya no ve la lista «'+nom+'»');
+}
+// Lo que ve el propietario de Materiales, ya ordenado: materiales enteros, listas y
+// renglones sueltos. rep = el registro que lleva la charla del material.
+function _ojoMatVista(co){
+  _ojoMatRepasar();
+  var pid=co.projectId,x=_ojoMatIdx(),mats={},orden=[],listas={},lo=[],sueltos=[],hilos={};
+  (D.mensajesColab||[]).forEach(function(m){
+    if(!m.matId||m.colabId!==co.id||m.enPapelera)return;var k=(m.matTbl||'matIngresos')+m.matId,a=hilos[k];
+    if(!a||String(a.updatedAt||a.fechaEnvio||'')<String(m.updatedAt||m.fechaEnvio||''))hilos[k]=m;
+  });
+  var mat=function(k){if(!mats[k]){mats[k]={k:k,m:k.indexOf('m:')===0?x.id[k.slice(2)]:null,items:[]};orden.push(k);}return mats[k];};
+  (D.materiales||[]).forEach(function(m){if(m.projectId===pid&&m.alPropietario&&!m.deletedAt)mat('m:'+m.id);});
+  (D.matIngresos||[]).forEach(function(i){
+    if(i.projectId!==pid||i.deletedAt||!_ojoVe(i))return;
+    if(i.ojoMat)mat(i.ojoMat).items.push(i);
+    if(i.ojoLista){if(!listas[i.ojoLista]){listas[i.ojoLista]={nom:String(i.grupo).trim(),items:[]};lo.push(i.ojoLista);}listas[i.ojoLista].items.push(i);}
+    if(!i.ojoMat&&!i.ojoLista)sueltos.push(i);
+  });
+  var fe=function(i){return String(i.date||i.fecha||'')+i.id;};
+  return {hilos:hilos,sueltos:sueltos,listas:lo.map(function(k){return listas[k];}),mats:orden.map(function(k){
+    var o=mats[k],l=o.items.slice().sort(function(a,b){return fe(a).localeCompare(fe(b));}).map(function(i){return {tbl:'matIngresos',it:i};});
+    if(o.m)l.unshift({tbl:'materiales',it:o.m});
+    var con=l.filter(function(r){return hilos[r.tbl+r.it.id];}).sort(function(a,b){var t=function(r){var m=hilos[r.tbl+r.it.id];return String(m.updatedAt||m.fechaEnvio||'');};return t(b).localeCompare(t(a));});
+    o.rep=con[0]||l.find(function(r){return !_envioDeRef(r.tbl,r.it.id,co.id);})||l[0];
+    return o;
+  })};
+}
+// Nunca viajan precios: se saca todo renglón que tenga un importe
+function _ojoSinPlata(s){return String(s||'').replace(/\s*\[[^\]]*\]\s*$/,'').split('\n').filter(function(l){return !/\$|\bprecio|\bimporte|\bpesos\b|\busd\b/i.test(l);}).join('\n').trim().slice(0,400);}
+function _ojoMatFecha(i){
+  var e=i.estado;return String((e==='a_pedir'?i.fecha:e==='pedido'?i.fechaPedido:e==='comprado'?i.fechaCompra:e==='alquilado'?(i.fechaAlq||i.desde):i.fechaIngreso)||i.fecha||i.date||'').slice(0,10);
+}
+function _ojoMatFilas(co,foto){
+  var v=_ojoMatVista(co),mid=function(tbl,it){var h=v.hilos[tbl+it.id];return h?h.id:_ojoMid(tbl,it.id,co.id);};
+  var fotos=function(x){return (x.photos||[]).filter(function(p){return p&&!p.deletedAt;}).map(foto).filter(Boolean).slice(0,6);};
+  var fila=function(i){
+    var llego=!i.estado||i.estado==='ingresado',pa=[['Pedido',i.fechaPedido],['Comprado',i.fechaCompra]].filter(function(p){return p[1]&&_MO_EST[i.estado||'ingresado']!==p[0];}).map(function(p){return [p[0],String(p[1]).slice(0,10)];});
+    // La foto de un ingreso ligado a Economía es el comprobante, con precios: no va sola
+    var fo=(i.photos||[]).length&&(i.alPropietario||!_ecoDeIngreso(i))?fotos(i):[];
+    var r={f:_ojoMatFecha(i),n:i.matNombre||'',q:i.qty||'',u:i.unit||'',e:llego?_MO_EST.ingresado:(_MO_EST[i.estado]||i.estado),pv:i.proveedor||'',rm:i.remito||'',ob:_ojoSinPlata(i.observations),fo:fo};
+    if(pa.length)r.pa=pa;return r;
+  };
+  var porF=function(a,b){return String(b.f).localeCompare(String(a.f));},out=[];
+  v.mats.forEach(function(o){
+    var h=o.items.map(function(i){var r=fila(i),t=v.hilos['matIngresos'+i.id];delete r.n;if(t&&i!==o.rep.it)r.mid=t.id;return r;}).sort(porF);
+    var ll=o.items.filter(function(i){return !i.estado||i.estado==='ingresado';}),ex=o.items.filter(function(i){return i.estado==='existente';}),b=ll.length?ll:ex.length?ex:o.items,m=o.m,u0=(b[0]||{}).unit;
+    var q=!b.length?'':m&&ll.length&&!b.some(function(i){return _unidadClave(i.unit||m.unit)!==_unidadClave(u0||m.unit);})&&_unidadClave(u0||m.unit)!==_unidadClave(m.unit)?_fmtNum(b.reduce(function(s,i){return s+_qtyEq(m,i);},0))+' '+(m.unit||''):_resumenIngresos(m?b.map(function(i){return i.unit?i:Object.assign({},i,{unit:m.unit});}):b).totales.join(' · ');
+    var r={f:h.length?h[0].f:String((m&&m.date)||'').slice(0,10),n:m?m.name||'':String(o.items[0].matNombre||'').trim(),q:q,u:'',e:ll.length?_MO_EST.ingresado:ex.length?_MO_EST.existente:h.length?h[0].e:(m.computado?'Todavía sin ingresos':'En obra'),pv:'',rm:'',ob:'',fo:m?fotos(m):[],mid:mid(o.rep.tbl,o.rep.it),k:'m',h:h.slice(0,200),nh:h.length};
+    if(!h.length&&m&&m.qty){r.q=m.qty;r.u=m.unit||'';}
+    if(m)r.ob=_ojoSinPlata(String(m.notes||'').replace('Creado desde ingresos sin cómputo',''));
+    out.push(r);
+  });
+  v.listas.forEach(function(l){l.items.forEach(function(i){var r=fila(i);r.g=l.nom;r.mid=mid('matIngresos',i);out.push(r);});});
+  v.sueltos.forEach(function(i){var r=fila(i);r.mid=mid('matIngresos',i);out.push(r);});
+  return out.sort(porF);
+}
 // Franja arriba de Economía, Notas y Materiales: cuántos ve el propietario y filtro «solo esos»
 function _ojoFranja(clave,tbl,lista){
   if(!S.proj||!_propietariosObra(S.proj).length)return '';
-  var n=(lista||[]).filter(function(x){return x&&x.alPropietario&&!(tbl==='economia'&&x.interno);}).length,k=clave+'SoloOjo',on=!!S[k];
-  return '<div style="display:flex;align-items:center;gap:8px;background:#eff6ff;border:1px solid #bfdbfe;border-radius:10px;padding:7px 10px;margin-bottom:10px"><span class="txs" style="flex:1">👁 El propietario ve <b>'+n+'</b> de '+(lista||[]).length+(on?' · <b>mostrando solo esos</b>':'')+'</span><button class="btn btn-s '+(on?'btn-p':'btn-sec')+'" onclick="S.'+k+'=!S.'+k+';saveUIState();render()">'+(on?'Ver todos':'Ver solo esos')+'</button></div>';
+  var n=(lista||[]).filter(function(x){return x&&_ojoVe(x)&&!(tbl==='economia'&&x.interno);}).length,k=clave+'SoloOjo',on=!!S[k],txt='👁 El propietario ve <b>'+n+'</b> de '+(lista||[]).length;
+  if(clave==='mat'){
+    var ms={},ls={};(lista||[]).forEach(function(i){if(!_ojoVe(i))return;if(i.ojoLista)ls[i.ojoLista]=1;if(i.ojoMat)ms[i.ojoMat]=1;else if(i.alPropietario)ms[i.computado!==undefined||i.name!==undefined?'m:'+i.id:'s:'+i.id]=1;});
+    var a=Object.keys(ms).length,b=Object.keys(ls).length;
+    txt=n?'👁 El propietario ve '+[a?'<b>'+a+'</b> material'+(a>1?'es':''):'',b?'<b>'+b+'</b> lista'+(b>1?'s':''):''].filter(Boolean).join(' y '):'👁 El propietario no ve ningún material. Tocá el ojito de una lista o de un material.';
+    if(!n&&!on)return '<div class="txs" style="background:#eff6ff;border:1px solid #bfdbfe;border-radius:10px;padding:7px 10px;margin-bottom:10px">'+txt+'</div>';
+  }
+  return '<div style="display:flex;align-items:center;gap:8px;background:#eff6ff;border:1px solid #bfdbfe;border-radius:10px;padding:7px 10px;margin-bottom:10px"><span class="txs" style="flex:1">'+txt+(on?' · <b>mostrando solo esos</b>':'')+'</span><button class="btn btn-s '+(on?'btn-p':'btn-sec')+'" onclick="S.'+k+'=!S.'+k+';saveUIState();render()">'+(on?'Ver todos':'Ver solo esos')+'</button></div>';
 }
-function _ojoToggle(tbl,id){
+function _ojoToggle(tbl,id,mat){
   var it=(D[tbl]||[]).find(function(x){return x.id===id;});if(!it)return;
+  if(tbl==='materiales'){_ojoMatDe(tbl,id,it.alPropietario?0:1);return;}
+  if(tbl==='matIngresos'){
+    if(it.ojoLista&&!it.ojoMat&&!it.alPropietario&&!mat){
+      var gn=esc(String(it.grupo).trim()),gk=it.ojoLista;
+      _hoja('El propietario lo ve en la lista «'+gn+'»',[{ico:'👁',t:'Mostrarle también todo su historial',d:'Este material completo, y lo que entre después',fn:function(){_ojoMatDe(tbl,id,1);}},{ico:'🚫',t:'Dejar de mostrarle toda la lista «'+gn+'»',fn:function(){_ojoListaToggle(gk);}}]);
+      return;
+    }
+    _ojoMatDe(tbl,id,it.ojoMat||it.alPropietario?0:1);return;
+  }
   if(tbl==='economia'&&it.interno){toast('Es privado 🔒: nunca se comparte con el propietario','var(--red)',3000);return;}
   if(tbl==='notas'&&_notaEsPersonal(it)){toast('Es personal 🔒: nunca se comparte','var(--red)',3000);return;}
   it.alPropietario=!it.alPropietario;it.alPropietarioAt=it.alPropietario?nw():null;it.updatedAt=nw();
@@ -22667,7 +22839,7 @@ function _ojoBase(tbl,ent){
 // Todo lo que este propietario ve con 👁 (respeta los interruptores de «Qué ve»)
 function _ojoItems(co){
   var pid=co.projectId,cfg=_miObraCfg(co),out=[];
-  var de=function(tbl,ok){(D[tbl]||[]).forEach(function(it){if(it.projectId===pid&&it.alPropietario&&!it.deletedAt&&(!ok||ok(it)))out.push({tbl:tbl,it:it});});};
+  var de=function(tbl,ok){(D[tbl]||[]).forEach(function(it){if(it.projectId===pid&&_ojoVe(it)&&!it.deletedAt&&(!ok||ok(it)))out.push({tbl:tbl,it:it});});};
   if(cfg.dinero)de('economia',function(e){return !e.interno;});
   if(cfg.notas)de('notas');
   if(cfg.materiales){de('matIngresos');de('materiales');}
@@ -22677,7 +22849,9 @@ function _ojoItems(co){
 // el propietario pueda escribir el primer mensaje desde su link
 function _ojoVirtuales(co){
   var ids={};(D.mensajesColab||[]).forEach(function(m){ids[m.id]=1;});
-  return _ojoItems(co).filter(function(x){return !_ojoHilo(x.tbl,x.it,co.id)&&!ids[_ojoMid(x.tbl,x.it.id,co.id)]&&!_envioDeRef(x.tbl,x.it.id,co.id);}).map(function(x){
+  // Un material compartido entero es un solo tema, no uno por ingreso
+  var sel=null;if(_miObraCfg(co).materiales){sel={};var v=_ojoMatVista(co);v.mats.forEach(function(o){sel[o.rep.tbl+o.rep.it.id]=1;});v.listas.concat([{items:v.sueltos}]).forEach(function(l){l.items.forEach(function(i){sel['matIngresos'+i.id]=1;});});}
+  return _ojoItems(co).filter(function(x){return (!sel||!_esMatTbl(x.tbl)||sel[x.tbl+x.it.id])&&!_ojoHilo(x.tbl,x.it,co.id)&&!ids[_ojoMid(x.tbl,x.it.id,co.id)]&&!_envioDeRef(x.tbl,x.it.id,co.id);}).map(function(x){
     return Object.assign({id:_ojoMid(x.tbl,x.it.id,co.id),ojo:true,tipo:'nota',entidadId:null,estadoColab:'nuevo',chat:[],fechaEnvio:String(x.it.fecha||x.it.date||'')},_ojoBase(x.tbl,x.it),x.tbl==='notas'?{_tp:x.it.tipo||''}:{});
   });
 }
@@ -22846,12 +23020,7 @@ function _miObraArmar(co){
     }).sort(porFecha);
   }
   if(cfg.materiales){
-    var fotosDe=function(m){return (m.photos||[]).filter(function(x){return x&&!x.deletedAt;}).map(foto).filter(Boolean).slice(0,6);};
-    r.mats=(D.matIngresos||[]).filter(function(m){return m.projectId===pid&&m.alPropietario&&!m.deletedAt;}).map(function(m){
-      return {f:dia(m),n:m.matNombre||'',q:m.qty||'',u:m.unit||'',e:_MO_EST[m.estado]||m.estado||'',pv:m.proveedor||'',rm:m.remito||'',ob:String(m.observations||'').replace(/\s*\[[^\]]*\]\s*$/,'').slice(0,400),fo:fotosDe(m),mid:_ojoMidDe('matIngresos',m,co.id)};
-    }).concat((D.materiales||[]).filter(function(m){return m.projectId===pid&&m.alPropietario&&!m.deletedAt;}).map(function(m){
-      return {f:String(m.date||'').slice(0,10),n:m.name||'',q:m.qty||'',u:m.unit||'',e:'En obra',pv:'',rm:'',ob:String(m.notes||'').replace(/\s*\[[^\]]*\]\s*$/,'').slice(0,400),fo:fotosDe(m),mid:_ojoMidDe('materiales',m,co.id)};
-    })).sort(porFecha);
+    r.mats=_ojoMatFilas(co,foto);
   }
   // Estado de lo que mandó él: a aceptado · r no se cargó · p esperando
   r.env={};
@@ -22865,7 +23034,7 @@ function _miObraArmar(co){
   var fl=[];
   (r.notas||[]).forEach(function(n){(n.fo||[]).forEach(function(x){fl.push({u:x.u,c:x.c||n.ti||'',f:n.f,o:'e'});});});
   ((r.dinero&&r.dinero.movs)||[]).forEach(function(m){(m.fo||[]).forEach(function(x){fl.push({u:x.u,c:x.c||m.c,f:m.f,o:'e'});});});
-  (r.mats||[]).forEach(function(m){(m.fo||[]).forEach(function(x){fl.push({u:x.u,c:x.c||m.n,f:m.f,o:'e'});});});
+  (r.mats||[]).forEach(function(m){[m].concat(m.h||[]).forEach(function(z){(z.fo||[]).forEach(function(x){fl.push({u:x.u,c:x.c||m.n,f:z.f,o:'e'});});});});
   (D.carpetas||[]).forEach(function(cp){if(cp.projectId!==pid||cp.colabId!==co.id)return;(cp.archivos||[]).forEach(function(a){
     if(a.aceptado&&a.urlPub&&!a.deletedAt)fl.push({u:a.urlPub,c:a.descripcion||'',f:String(a.fechaFoto||a.fecha||'').slice(0,10),o:'p'});});});
   var visto={};r.fotos=fl.filter(function(x){if(visto[x.u])return false;visto[x.u]=1;return true;}).sort(porFecha).slice(0,80);
@@ -22873,8 +23042,12 @@ function _miObraArmar(co){
   var ult=[];
   (r.notas||[]).forEach(function(n){ult.push({k:'n',f:n.f,t:n.ti||String(n.tx).split('\n')[0].slice(0,70)});});
   ((r.dinero&&r.dinero.movs)||[]).forEach(function(m){ult.push({k:'d',f:m.f,t:(m.t==='i'?'Pago recibido':'Gasto')+(m.c?': '+m.c:'')});});
-  (r.mats||[]).forEach(function(m){ult.push({k:'m',f:m.f,t:m.n+' · '+m.e});});
-  r.ultimo=ult.sort(porFecha).slice(0,5);
+  var ulG={};
+  (r.mats||[]).forEach(function(m){
+    if(m.g){var g=ulG[m.g];if(!g){g=ulG[m.g]={k:'m',f:m.f,n:0};ult.push(g);}g.n++;g.t='Lista '+m.g+' · '+g.n+' material'+(g.n>1?'es':'');return;}
+    ult.push({k:'m',f:m.f,t:m.n+' · '+(m.h&&m.h.length?[m.h[0].e,((m.h[0].q||'')+' '+(m.h[0].q?m.h[0].u:'')).trim()].filter(Boolean).join(' '):m.e)});
+  });
+  ult.forEach(function(u){delete u.n;});r.ultimo=ult.sort(porFecha).slice(0,5);
   return r;
 }
 function _miObraVacio(r){return r.avance==null&&!(r.etapas||[]).length&&!((r.dinero||{}).movs||[]).length&&!(r.notas||[]).length&&!(r.mats||[]).length&&!(r.fotos||[]).length;}
