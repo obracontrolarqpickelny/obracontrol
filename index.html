@@ -244,6 +244,8 @@ a{color:var(--blue);text-decoration:none}
 .mail-w{position:relative;overflow:hidden;border-bottom:1px solid var(--gray-ll)}
 .mail-f{position:relative;display:flex;gap:10px;padding:11px 10px 11px 7px;border-left:5px solid transparent;background:var(--white);cursor:pointer;touch-action:pan-y}
 .mail-f.nl{background:#fef2f2;border-left-color:#dc2626}.mail-f.sel{background:#e6f7f5;border-left-color:#0d9488}
+.mail-av{position:relative;flex:none;align-self:flex-start}.mail-emo{position:absolute;right:-6px;bottom:-6px;width:21px;height:21px;box-sizing:border-box;border-radius:50%;background:#fff;border:1px solid var(--brd);display:flex;align-items:center;justify-content:center;font-style:normal;font-size:11.5px;line-height:1}
+.mail-g{flex:none;font-size:12px;opacity:.75}
 .mail-x{flex:1;min-width:0}.mail-l{display:flex;align-items:center;gap:8px}.mail-l+.mail-l{margin-top:3px}
 .mail-t,.mail-p{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .mail-t{font-size:14.5px;font-weight:600}.nl .mail-t{font-weight:850}.mail-p{font-size:13px;color:var(--text2)}.nl .mail-p{color:var(--text);font-weight:600}
@@ -20378,6 +20380,16 @@ function renderBandejaBody(){
 var _MAIL_DESDE='2026-12-30T12:00:00.000Z';
 var _MAIL_TIPO={'Económico':'Economía','Materiales':'Material','Archivos':'Fotos','Tarea':'Tarea','Checklist':'Checklist','Informe':'Informe'};
 var _MAIL_COL={'Nota':['#fef3c7','#92400e'],'Tarea':['#ffedd5','#9a3412'],'Economía':['#cffafe','#155e75'],'Material':['#ede9fe','#5b21b6'],'Fotos':['#e2e8f0','#334155'],'Checklist':['#fce7f3','#9d174d'],'Informe':['#dbeafe','#1e40af']};
+// El tema, de un vistazo: el emoji va como sticker sobre la persona
+var _MAIL_EMO={'Nota':'📝','Tarea':'📋','Economía':'💰','Material':'📦','Fotos':'📷','Checklist':'✅','Informe':'📄'};
+function _mailEmo(t){return '<i class="mail-emo" title="'+esc(t)+'">'+(_MAIL_EMO[t]||'💬')+'</i>';}
+// ¿Tiene fotos o archivos? (el ganchito del mail)
+function _mailAdj(r){
+  var hay=function(x){return !!x&&(!!x.foto||['fotos','archivos','photos','_fotos','_archivos'].some(function(k){return Array.isArray(x[k])&&x[k].length>0;}));};
+  var m=r.e&&r.e.m;
+  if(r.k==='arch'||(r.f&&r.f.mode==='carpeta')||hay(m)||(m&&(m.chat||[]).some(hay))||(r.it&&hay(r.it.x)))return true;
+  return !!r.f&&(hay(r.f.checklist)||['comentarios','movimientos','tareas','materialesExistentes','materialesPedidos','materialesIngresados'].some(function(k){return (r.f[k]||[]).some(hay);}));
+}
 function _mailEtiq(t){var c=_MAIL_COL[t]||_MAIL_COL.Nota;return '<span class="mail-e" style="background:'+c[0]+';color:'+c[1]+'">'+esc(t)+'</span>';}
 // De qué se trata: por el aviso (m), por lo que mandó (pi) o por dónde se abrió
 function _mailTipo(m,pi,tbl,ent){
@@ -20473,7 +20485,7 @@ function _mailFila(r,busca){
     +'<div class="mail-f'+(r.nuevo?' nl':'')+(sel?' sel':'')+'" role="button" tabindex="0" onkeydown="if(event.key===\'Enter\'&&event.target===this)this.click()" onclick="if(!_swBloq())_mailAbrir(\''+_jsQ(r.id)+'\',function(){'+esc(r.abrir)+'})"'
     +(vivo?' oncontextmenu="event.preventDefault();_temaMenu('+a+',\''+r.co.id+'\')"':'')
     +(desl?' ontouchstart="_swS(event,this)" ontouchmove="_swM(event,this)" ontouchend="_swE(event,this,'+a+')"':'')+'>'
-    +_avatar(r.co.name,_colabColor(r.co.id),36)+'<div class="mail-x"><div class="mail-l"><span class="mail-t">'+esc(String(r.tit||'').replace(/^(📋|📝|💬|💰|📦)\s*/,''))+'</span><span class="mail-q">'+(r.carp==='listos'?'':esc(_bdjCuando(r.t)))+'</span></div>'
+    +'<div class="mail-av">'+_avatar(r.co.name,_colabColor(r.co.id),36)+_mailEmo(r.tipo)+'</div><div class="mail-x"><div class="mail-l"><span class="mail-t">'+esc(String(r.tit||'').replace(/^(📋|📝|💬|💰|📦)\s*/,''))+'</span>'+(_mailAdj(r)?'<span class="mail-g" title="Tiene fotos o archivos">📎</span>':'')+'<span class="mail-q">'+(r.carp==='listos'?'':esc(_bdjCuando(r.t)))+'</span></div>'
     +'<div class="mail-l"><span class="mail-p">'+p+'</span>'+(busca&&r.carp!=='entrada'?'<span class="mail-e" style="background:var(--gray-ll);color:var(--text2)">'+_MAIL_CARP[r.carp]+'</span>':'')+_mailEtiq(r.tipo)+'</div>'+av+'</div></div></div>';
 }
 function _mailAbrir(id,fn){
