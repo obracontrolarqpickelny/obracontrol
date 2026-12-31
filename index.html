@@ -163,7 +163,7 @@ a{color:var(--blue);text-decoration:none}
 /* Tarjeta de «Por pedir» y «En camino»: en qué anda, qué es, el recorrido y un
    botón con lo que sigue. Al tocarla se abre todo lo demás. */
 .mat-c{background:#fff;border:1px solid var(--brd);border-left:4px solid var(--b);border-radius:12px;padding:8px 10px;margin-bottom:8px;cursor:pointer;-webkit-tap-highlight-color:transparent}
-.mat-c.ya{background:#f0fdf4}
+.mat-c.ya{background:#dcfce7;pointer-events:none;opacity:0;transform:translateX(28px);transition:opacity .22s ease .2s,transform .22s ease .2s}
 .mat-ct{display:flex;align-items:center;gap:6px;min-height:20px;font-size:12px;font-weight:750;color:var(--s)}
 .mat-ct>span:first-child{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .mat-cn{font-size:15px;font-weight:700;line-height:1.25;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
@@ -347,6 +347,34 @@ a{color:var(--blue);text-decoration:none}
 .eco-2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 .eco-2>button{min-width:0;min-height:44px;padding:6px 8px;display:flex;align-items:center;justify-content:center;gap:6px;border:1px solid var(--brd);border-radius:10px;background:#fff;color:var(--text2);font-size:14px;font-weight:650;font-family:inherit;white-space:nowrap;cursor:pointer}
 .eco-2>button[aria-expanded="true"]{background:#e0f2fe;border-color:#7dd3fc;color:#075985}
+/* Saldo, con lo que se carga más seguido */
+.eco-s{--c:#0e7490;background:var(--c);color:#fff;border-radius:16px;padding:13px 14px;margin-bottom:10px}.eco-s.neg{--c:#b91c1c}
+.eco-s .t{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:12.5px;font-weight:700}
+.eco-s .t button{border:none;background:none;color:#fff;font:inherit;text-decoration:underline;cursor:pointer;padding:6px 0 6px 4px}
+.eco-s .n{font-size:28px;font-weight:850;line-height:1.15;margin-top:1px;overflow-wrap:anywhere}
+.eco-s .es{display:flex;flex-wrap:wrap;gap:2px 14px;font-size:13px;font-weight:700;margin-top:3px}
+.eco-s .x{font-size:12px;font-weight:600;margin-top:3px}
+.eco-s .bs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:11px}
+.eco-s .bs button{min-width:0;height:38px;border:none;border-radius:10px;background:#fff;color:var(--c);font-size:14px;font-weight:750;font-family:inherit;cursor:pointer;white-space:nowrap;padding:0 4px}
+/* Movimientos: un renglón cada uno, por día */
+.eco-d{font-size:12px;font-weight:800;letter-spacing:.03em;color:var(--text2);text-transform:uppercase;margin:14px 2px 6px}
+.eco-l{background:#fff;border:1px solid var(--brd);border-radius:14px;overflow:hidden}
+.eco-m{display:flex;gap:10px;align-items:flex-start;padding:10px 11px;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.eco-m+.eco-m{border-top:1px solid var(--gray-ll)}
+.eco-m.nl{background:#ecfdf5}.eco-m.res{box-shadow:inset 0 0 0 2px var(--cyan)}
+.eco-m>em{flex:none;width:34px;height:34px;border-radius:50%;background:#f1f5f9;display:flex;align-items:center;justify-content:center;font-style:normal;font-size:16px;font-weight:800}
+.eco-m>em.in{background:#dcfce7;color:#15803d}
+.eco-m>div{flex:1;min-width:0}
+.eco-m>div>b{display:block;font-size:14px;font-weight:650;line-height:1.3;overflow-wrap:anywhere}
+.eco-m>div>small{display:block;font-size:12px;color:var(--text3);line-height:1.35;margin-top:1px;overflow-wrap:anywhere}
+.eco-m>span{flex:none;display:flex;flex-direction:column;align-items:flex-end;gap:5px}
+.eco-m>span>strong{font-size:14.5px;font-weight:750;white-space:nowrap}
+.eco-m>span>div{display:flex;align-items:center;gap:6px}
+.eco-tg{position:relative;border:1px solid var(--d);background:var(--b);color:var(--c);border-radius:10px;height:22px;padding:0 8px;font-size:11px;font-weight:750;font-family:inherit;white-space:nowrap;cursor:pointer}
+.eco-tg::after{content:"";position:absolute;inset:-7px -2px}
+.eco-2>button{flex-wrap:wrap;row-gap:0}.eco-2>button>small{flex:0 0 100%;font-size:11.5px;font-weight:600;color:var(--text3);overflow:hidden;text-overflow:ellipsis;line-height:1.3}
+@media (max-width:349px){.eco-2>button>i{display:none}}
+.eco-2>button>small.d{color:#c2410c}.eco-2>button>small.f{color:#1d4ed8}
 .eco-2>button>i{font-style:normal;font-size:10px;opacity:.7}
 .eco-2>button>b{min-width:20px;height:20px;padding:0 5px;border-radius:10px;background:#dc2626;color:#fff;font-size:11.5px;font-weight:800;display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box}
 .mat-listas>button{flex:1 1 auto;min-width:0;border:none;border-bottom:3px solid transparent;margin-bottom:-1px;padding:0 3px;min-height:42px;font-size:13.5px;font-weight:650;font-family:inherit;cursor:pointer;white-space:nowrap;background:transparent;color:var(--text3)}
@@ -4829,35 +4857,41 @@ function toggleMatGrupo(estado,key){
   renderMatItems();
 }
 // ── Fila de «A pedir», «Pedidos» y «Comprados» (sueltos o dentro de un grupo) ──
-// Lo que llegó se tilda ahí mismo. Lo tildado queda a la vista, en su lugar, hasta
-// salir de Materiales: así se tildan varios seguidos sin que la lista se corra
-// bajo el dedo, y un toque de más se deshace con otro.
-window._matTild=null;
-function _matTildado(id){return (window._matTild&&window._matTild[id])||null;}
-function _matEnLista(i,est){var t=_matTildado(i.id);return t?t.est===est:i.estado===est;}
-var _MAT_TILD_K=['estado','fecha','fechaIngreso','fechaPedido','fechaCompra','qty','remito','observations'];
+// Lo que llegó se tilda, y pasa solo a «En obra»: con el material del cómputo si
+// está computado, o a «Ingresados sin cómputo». El aviso de abajo permite deshacer.
+var _MAT_TILD_K=['estado','fecha','fechaIngreso','fechaPedido','fechaCompra','qty','remito','observations','materialId','unitEsNueva'];
+// Si se cargó escribiendo el nombre y coincide justo con uno del cómputo (y con su
+// unidad), se suma a ese. Con otra unidad no: las cantidades quedarían mal.
+function _matVincularComputo(i){
+  if(i.esServicio)return null;
+  var ms=(D.materiales||[]).filter(function(m){return m.projectId===i.projectId&&!m.visitaId;});
+  var m=i.materialId&&ms.find(function(x){return x.id===i.materialId;});if(m)return m;
+  m=ms.find(function(x){return _normTxt(x.name)===_normTxt(i.matNombre);});if(!m)return null;
+  var u=_matUnitAt(m,i.fecha);if(_normTxt(i.unit||'u')!==_normTxt(u.unit))return null;
+  i.materialId=m.id;i.unitEsNueva=u.nueva;return m;
+}
 // Pasa a ingresado con la fecha de hoy, sin perder cuándo se pidió o se compró
 function _matMarcarIngresado(i){
   var f=i.fecha||String(i.date||'').slice(0,10);
   if(i.estado==='pedido'&&!i.fechaPedido)i.fechaPedido=f;
   if(i.estado==='comprado'&&!i.fechaCompra)i.fechaCompra=f;
   i.estado='ingresado';i.fecha=td();i.fechaIngreso=td();i.updatedAt=nw();
+  return _matVincularComputo(i);
 }
 function matTildar(id){
   if(typeof requireWrite==='function'&&!requireWrite())return;
-  var i=(D.matIngresos||[]).find(function(x){return x.id===id;});if(!i)return;
-  var t=_matTildado(id);
-  if(t){
-    _MAT_TILD_K.forEach(function(k){if(t.antes[k]===undefined)delete i[k];else i[k]=t.antes[k];});
-    i.updatedAt=nw();delete window._matTild[id];
-    audit('matIngresos','ingreso_deshecho',i.matNombre||'');
-  }else{
-    var antes={};_MAT_TILD_K.forEach(function(k){antes[k]=i[k];});
-    window._matTild=window._matTild||{};window._matTild[id]={est:i.estado,antes:antes};
-    _matMarcarIngresado(i);
-    audit('matIngresos','confirmar',i.matNombre||'');
-  }
-  sv();renderMatItems();
+  var i=(D.matIngresos||[]).find(function(x){return x.id===id;});if(!i||(i.estado!=='pedido'&&i.estado!=='comprado'))return;
+  var antes={};_MAT_TILD_K.forEach(function(k){antes[k]=i[k];});
+  var m=_matMarcarIngresado(i),nom=i.matNombre||(m&&m.name)||'Material';
+  audit('matIngresos','confirmar',nom);sv();
+  // Se ve el tilde un instante y la tarjeta se va
+  var c=document.getElementById('mat_c_'+id),b=c&&c.querySelector('.mat-paso.si');
+  if(c){c.classList.add('ya');if(b)b.textContent='✓ En obra';}
+  setTimeout(function(){if(S.mod==='materiales')renderMatItems();},c?450:0);
+  _toastDeshacer('✓ '+nom+': pasó a «En obra», '+(m?'sumado al cómputo':'sin cómputo'),function(){
+    _MAT_TILD_K.forEach(function(k){if(antes[k]===undefined)delete i[k];else i[k]=antes[k];});
+    i.updatedAt=nw();audit('matIngresos','ingreso_deshecho',nom);sv();if(S.mod==='materiales')renderMatItems();
+  },{t:'Cambiar cantidad',fn:function(){confirmarPedido(id);}});
 }
 // La fila de todas las listas de Materiales. o: nom, tag, ref (👁 y Conversar),
 // dat (renglón gris), ext (vínculos, a continuación), not (📝, enviado, quién contestó), acc (estados), ico, ya, abre
@@ -4885,7 +4919,6 @@ function _matCargo(p){return p.sourceType==='formulario'&&p.cargadoPor?'<span st
 function _matDia(f){return fmts(f).replace('-',' ').replace('.','');}
 // En qué anda: el renglón de arriba de la tarjeta. t: texto, s: color del texto, b: borde
 function _matSituacion(p,est){
-  if(_matTildado(p.id))return {t:'Ingresó '+(p.fecha===td()?'hoy':'el '+_matDia(p.fecha)),s:'#15803d',b:'#16a34a'};
   var n=String(p.fechaNecesaria||'').slice(0,10),h=td();
   if(n){
     var dd=Math.round((_parseLocal(n)-_parseLocal(h))/864e5);
@@ -4898,22 +4931,21 @@ function _matSituacion(p,est){
 }
 function _matTarde(p,est){return !!_matSituacion(p,est).tarde;}
 function _matFila(p,est){
-  var t=_matTildado(p.id),srv=!!p.esServicio,mn=p.materialId?(D.materiales||[]).find(function(m){return m.id===p.materialId;}):null;
+  var srv=!!p.esServicio,mn=p.materialId?(D.materiales||[]).find(function(m){return m.id===p.materialId;}):null;
   var q="('"+p.id+"')",si=_matSituacion(p,est),ind=_matRef(p).ind,ojo=p.alPropietario?_ojo('matIngresos',p):'',pie='';
   if(ojo)ojo=ojo.slice(0,ojo.indexOf('</button>')+9);
   var f=est==='comprado'?(p.fechaCompra||p.fecha):(p.fechaPedido||p.fecha);
-  var dat=[p.qty?p.qty+' '+esc(p.unit||''):'',p.proveedor?esc(p.proveedor):'',!t&&f&&!si.f&&est!=='a_pedir'?(est==='comprado'?'comprado ':'pedido ')+_matDia(f):'',mn&&mn.name!==p.matNombre?'<span style="color:var(--purple)">&#x1F4E6; '+esc(mn.name)+'</span>':'',t?'':_matCargo(p),t?'':_matVisita(p.visitaId)].filter(Boolean).join(' · ');
+  var dat=[p.qty?p.qty+' '+esc(p.unit||''):'',p.proveedor?esc(p.proveedor):'',f&&!si.f&&est!=='a_pedir'?(est==='comprado'?'comprado ':'pedido ')+_matDia(f):'',mn&&mn.name!==p.matNombre?'<span style="color:var(--purple)">&#x1F4E6; '+esc(mn.name)+'</span>':'',_matCargo(p),_matVisita(p.visitaId)].filter(Boolean).join(' · ');
   // El recorrido: hasta dónde llegó. En «Por pedir» todavía no arrancó
-  var n=t?3:est==='comprado'?2:1,tr='';
+  var n=est==='comprado'?2:1,tr='';
   if(est!=='a_pedir')['Pedido',srv?'Alquilado':'Comprado','En obra'].forEach(function(x,i){var h=i<n?' class="h"':'';tr+=(i?'<s'+h+'></s>':'')+'<i'+h+'></i><span'+h+'>'+x+'</span>';});
   // Un botón lleno con lo que sigue; al lado, el otro paso posible
   var paso=function(txt,col,fn,tit,lleno){return _matPaso(txt,col,fn,tit).replace('mat-paso"','mat-paso'+(lleno?' si':'')+'"');};
-  if(t)pie='<button class="mat-ya on" style="--c:#16a34a" aria-pressed="true" title="Tocá para deshacer" onclick="matTildar'+q+'">✓ Llegó</button><button class="link-tag" style="font-size:12px;padding:0 4px" onclick="confirmarPedido'+q+'">Cambiar cantidad o fecha</button>';
-  else if(est==='a_pedir')pie=paso('✓ Ya lo pedí','#7c3aed','pasarAPedido'+q,'Pasa a «En camino»',1);
+  if(est==='a_pedir')pie=paso('✓ Ya lo pedí','#7c3aed','pasarAPedido'+q,'Pasa a «En camino»',1);
   else if(srv)pie=paso('✓ Ya se alquiló','#7c3aed','matAlquilar'+q,'Ya está alquilado o contratado: poner la fecha',1);
   else pie=paso('✓ Ya llegó','#16a34a','matTildar'+q,'Ya está en la obra',1)+(est==='pedido'?paso('Comprado','#0f766e','pasarAComprado'+q,'Ya se compró, todavía no llegó a la obra'):'');
-  if(!t)pie+='<div class="der">'+_ojoChat('matIngresos',p).replace(/<span class="chat-ind"[\s\S]*$/,'').replace(/ · (\d+) nuevos?<\/button>/,' · $1</button>').replace('💬 Conversar','💬<span class="cv"> Conversar</span>')+'<button class="mas" title="Editar y más opciones" aria-label="Editar y más opciones" onclick="_matMasOpc(\''+p.id+'\',\''+est+'\')">⋯</button></div>';
-  return '<div class="mat-c'+(t?' ya':'')+'" style="--b:'+si.b+';--s:'+si.s+'"'+(t?'':' onclick="_matMasOpc(\''+p.id+'\',\''+est+'\')"')+'>'
+  pie+='<div class="der">'+_ojoChat('matIngresos',p).replace(/<span class="chat-ind"[\s\S]*$/,'').replace(/ · (\d+) nuevos?<\/button>/,' · $1</button>').replace('💬 Conversar','💬<span class="cv"> Conversar</span>')+'<button class="mas" title="Editar y más opciones" aria-label="Editar y más opciones" onclick="_matMasOpc(\''+p.id+'\',\''+est+'\')">⋯</button></div>';
+  return '<div class="mat-c" id="mat_c_'+p.id+'" style="--b:'+si.b+';--s:'+si.s+'" onclick="_matMasOpc(\''+p.id+'\',\''+est+'\')">'
     +'<div class="mat-ct"><span>'+(p.alerta?'🚨 ':'')+si.t+'</span>'+(srv?'<span class="mat-serv">🛠️ Servicio</span>':'')+ojo+ind+_notaBadge('matIngresos',p.id,'observations')+_envioColabBadge(p.id)+'</div>'
     +'<div class="mat-cn">'+esc(p.matNombre||(mn&&mn.name)||'Sin nombre')+'</div>'
     +(dat?'<div class="mat-cd">'+dat+'</div>':'')
@@ -4954,10 +4986,10 @@ function _matBarra(k,txt){
 // grupos siguen igual; lo suelto queda en «Sin agrupar» si hay grupos.
 function _matSecc(k,items,conTit){
   if(!items.length)return '';
-  var est=function(p){var t=_matTildado(p.id);return t?t.est:p.estado;},fn=function(p){return String(p.fechaNecesaria||'9999').slice(0,10);};
+  var est=function(p){return p.estado;},fn=function(p){return String(p.fechaNecesaria||'9999').slice(0,10);};
   items=items.map(function(p,i){return [p,i];}).sort(function(a,b){var x=fn(a[0]),y=fn(b[0]);return x<y?-1:x>y?1:a[1]-b[1];}).map(function(x){return x[0];});
   var tarde=items.filter(function(p){return _matTarde(p,est(p));}).length,h='';
-  if(conTit)h+='<div class="mat-barra"><span>'+conTit+' ('+items.filter(function(p){return !_matTildado(p.id);}).length+')</span></div>';
+  if(conTit)h+='<div class="mat-barra"><span>'+conTit+' ('+items.length+')</span></div>';
   else h+=_matBarra(k,tarde?'<b>'+tarde+' atrasado'+(tarde>1?'s':'')+'</b>':k==='pedir'?'Lo que falta pedir':'Falta que llegue');
   var es=k==='pedir'?['a_pedir']:['pedido','comprado'],gs=es.map(function(e){return _buildMatGroups(items.filter(function(p){return est(p)===e;}));}),hayG=false,bl=[];
   var hayT=function(l){return l.some(function(p){return _matTarde(p,est(p));})?0:1;};
@@ -4972,7 +5004,7 @@ function _matSecc(k,items,conTit){
   return h+[0,1].map(function(t){return bl.filter(function(b){return b[0]===t;}).map(function(b){return b[1];}).join('');}).join('');
 }
 function _matGrupoTit(tit,items,k,key,ab,est){
-  var n=items.filter(function(p){return !_matTildado(p.id);}).length,tarde=items.filter(function(p){return _matTarde(p,est(p));}).length;
+  var n=items.length,tarde=items.filter(function(p){return _matTarde(p,est(p));}).length;
   return '<div class="mat-g"><button class="mat-gh" aria-expanded="'+ab+'" onclick="toggleMatGrupo('+_argAttr(k)+','+_argAttr(key)+')"><span>'+tit+' ('+n+')</span>'+(tarde?'<b>'+tarde+' atrasado'+(tarde>1?'s':'')+'</b>':'')+'<i style="font-style:normal;font-size:10px">'+(ab?'▼':'▶')+'</i></button>';
 }
 // Material o servicio: se elige al cargar y al editar
@@ -5017,7 +5049,7 @@ function _matPasarAlq(p,al,de){
   audit('matIngresos','alquilado',p.matNombre||'');
 }
 function _renderMatGroupCard(key,group,estado,sufijo){
-  var pend=group.items.filter(function(p){return !_matTildado(p.id);}),nServ=pend.filter(function(p){return p.esServicio;}).length;
+  var pend=group.items,nServ=pend.filter(function(p){return p.esServicio;}).length;
   var collapsed=!!(S.matGrupoCollapsed&&S.matGrupoCollapsed[estado+'|'+key]);
   var h=_matGrupoTit('🏗️ '+esc(group.label)+(sufijo||''),group.items,estado,key,!collapsed,function(){return estado;});
   if(!collapsed){
@@ -5711,7 +5743,7 @@ function resolverAlerta(tbl,id){
   else if(tbl==='matIngresos'&&it.estado==='a_pedir'){it.estado='pedido';it.fechaPedido=it.fechaPedido||td();}
   else if(tbl==='matIngresos'&&(it.estado==='pedido'||it.estado==='comprado')){
     if(it.esServicio){if(confirm('¿«'+_matPrevioNombre(it)+'» ya está alquilado y en la obra?\n\nAceptar: queda en Servicios y alquileres desde hoy.\nCancelar: solo se quita la alerta.'))_matPasarAlq(it,td(),td());}
-    else if(confirm('¿«'+_matPrevioNombre(it)+'» ya ingresó a la obra?\n\nAceptar: queda como Ingresado hoy.\nCancelar: solo se quita la alerta.')){it.estado='ingresado';it.fechaIngreso=td();}
+    else if(confirm('¿«'+_matPrevioNombre(it)+'» ya ingresó a la obra?\n\nAceptar: queda como Ingresado hoy.\nCancelar: solo se quita la alerta.'))_matMarcarIngresado(it);
   }
   else if(tbl==='notas'){it.hecha=true;_notaPropagarHecha(it,true);}
   it.alerta=false;it.alertaAt=null;delete it.alertaEstado;delete it.alertaManual;it.updatedAt=nw();
@@ -6178,7 +6210,7 @@ function renderModule(mod,p){
   }
 }
 function _errorPantalla(e){return '<div class="card tac" style="margin-top:12px"><div class="ts" style="font-weight:800;margin-bottom:6px">Esta pantalla no se pudo mostrar</div><div class="txxs tc3" style="margin-bottom:10px">'+esc(String(e&&e.message||e).slice(0,160))+'</div><button class="btn btn-p btn-s" onclick="render()">Reintentar</button></div>';}
-function _renderModuloImpl(mod,p){const mc=$('mc');if(!mc)return;if(mod!=='materiales'){window._matTild=null;S.matLista='';}if(S.visitaDetail){var _vck=(D.visitas||[]).find(function(x){return x.id===S.visitaDetail;});if(!_vck||_vck.projectId!==S.proj){S.visitaDetail=null;}else{rVisitaDetail(mc,S.visitaDetail);return;}}if(S.matDetail){rMatDetail(mc,S.matDetail);return;}if(S.matSinCompDetail){if(mod==='materiales'){rSinCompDetail(mc,S.matSinCompDetail);return;}S.matSinCompDetail=null;}switch(mod){case 'dashboard':rDash(mc,p);break;case 'visitas':rVisitas(mc);break;case 'notas':rNotas(mc);break;case 'fotos':rFotos(mc,p);break;case 'tareas':rTareas(mc);break;case 'materiales':rMat(mc);break;case 'alertas':rAlertas(mc);break;case 'checklist':rChecklist(mc);break;case 'documentos':rDocs(mc);break;case 'comentarios':rComentarios(mc);break;case 'informes':rInformes(mc,p);break;case 'colaboradores':rColaboradores(mc,p);break;case 'bandeja':rBandeja(mc,p);break;case 'economia':rEconomia(mc,p);break;case 'config':rConfig(mc,p);break;}if(S.searchOpen)setTimeout(()=>{const si=$('searchInput');if(si)si.focus();},100);}
+function _renderModuloImpl(mod,p){const mc=$('mc');if(!mc)return;if(mod!=='materiales')S.matLista='';if(S.visitaDetail){var _vck=(D.visitas||[]).find(function(x){return x.id===S.visitaDetail;});if(!_vck||_vck.projectId!==S.proj){S.visitaDetail=null;}else{rVisitaDetail(mc,S.visitaDetail);return;}}if(S.matDetail){rMatDetail(mc,S.matDetail);return;}if(S.matSinCompDetail){if(mod==='materiales'){rSinCompDetail(mc,S.matSinCompDetail);return;}S.matSinCompDetail=null;}switch(mod){case 'dashboard':rDash(mc,p);break;case 'visitas':rVisitas(mc);break;case 'notas':rNotas(mc);break;case 'fotos':rFotos(mc,p);break;case 'tareas':rTareas(mc);break;case 'materiales':rMat(mc);break;case 'alertas':rAlertas(mc);break;case 'checklist':rChecklist(mc);break;case 'documentos':rDocs(mc);break;case 'comentarios':rComentarios(mc);break;case 'informes':rInformes(mc,p);break;case 'colaboradores':rColaboradores(mc,p);break;case 'bandeja':rBandeja(mc,p);break;case 'economia':rEconomia(mc,p);break;case 'config':rConfig(mc,p);break;}if(S.searchOpen)setTimeout(()=>{const si=$('searchInput');if(si)si.focus();},100);}
 
 // Barra de abajo fija: lo que se usa todos los días, y «Más» para el resto
 // (antes eran 10 pestañas que se corrían con flechas)
@@ -8405,15 +8437,15 @@ function renderMatItems(){
   // ── Sección A pedir ────────────────────────────────────────────
   var _apedir=(D.matIngresos||[]).filter(function(i){return i.projectId===S.proj&&i.estado==='a_pedir'&&_ojoPasa(i);});
   if(S.matFilter)_apedir=_apedir.filter(function(i){return _coincideBusqueda(i,S.matFilter);});
-  var _peds=(D.matIngresos||[]).filter(function(i){return i.projectId===S.proj&&_matEnLista(i,'pedido')&&_ojoPasa(i);});
+  var _peds=(D.matIngresos||[]).filter(function(i){return i.projectId===S.proj&&i.estado==='pedido'&&_ojoPasa(i);});
   if(S.matFilter)_peds=_peds.filter(function(i){return _coincideBusqueda(i,S.matFilter);});
   // ── Comprados: se compraron pero todavía no llegaron a obra ──
-  var _comps=(D.matIngresos||[]).filter(function(i){return i.projectId===S.proj&&_matEnLista(i,'comprado')&&_ojoPasa(i);});
+  var _comps=(D.matIngresos||[]).filter(function(i){return i.projectId===S.proj&&i.estado==='comprado'&&_ojoPasa(i);});
   if(S.matFilter)_comps=_comps.filter(function(i){return _coincideBusqueda(i,S.matFilter);});
   // Ingresados sin cómputo — SIEMPRE calcular, no solo cuando items.length==0
   const _allMatIds=new Set(allItems.map(function(m){return m.id;}));
   const _sinComp=(D.matIngresos||[]).filter(function(i){
-    return (i.estado==='ingresado'||!i.estado)&&!_matTildado(i.id)&&(!i.materialId||!_allMatIds.has(i.materialId))&&i.projectId===S.proj&&_ojoPasa(i)&&(!S.matFilter||_coincideBusqueda(i,S.matFilter));
+    return (i.estado==='ingresado'||!i.estado)&&(!i.materialId||!_allMatIds.has(i.materialId))&&i.projectId===S.proj&&_ojoPasa(i)&&(!S.matFilter||_coincideBusqueda(i,S.matFilter));
   });
   var _sinCompH='';
   if(_sinComp.length>0){
@@ -8444,8 +8476,8 @@ function renderMatItems(){
       +'</div>';
   }
   // Las listas y cuánto hay en cada una; con un punto rojo si algo está atrasado
-  var _sinT=function(i){return !_matTildado(i.id);},_cam=_peds.concat(_comps);
-  var _cu={pedir:_apedir.length,camino:_cam.filter(_sinT).length,alq:_alqDe().length,obra:_exist.length+_filasSinComp(_sinComp).length+items.length};
+  var _cam=_peds.concat(_comps);
+  var _cu={pedir:_apedir.length,camino:_cam.length,alq:_alqDe().length,obra:_exist.length+_filasSinComp(_sinComp).length+items.length};
   if(!S.matFilter&&!_matLista())_matVerLista(['camino','pedir','obra','alq'].find(function(k){return _cu[k];})||'camino');
   var _L=_matLista(),_nT=function(l){return l.filter(function(i){return _matTarde(i,i.estado);}).length;};
   var _elL=$('mat_listas');if(_elL)_elL.innerHTML=_matListasHtml(_cu,{pedir:_nT(_apedir),camino:_nT(_cam)});
@@ -9801,7 +9833,7 @@ function confirmarPedido(pedidoId){
     +'<div class="fr"><div class="fg"><label class="fl">Cantidad recibida *</label>'
     +'<input class="fi" id="cpd_q" type="number" min="0" step="0.01" value="'+pedido.qty+'"></div>'
     +'<div class="fg"><label class="fl">Fecha recepción</label>'
-    +'<input class="fi" id="cpd_fecha" type="date" value="'+(_matTildado(pedidoId)?pedido.fecha:td())+'"></div></div>'
+    +'<input class="fi" id="cpd_fecha" type="date" value="'+(pedido.estado==='ingresado'?pedido.fecha:td())+'"></div></div>'
     +'<div class="fg"><label class="fl">Remito / Nº</label>'
     +'<input class="fi" id="cpd_rem" value="'+esc(pedido.remito||'')+'"></div>'
     +'<div class="fg"><label class="fl">Observaciones</label>'
@@ -15801,24 +15833,95 @@ async function _cierreRestaurar(obra,zip,reabrir){
 // ═══════ ECONOMIA ═══════
 
 /* ===== MÓDULO: ECONOMÍA / MOVIMIENTOS ===== */
-// Recuadro del saldo: fila 1 el título, fila 2 el valor (con los movimientos al
-// lado, chiquito), fila 3 ingresos y egresos
-function _ecoSaldoHtml(saldo,tIng,tEgr,nMov,hasFilter,totalObra,all,usado){
-  var col=saldo>=0?'var(--green)':'var(--red)';
-  var np=all.filter(function(e){return e.interno;}).length,ver=S.ecoVerPrivados!==false;
-  return '<div class="flex justify-between items-center gap-6">'
-    +'<div class="txxs fw7 tc3" style="text-transform:uppercase;letter-spacing:.8px">'+(hasFilter?'Saldo filtrado':'Saldo total')+'</div>'
-    +(np?'<div class="txxs" style="color:#64748b;white-space:nowrap">&#x1F512; '+np+' privado'+(np>1?'s':'')+' <button class="link-tag" style="font-size:10px" onclick="S.ecoVerPrivados='+(ver?'false':'true')+';render()" title="'+(ver?'Ver el saldo sin los privados':'Volver a incluirlos')+'">'+(ver?'ocultar':'ver')+'</button></div>':'')
-    +'</div>'
-    +'<div class="flex gap-8" style="align-items:baseline;margin-top:4px;flex-wrap:wrap">'
-    +'<div class="fw8" style="font-size:28px;color:'+col+';line-height:1">$'+saldo.toLocaleString('es-AR')+'</div>'
-    +'<div class="txxs fw6" style="color:var(--text3);white-space:nowrap">'+nMov+' mov.'+(hasFilter?' · Total obra: $'+totalObra.toLocaleString('es-AR'):'')+'</div>'
-    +'</div>'
-    +'<div class="flex gap-12" style="margin-top:4px;flex-wrap:wrap">'
-    +'<div class="ts fw7" style="color:var(--green)">↑ $'+tIng.toLocaleString('es-AR')+'</div>'
-    +'<div class="ts fw7" style="color:var(--red)">↓ $'+tEgr.toLocaleString('es-AR')+'</div>'
-    +'</div>'
-    +(usado>=0.01?'<div class="txxs" style="color:'+_ANT.col+';margin-top:3px">Los ingresos incluyen '+_pesos2(usado)+' del saldo a favor ya usado en gastos</div>':'');
+// Recuadro del saldo: el valor, cuánto entró y salió, y los tres botones de carga
+function _ecoSaldoHtml(saldo,tIng,tEgr,nMov,hasFilter,totalObra,all){
+  var np=all.filter(function(e){return e.interno;}).length,ver=S.ecoVerPrivados!==false,m=_ecoPlata;
+  return '<div class="t"><span>'+(hasFilter?'Saldo de lo filtrado':'Saldo de la obra')+'</span>'
+    +(np?'<span>🔒 '+np+' privado'+(np>1?'s':'')+'<button onclick="S.ecoVerPrivados='+(ver?'false':'true')+';render()" title="'+(ver?'Ver el saldo sin los privados':'Volver a incluirlos')+'">'+(ver?'ocultar':'ver')+'</button></span>':'')+'</div>'
+    +'<div class="n">'+(saldo<0?'−':'')+m(Math.abs(saldo))+'</div>'
+    +'<div class="es"><span>↑ Entró '+m(tIng)+'</span><span>↓ Salió '+m(tEgr)+'</span></div>'
+    +(hasFilter?'<div class="x">'+nMov+' movimiento'+(nMov===1?'':'s')+' · Toda la obra: '+m(totalObra)+'</div>':'')
+    +'<div class="bs"><button onclick="openNEM(\'ingreso\')">＋ Entró</button><button onclick="openNEM(\'egreso\')">− Salió</button><button title="Foto, imágenes o archivo del ticket: se arma el movimiento solo" onclick="abrirTicketAuto()">🧾 Ticket</button></div>';
+}
+// ═══════ MOVIMIENTOS: UN RENGLÓN CADA UNO, POR DÍA ═══════
+// Al tocar el renglón sale todo lo que se puede hacer. A la vista quedan el monto,
+// la marca (reintegro, saldado, a rendir) y la conversación.
+var _ECO_ICO=[[/mano de obra|jornal|personal|sueldo/,'👷'],[/sanitari|agua|cloaca|cañ|grifer|baño/,'🚿'],[/electric|ilumina|cable/,'💡'],[/\bgas\b|calefacc/,'🔥'],[/pintur/,'🎨'],[/carpinter|abertura|puerta|ventana|madera/,'🚪'],[/techo|cubierta|zingu/,'🏠'],[/honorario|proyecto|planos|tramite|municip/,'📐'],[/flete|transporte|combustible/,'🚚'],[/alquiler|andamio|herramienta|maquina/,'🛠️'],[/estructura|hormigon|hierro|acero/,'🏗️'],[/albañil|ladrill|mampost|cement|arena|revoque|piso|revest/,'🧱'],[/material/,'📦']];
+// Con centavos solo si los hay, y siempre los dos
+function _ecoPlata(n){n=_pr2(n);return '$'+n.toLocaleString('es-AR',n%1?{minimumFractionDigits:2,maximumFractionDigits:2}:{});}
+function _ecoIcono(e){
+  if(e.tipo==='ingreso')return '<em class="in">↑</em>';
+  // Primero el rubro y el ítem, que son lo que se eligió; si no dicen nada, el concepto
+  var ks=[(e.rubro||'')+' '+_ecoItemTexto(e),e.concepto||''].map(function(t){return String(t).toLowerCase().normalize('NFD').replace(/n\u0303/g,'ñ').replace(/[\u0300-\u036f]/g,'');});
+  for(var j=0;j<2;j++){var x=_ECO_ICO.find(function(p){return p[0].test(ks[j]);});if(x)return '<em>'+x[1]+'</em>';}
+  return '<em style="color:#b91c1c">↓</em>';
+}
+// La marca, con los colores de siempre. Tocarla hace lo mismo que la franja de antes
+function _ecoMarca(e){
+  if(e.tipo!=='egreso'||e.rendir)return '';
+  var b=function(t,fn,tit,c,bg,bd){return '<button class="eco-tg" style="--c:'+c+';--b:'+bg+';--d:'+bd+'" title="'+tit+'" onclick="event.stopPropagation();'+fn+'(\''+e.id+'\')">'+t+'</button>';};
+  if(e.anticipoId&&_anticipoDe(e))return b('Saldado','_saldoFavQuitar','Saldado con el saldo a favor. Tocá para quitar la marca','#1d4ed8','#dbeafe','#93c5fd');
+  var st=_reintSt(e);
+  if(st==='pendiente')return b('A reintegrar','toggleReintegro','Tocá cuando te lo paguen','#c2410c','#ffedd5','#fdba74');
+  if(st==='reintegrado')return b('✓ Reintegrado','toggleReintegro','Reintegrado'+(e.reintegroAt?' el '+fmts(e.reintegroAt):'')+'. Tocá para quitar la marca','#15803d','#f0fdf4','#bbf7d0');
+  return '';
+}
+function _ecoMatDe(e){return (D.matIngresos||[]).find(function(i){return i.ecoId===e.id;})||(e.matIngresoId?(D.matIngresos||[]).find(function(i){return i.id===e.matIngresoId;}):null)||null;}
+function _ecoFila(e,conFecha){
+  var ing=e.tipo==='ingreso',esDot=/^dot$/i.test(String(e.cargadoPor||e.sourceName||'').trim()),it=_ecoItemTexto(e);
+  var dat=[conFecha?fmts(e.fecha||e.date):'',e.rubro||it?esc((e.rubro||'Sin rubro')+(it?' / '+it:'')):'',e.proveedor?esc(e.proveedor):'',e.medioPago?esc(e.medioPago):''].filter(Boolean).join(' · ');
+  var tag=function(t,c,bg,bd,tit){return '<span style="font-size:10.5px;font-weight:650;background:'+bg+';border:1px solid '+bd+';border-radius:9px;padding:0 6px;color:'+c+';white-space:nowrap"'+(tit?' title="'+tit+'"':'')+'>'+t+'</span>';};
+  // «Conversar» va como ícono, al lado del monto; quién contestó, abajo
+  var ch=_ojoChat('economia',e),k=ch.indexOf(' <span class="chat-ind"'),ind='';if(k>=0){ind=ch.slice(k);ch=ch.slice(0,k);}
+  ch=ch.replace('💬 Conversar','💬').replace(/ · (\d+) nuevos?<\/button>/,' $1</button>');
+  var ojo=e.alPropietario&&!e.interno?_ojo('economia',e):'';if(ojo)ojo=ojo.slice(0,ojo.indexOf('</button>')+9);
+  var nf=e.imagen?1+(e.fotosExtra||[]).length:0;
+  var chips=[ojo,ind,_notaBadge('economia',e.id,'detalle'),
+    nf?'<button title="Ver el comprobante" onclick="event.stopPropagation();verEco(\''+e.id+'\')" style="border:1px solid var(--brd);background:#fff;border-radius:9px;padding:1px 7px;font-size:11px;font-weight:650;color:var(--text2);cursor:pointer">📎'+(nf>1?' '+nf:'')+'</button>':'',
+    _rendirBadge(e),_desdeNotaTag(e),
+    e.sourceType==='formulario'||esDot?tag(esDot?'💻 DOT':'👤 '+esc(e.cargadoPor||e.sourceName||''),'#15803d','#f0fdf4','#bbf7d0','Quién lo cargó'):'',
+    e.auto==='ticket'?tag('🧾 IA','#0f766e','#ccfbf1','#99f6e4','Cargado con Ticket IA'):'',
+    _ecoMatDe(e)?tag('📦','#475569','#f1f5f9','#e2e8f0','Vinculado con Materiales'):'',
+    e.interno?tag('🔒 Privado','#475569','#f1f5f9','#e2e8f0'):''].filter(Boolean).join('');
+  var marca=_ecoMarca(e);
+  return '<div class="eco-m'+(_chatSinLeer('economia',e.id)?' nl':'')+(e.id===S.ecoResalt?' res':'')+'" id="eco_item_'+e.id+'" onclick="_ecoOpc(\''+e.id+'\')">'+_ecoIcono(e)
+    +'<div><b>'+esc(e.concepto||'Sin concepto')+'</b>'+(dat?'<small>'+dat+'</small>':'')+(chips?'<div class="eco-chips">'+chips+'</div>':'')+_reintHist(e)+'</div>'
+    +'<span><strong style="color:'+(ing?'#15803d':'var(--text)')+'">'+(ing?'+ ':'− ')+_ecoPlata(e.monto)+'</strong>'+(marca||ch?'<div>'+marca+ch+'</div>':'')+'</span></div>';
+}
+function _ecoDiaTit(f){
+  if(!f)return 'Sin fecha';
+  var h=td(),n=Math.round((_parseLocal(h)-_parseLocal(f))/864e5);
+  return n===0?'Hoy':n===1?'Ayer':(+f.slice(8,10))+' de '+_MESES_N[+f.slice(5,7)-1]+(f.slice(0,4)===h.slice(0,4)?'':' de '+f.slice(0,4));
+}
+// La lista entera. Si se ordena por monto o por modificación no hay días: cada
+// renglón lleva su fecha.
+function _ecoLista(items,hasFilter){
+  var chip=S.ecoRubroFilter?'<div style="display:flex;align-items:center;gap:6px;padding:5px 8px;background:#e0f2fe;border-radius:8px;margin-bottom:8px;border:1px solid #bae6fd"><span class="txxs fw6" style="color:#0369a1">🔍 '+esc(S.ecoRubroFilter+(S.ecoItemFilter?' / '+S.ecoItemFilter:''))+'</span><button onclick="setEcoRubroFilter(\'\',\'\')" style="border:none;background:none;cursor:pointer;color:#0369a1;font-size:14px;font-weight:700;padding:0 2px;line-height:1" title="Quitar filtro">✕</button></div>':'';
+  if(!items.length)return chip+'<div class="empty" style="padding:24px 0"><span style="color:var(--cyan)">$</span><div class="ts mt-8">'+(hasFilter?'Sin resultados para este filtro':'Sin movimientos')+'</div>'+(hasFilter?'<button class="btn btn-sec btn-s mt-8" onclick="limpiarFiltroEco()">Limpiar filtro</button>':'')+'</div>';
+  if(/monto|modif/.test(S.ecoSort||''))return chip+'<div class="eco-l">'+items.map(function(e){return _ecoFila(e,true);}).join('')+'</div>';
+  var h='',d=null;
+  items.forEach(function(e){var x=_ecoDia(e);if(x!==d){h+=(d===null?'':'</div>')+'<div class="eco-d">'+_ecoDiaTit(x)+'</div><div class="eco-l">';d=x;}h+=_ecoFila(e);});
+  return chip+h+'</div>';
+}
+// Todo lo que se puede hacer con un movimiento: al tocar el renglón
+function _ecoOpc(id){
+  var e=(D.economia||[]).find(function(x){return x.id===id;});if(!e)return;
+  var ops=[{ico:'✏️',t:'Editar',d:'Fecha, monto, rubro, comprobante, nota…',fn:function(){editEco(id);}}],mi=_ecoMatDe(e),nf=e.imagen?1+(e.fotosExtra||[]).length:0;
+  if(e.tipo==='egreso'){
+    var st=_reintSt(e);
+    if(e.rendir)ops.push({ico:'💵',t:e.rendir.estado==='rendido'?'Ver la rendición':'Rendir la compra',bg:_REN.bg,fn:function(){rendirMovimiento(id);}});
+    else if(e.anticipoId&&_anticipoDe(e))ops.push({ico:'🔵',t:'Quitar «Saldado»',d:'Vuelve a sumar al saldo a favor',bg:_ANT.bg,fn:function(){_saldoFavQuitar(id);}});
+    else if(st==='pendiente')ops.push({ico:'🟢',t:'Ya me lo reintegraron',d:'Queda como Reintegrado',bg:'#dcfce7',fn:function(){toggleReintegro(id);}});
+    else if(st==='reintegrado')ops.push({ico:'🟠',t:'Quitar «Reintegrado»',bg:'#ffedd5',fn:function(){toggleReintegro(id);}});
+    else ops.push({ico:'🟠',t:'Reintegro',d:'Lo pagaste vos y te lo tienen que devolver',bg:'#ffedd5',fn:function(){toggleReintegro(id);}},
+      {ico:'🔵',t:'Saldado',d:'Se pagó con el saldo a favor del propietario',bg:_ANT.bg,fn:function(){_saldoFavMarcar(id);}});
+  }
+  if(nf)ops.push({ico:'📎',t:'Ver comprobante'+(nf>1?' ('+nf+')':''),fn:function(){verEco(id);}});
+  if(mi)ops.push({ico:'📦',t:'Ver en Materiales',d:esc(mi.matNombre||((D.materiales||[]).find(function(m){return m.id===mi.materialId;})||{}).name||''),fn:function(){irAMaterialDesdeEco(mi.id);}});
+  if(!e.interno)ops.push({ico:'👁',t:e.alPropietario?'Dejar de mostrarlo al propietario':'Mostrarlo al propietario',bg:e.alPropietario?'#dbeafe':'',fn:function(){_ojoToggle('economia',id);}});
+  if(nf)ops.push({ico:'✂️',t:'Quitar el comprobante',d:'El movimiento queda',fn:function(){delEcoImagen(id);}});
+  ops.push({ico:'🗑',t:'Eliminar',rojo:true,bg:'#fef2f2',fn:function(){if(confirmDel())delI('economia',id);}});
+  _hoja(esc(e.concepto||'Movimiento'),ops);
 }
 // ═══════ PRESUPUESTO CONTRA GASTO (por ítem, cargado a mano) ═══════
 // El presupuesto vive en la obra (p.presupuesto = {ítem: monto}); el gasto sale
@@ -16050,8 +16153,8 @@ function rEconomia(mc,p){
   }
   items=_ecoSortItems(items).filter(e=>!_esSaldoFav(e));
   const _cub=_saldoFavCob(),_usado=_ecoUsadoDe(items,_cub);
-  const totalIng=items.filter(i=>i.tipo==='ingreso').reduce((s,i)=>s+(parseFloat(i.monto)||0),0)+_usado;
-  const totalEgr=items.filter(i=>i.tipo==='egreso').reduce((s,i)=>s+(parseFloat(i.monto)||0),0);
+  const totalIng=items.filter(i=>i.tipo==='ingreso').reduce((s,i)=>s+_ecoMontoVisible(i),0)+_usado;
+  const totalEgr=items.filter(i=>i.tipo==='egreso').reduce((s,i)=>s+_ecoMontoVisible(i),0);
   const saldo=totalIng-totalEgr;
   const allIng=all.filter(i=>i.tipo==='ingreso'&&!_esSaldoFav(i)).reduce((s,i)=>s+(parseFloat(i.monto)||0),0)+_ecoUsadoDe(all,_cub);
   const allEgr=all.filter(i=>i.tipo==='egreso').reduce((s,i)=>s+(parseFloat(i.monto)||0),0);
@@ -16061,28 +16164,9 @@ function rEconomia(mc,p){
   const ecoCtxBanner=S.ecoSingleId
     ?`<div style="background:#e0f2fe;border-left:3px solid var(--cyan);border-radius:6px;padding:8px 12px;margin-bottom:12px;display:flex;justify-content:space-between;align-items:center"><span class="txxs fw7" style="color:var(--cyan)">&#x1F4CC; Movimiento vinculado: <strong>${_singleItem?(_singleItem.concepto||''):'?'}</strong></span><button class="btn btn-sec btn-s" onclick="S.ecoSingleId=null;S.ecoResalt=null;S.mod='materiales';render()">&larr; Volver a Materiales</button></div>`
     :S.ecoResalt?'<div style="background:#e0f2fe;border-left:3px solid var(--cyan);border-radius:6px;padding:8px 12px;margin-bottom:12px;display:flex;justify-content:space-between;align-items:center"><span class="txxs fw7" style="color:var(--cyan)">&#x1F4CC; Movimiento vinculado desde Materiales</span><button class="btn btn-sec btn-s" onclick="S.mod=\'materiales\';S.ecoResalt=null;render()">&larr; Volver a Materiales</button></div>':'';
-  mc.innerHTML=`${ecoCtxBanner}${modHeader('economia','Economía',`<div class="mod-acc"><button class="btn btn-s bt" style="--c:#475569" title="PDF o Excel" onclick="menuExportar('economia')">${I.dl} Exportar</button><button class="btn btn-s bt" style="--c:#0f766e" title="Foto, imágenes o archivo del ticket: se arma el movimiento solo" onclick="abrirTicketAuto()">🧾 Ticket IA</button><button class="btn btn-s bt" style="--c:${c}" onclick="openNEM()">${I.plus} Movimiento</button></div>`)}
-  <!-- FILTROS -->
-  ${(function(){
-    var n=(S.ecoTipoFilter?1:0)+(S.ecoSort?1:0)+(S.ecoSoloPriv?1:0)+((S.ecoFechaDesde||S.ecoFechaHasta)?1:0),ab=!!S.ecoFiltrosOpen;
-    var orden=[['','📅 Más reciente'],['fecha_asc','📅 Más antiguo'],['monto_desc','💲 Mayor monto'],['monto_asc','💲 Menor monto'],['modif','🕒 Última modificación']];
-    return _fBarra(_fBuscar('eco_search',S.ecoFilter,'🔎 Buscar: concepto, notas, proveedor…','S.ecoFilter=this.value;renderEcoItems()','S.ecoFilter=\'\';renderEcoItems()'),_fBoton(n,ab,'S.ecoFiltrosOpen=!S.ecoFiltrosOpen;saveUIState();render()'))
-      +(ab?_fPanel(
-        _fSec('📅 Período','<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px"><input class="fi" id="eco_fecha_desde" type="date" value="'+(S.ecoFechaDesde||'')+'" onchange="S.ecoFechaDesde=this.value;render()" style="margin:0;font-size:12px;padding:5px 8px"><input class="fi" id="eco_fecha_hasta" type="date" value="'+(S.ecoFechaHasta||'')+'" onchange="S.ecoFechaHasta=this.value;render()" style="margin:0;font-size:12px;padding:5px 8px"></div>')
-        +_fSec('🏷️ Tipo','<div class="flex gap-6 wrap">'
-          +'<button id="eco_btn_all" class="btn btn-s '+(!S.ecoTipoFilter?'btn-p':'btn-sec')+'" onclick="S.ecoTipoFilter=\'\';render()">Todos</button>'
-          +'<button id="eco_btn_ing" class="btn btn-s '+(S.ecoTipoFilter==='ingreso'?'btn-ok':'btn-sec')+'" onclick="S.ecoTipoFilter=S.ecoTipoFilter===\'ingreso\'?\'\':\'ingreso\';render()">↑ Ingresos</button>'
-          +'<button id="eco_btn_egr" class="btn btn-s '+(S.ecoTipoFilter==='egreso'?'btn-x':'btn-sec')+'" onclick="S.ecoTipoFilter=S.ecoTipoFilter===\'egreso\'?\'\':\'egreso\';render()">↓ Egresos</button>'
-          +((_nPriv||S.ecoSoloPriv)?'<button id="eco_btn_priv" class="btn btn-s '+(S.ecoSoloPriv?'btn-p':'btn-sec')+'" style="'+(S.ecoSoloPriv?'background:#475569;border-color:#475569;color:#fff':'')+'" onclick="S.ecoSoloPriv=!S.ecoSoloPriv;saveUIState();render()">🔒 Sólo privados ('+_nPriv+')</button>':'')
-          +'</div>')
-        +_fSec('↕️ Orden','<select class="fs" style="font-size:12px;padding:5px 8px;margin:0;width:100%" onchange="S.ecoSort=this.value;render()">'+orden.map(function(o){return '<option value="'+o[0]+'"'+((S.ecoSort||'')===o[0]?' selected':'')+'>'+o[1]+'</option>';}).join('')+'</select>')
-        +(n?_fLimpiar("S.ecoTipoFilter='';S.ecoSort='';S.ecoSoloPriv=false;S.ecoFechaDesde='';S.ecoFechaHasta='';render()"):'')
-      ):'');
-  })()}
+  mc.innerHTML=`${ecoCtxBanner}${modHeader('economia','Economía',`<button class="btn btn-s btn-sec" title="PDF o Excel" onclick="menuExportar('economia')">${I.dl} Exportar</button>`)}
   <!-- SALDO (filtrado) -->
-  <div class="card mb-12" id="eco_saldo_card" style="padding:10px 16px;border-left:5px solid ${saldo>=0?'var(--green)':'var(--red)'};background:${saldo>=0?'var(--green-bg)':'var(--red-bg)'}">
-    ${_ecoSaldoHtml(saldo,totalIng,totalEgr,items.length,hasFilter,allIng-allEgr,all,_usado)}
-  </div>
+  <div class="eco-s${saldo<0?' neg':''}" id="eco_saldo_card">${_ecoSaldoHtml(saldo,totalIng,totalEgr,items.length,hasFilter,allIng-allEgr,all)}</div>
   ${_ecoFilaHtml()}${_ecoSinItemAviso()}
   <!-- ANÁLISIS: presupuesto, rubros, meses y m². Se abre con el botón de la fila -->
   ${!S.ecoAnalisisOpen?'':`<div class="card mb-12" id="eco_anal_card" style="padding:9px 12px"><div>
@@ -16119,28 +16203,24 @@ function rEconomia(mc,p){
     <div id="eco_metros_body" style="${S.ecoMetrosOpen?'margin-top:12px':'display:none'}"></div>
   </div>
   </div></div>`}
-  ${_ojoFranja('eco','economia',all)}<div id="eco_items_list">${!items.length?`<div class="empty" style="padding:24px 0"><span style="color:${c}">${I.eco}</span><div class="ts mt-8">${hasFilter?'Sin resultados para este filtro':'Sin movimientos'}</div>${hasFilter?`<button class="btn btn-sec btn-s mt-8" onclick="S.ecoFilter='';S.ecoTipoFilter='';var _sp=S.ecoSoloPriv;S.ecoSoloPriv=false;if($('eco_search'))$('eco_search').value='';if(_sp)render();else renderEcoItems()">Limpiar filtro</button>`:''}</div>`:items.map(item=>{
-    const _esDot=/^dot$/i.test(String(item.cargadoPor||item.sourceName||'').trim());
-    const esIng=item.tipo==='ingreso';
-    const col=esIng?'var(--green)':'var(--red)';
-    const sign=esIng?'+':'-';
-    return `<div class="card" id="eco_item_${item.id}" style="padding:12px;${_reintPad(item)}${_chatTinte("economia",item.id)}border-left:3px solid ${col};${item.id===S.ecoResalt?'outline:2px solid var(--cyan);':''}">${_reintegroStrip(item)}
-      <div class="flex justify-between items-start mb-4">
-        <div class="flex-1">
-          <div class="ts fw6">${item.concepto||'Sin concepto'}${_notaBadge('economia',item.id,'detalle')}${_ojo('economia',item)}</div>
-          <div class="eco-chips">${(item.sourceType==='formulario'||_esDot)?' <span style="font-size:9px;background:#f0fdf4;border:1px solid #bbf7d0;border-radius:9px;padding:1px 6px;color:#16a34a;white-space:nowrap;display:inline-block;vertical-align:middle">'+(_esDot?'&#x1F4BB; DOT':'&#x1F464; '+(item.cargadoPor||item.sourceName||''))+'</span>':''}${item.auto==='ticket'?' <span title="Cargado con Ticket automático" style="font-size:9px;background:#ccfbf1;color:#0f766e;border-radius:3px;padding:1px 5px;font-weight:700;white-space:nowrap">🧾 Ticket automático</span>':''}${_rendirBadge(item)}${_desdeNotaTag(item)}${_ojoChat('economia',item)}${item.interno?' <span style="font-size:9px;background:#f1f5f9;border-radius:3px;padding:1px 4px;color:#64748b;white-space:nowrap">&#x1F512; Priv.</span>':''}</div>
-          <div class="txxs tc3 mt-2">${fmts(item.fecha||item.date)} | ${item.medioPago||''} ${item.proveedor?`| <strong>${item.proveedor}</strong>`:''} ${(item.rubro||_ecoItemTexto(item))?`<span style="background:#f1f5f9;border-radius:3px;padding:1px 5px;margin-left:2px;color:#475569">${item.rubro||'Sin rubro'}${_ecoItemTexto(item)?' / '+_ecoItemTexto(item):''}</span>`:''}</div>${_reintHist(item)}
-        </div>
-        <div class="fw8" style="color:${col};font-size:15px;flex-shrink:0;margin-left:8px">${sign}$${(parseFloat(item.monto)||0).toLocaleString('es-AR')}</div>
-      </div>
-      ${item.imagen?`<div class="flex gap-4 mt-4 items-center"><button class="btn btn-sec btn-s ts" onclick="verEco('${item.id}')">${I.img} Ver comprobante${(item.fotosExtra||[]).length?' ('+(1+item.fotosExtra.length)+')':''}</button><button class="btn btn-g btn-s" style="color:var(--red)" onclick="delEcoImagen('${item.id}')" title="Eliminar imagen">✕</button></div>`:''}
-      ${(()=>{const _mi=(D.matIngresos||[]).find(i=>i.ecoId===item.id)||(item.matIngresoId?(D.matIngresos||[]).find(i=>i.id===item.matIngresoId):null);if(!_mi)return '';const _mn=_mi.matNombre||((D.materiales||[]).find(m=>m.id===_mi.materialId)||{}).name||'Material';return `<div class="mt-6"><button class="btn btn-s" style="background:var(--green);color:#fff;font-size:10px;padding:2px 8px;max-width:100%" onclick="irAMaterialDesdeEco('${_mi.id}')">&#x1F4E6; Vinculado con materiales</button></div>`;})()}
-      <div class="flex gap-4 mt-6">
-        <button class="btn btn-g btn-s" onclick="editEco('${item.id}')">${I.edit}</button>
-        <button class="btn btn-g btn-s" style="color:var(--red)" onclick="if(confirmDel())delI('economia','${item.id}')">${I.trash}</button>
-      </div>
-    </div>`;
-  }).join('')}</div>
+  <!-- FILTROS -->
+  ${(function(){
+    var n=(S.ecoTipoFilter?1:0)+(S.ecoSort?1:0)+(S.ecoSoloPriv?1:0)+((S.ecoFechaDesde||S.ecoFechaHasta)?1:0),ab=!!S.ecoFiltrosOpen;
+    var orden=[['','📅 Más reciente'],['fecha_asc','📅 Más antiguo'],['monto_desc','💲 Mayor monto'],['monto_asc','💲 Menor monto'],['modif','🕒 Última modificación']];
+    return _fBarra(_fBuscar('eco_search',S.ecoFilter,'🔎 Buscar: concepto, notas, proveedor…','S.ecoFilter=this.value;renderEcoItems()','S.ecoFilter=\'\';renderEcoItems()'),_fBoton(n,ab,'S.ecoFiltrosOpen=!S.ecoFiltrosOpen;saveUIState();render()'))
+      +(ab?_fPanel(
+        _fSec('📅 Período','<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px"><input class="fi" id="eco_fecha_desde" type="date" value="'+(S.ecoFechaDesde||'')+'" onchange="S.ecoFechaDesde=this.value;render()" style="margin:0;font-size:12px;padding:5px 8px"><input class="fi" id="eco_fecha_hasta" type="date" value="'+(S.ecoFechaHasta||'')+'" onchange="S.ecoFechaHasta=this.value;render()" style="margin:0;font-size:12px;padding:5px 8px"></div>')
+        +_fSec('🏷️ Tipo','<div class="flex gap-6 wrap">'
+          +'<button id="eco_btn_all" class="btn btn-s '+(!S.ecoTipoFilter?'btn-p':'btn-sec')+'" onclick="S.ecoTipoFilter=\'\';render()">Todos</button>'
+          +'<button id="eco_btn_ing" class="btn btn-s '+(S.ecoTipoFilter==='ingreso'?'btn-ok':'btn-sec')+'" onclick="S.ecoTipoFilter=S.ecoTipoFilter===\'ingreso\'?\'\':\'ingreso\';render()">↑ Ingresos</button>'
+          +'<button id="eco_btn_egr" class="btn btn-s '+(S.ecoTipoFilter==='egreso'?'btn-x':'btn-sec')+'" onclick="S.ecoTipoFilter=S.ecoTipoFilter===\'egreso\'?\'\':\'egreso\';render()">↓ Egresos</button>'
+          +((_nPriv||S.ecoSoloPriv)?'<button id="eco_btn_priv" class="btn btn-s '+(S.ecoSoloPriv?'btn-p':'btn-sec')+'" style="'+(S.ecoSoloPriv?'background:#475569;border-color:#475569;color:#fff':'')+'" onclick="S.ecoSoloPriv=!S.ecoSoloPriv;saveUIState();render()">🔒 Sólo privados ('+_nPriv+')</button>':'')
+          +'</div>')
+        +_fSec('↕️ Orden','<select class="fs" style="font-size:12px;padding:5px 8px;margin:0;width:100%" onchange="S.ecoSort=this.value;render()">'+orden.map(function(o){return '<option value="'+o[0]+'"'+((S.ecoSort||'')===o[0]?' selected':'')+'>'+o[1]+'</option>';}).join('')+'</select>')
+        +(n?_fLimpiar("S.ecoTipoFilter='';S.ecoSort='';S.ecoSoloPriv=false;S.ecoFechaDesde='';S.ecoFechaHasta='';render()"):'')
+      ):'');
+  })()}
+  ${_ojoFranja('eco','economia',all)}<div id="eco_items_list">${_ecoLista(items,hasFilter)}</div>
   <div class="mo" id="newEcoM"><div class="mo-c"><div class="mo-h"><h3 style="color:${c}">Nuevo Movimiento</h3><button class="tbtn" onclick="closeM('newEcoM')">${I.x}</button></div>
   <div class="fg"><label class="fl">Tipo *</label><div class="flex gap-6"><button type="button" class="tipo-btn inactive" id="eco_tipo_ing" onclick="selEcoTipo('ingreso')">↑ Ingreso</button><button type="button" class="tipo-btn active-egr" id="eco_tipo_egr" onclick="selEcoTipo('egreso')">↓ Egreso</button></div><input type="hidden" id="eco_tipo" value="egreso"></div>
   <div class="fg"><label class="fl">Fecha *</label><input class="fi" id="eco_fecha" type="date" value="${td()}"></div>
@@ -16333,53 +16413,18 @@ function renderEcoItems(){
   const saldo=tIng-tEgr;
   const allIng=all.filter(i=>i.tipo==='ingreso'&&!_esSaldoFav(i)).reduce((s,i)=>s+(parseFloat(i.monto)||0),0)+_ecoUsadoDe(all,_cub);
   const allEgr=all.filter(i=>i.tipo==='egreso').reduce((s,i)=>s+(parseFloat(i.monto)||0),0);
-  const hasFilter=S.ecoFilter||S.ecoTipoFilter||S.ecoFechaDesde||S.ecoFechaHasta||S.ecoRubroFilter||S.ecoSoloPriv;
+  const hasFilter=S.ecoFilter||S.ecoTipoFilter||S.ecoFechaDesde||S.ecoFechaHasta||S.ecoRubroFilter||S.ecoSoloPriv||S.ecoSoloOjo;
   // Update saldo card
   const sc=$('eco_saldo_card');
   if(sc){
-    const saldoCol=saldo>=0?'var(--green)':'var(--red)';
-    const ingCol='var(--green)';const egrCol='var(--red)';
-    sc.style.borderLeftColor=saldo>=0?'var(--green)':'var(--red)';
-    sc.style.background=saldo>=0?'var(--green-bg)':'var(--red-bg)';
-    sc.innerHTML=_ecoSaldoHtml(saldo,tIng,tEgr,items.length,hasFilter,allIng-allEgr,all,_usado);
+    sc.className='eco-s'+(saldo<0?' neg':'');
+    sc.innerHTML=_ecoSaldoHtml(saldo,tIng,tEgr,items.length,hasFilter,allIng-allEgr,all);
   }
   // Update items list
   const il=$('eco_items_list');
   if(!il)return;
-  var _rubChip='';
-  if(S.ecoRubroFilter){
-    _rubChip='<div style="display:flex;align-items:center;gap:6px;padding:5px 8px;background:#e0f2fe;border-radius:8px;margin-bottom:8px;border:1px solid #bae6fd">'
-      +'<span class="txxs fw6" style="color:#0369a1">🔍 '+S.ecoRubroFilter+(S.ecoItemFilter?' / '+S.ecoItemFilter:'')+'</span>'
-      +'<button onclick="setEcoRubroFilter(\'\',\'\')" style="border:none;background:none;cursor:pointer;color:#0369a1;font-size:14px;font-weight:700;padding:0 2px;line-height:1" title="Quitar filtro">✕</button>'
-      +'</div>';
-  }
-  if(!items.length){
-    il.innerHTML=_rubChip+'<div class="empty" style="padding:24px 0"><span style="color:var(--cyan)">$</span><div class="ts mt-8">'+(hasFilter?'Sin resultados para este filtro':'Sin movimientos')+'</div>'+(hasFilter?'<button class="btn btn-sec btn-s mt-8" onclick="limpiarFiltroEco()">Limpiar filtro</button>':'')+'</div>';
-    return;
-  }
-  const c=MC.economia;
-  il.innerHTML=_rubChip+items.map(item=>{
-    const _esDot=/^dot$/i.test(String(item.cargadoPor||item.sourceName||'').trim());
-    const esIng=item.tipo==='ingreso';
-    const col=esIng?'var(--green)':'var(--red)';
-    const sign=esIng?'+':'-';
-    return `<div class="card" id="eco_item_${item.id}" style="padding:12px;${_reintPad(item)}${_chatTinte("economia",item.id)}border-left:3px solid ${col};${item.id===S.ecoResalt?'outline:2px solid var(--cyan);':''  }">${_reintegroStrip(item)}
-      <div class="flex justify-between items-start mb-4">
-        <div class="flex-1">
-          <div class="ts fw6">${item.concepto||'Sin concepto'}${_notaBadge('economia',item.id,'detalle')}${_ojo('economia',item)}</div>
-          <div class="eco-chips">${(item.sourceType==='formulario'||_esDot)?' <span style="font-size:9px;background:#f0fdf4;border:1px solid #bbf7d0;border-radius:9px;padding:1px 6px;color:#16a34a;white-space:nowrap;display:inline-block;vertical-align:middle">'+(_esDot?'&#x1F4BB; DOT':'&#x1F464; '+(item.cargadoPor||item.sourceName||''))+'</span>':''}${item.auto==='ticket'?' <span title="Cargado con Ticket automático" style="font-size:9px;background:#ccfbf1;color:#0f766e;border-radius:3px;padding:1px 5px;font-weight:700;white-space:nowrap">🧾 Ticket automático</span>':''}${_rendirBadge(item)}${_desdeNotaTag(item)}${_ojoChat('economia',item)}${item.interno?' <span style="font-size:9px;background:#f1f5f9;border-radius:3px;padding:1px 4px;color:#64748b;white-space:nowrap">&#x1F512; Priv.</span>':''}</div>
-          <div class="txxs tc3 mt-2">${fmts(item.fecha||item.date)} | ${item.medioPago||''} ${item.proveedor?`| <strong>${item.proveedor}</strong>`:''} ${(item.rubro||_ecoItemTexto(item))?`<span style="background:#f1f5f9;border-radius:3px;padding:1px 5px;margin-left:2px;color:#475569">${item.rubro||'Sin rubro'}${_ecoItemTexto(item)?' / '+_ecoItemTexto(item):''}</span>`:''}</div>${_reintHist(item)}
-        </div>
-        <div class="fw8" style="color:${col};font-size:15px;flex-shrink:0;margin-left:8px">${sign}$${(parseFloat(item.monto)||0).toLocaleString('es-AR')}</div>
-      </div>
-      ${item.imagen?`<div class="flex gap-4 mt-4 items-center"><button class="btn btn-sec btn-s ts" onclick="verEco('${item.id}')">${I.img} Ver comprobante${(item.fotosExtra||[]).length?' ('+(1+item.fotosExtra.length)+')':''}</button><button class="btn btn-g btn-s" style="color:var(--red)" onclick="delEcoImagen('${item.id}')" title="Eliminar imagen">✕</button></div>`:''}
-      ${(()=>{const _mi=(D.matIngresos||[]).find(i=>i.ecoId===item.id)||(item.matIngresoId?(D.matIngresos||[]).find(i=>i.id===item.matIngresoId):null);if(!_mi)return '';const _mn=_mi.matNombre||((D.materiales||[]).find(m=>m.id===_mi.materialId)||{}).name||'Material';return `<div class="mt-6"><button class="btn btn-s" style="background:var(--green);color:#fff;font-size:10px;padding:2px 8px;max-width:100%" onclick="irAMaterialDesdeEco('${_mi.id}')">&#x1F4E6; Vinculado con materiales</button></div>`;})()}
-      <div class="flex gap-4 mt-6">
-        <button class="btn btn-g btn-s" onclick="editEco('${item.id}')">${I.edit}</button>
-        <button class="btn btn-g btn-s" style="color:var(--red)" onclick="if(confirmDel())delI('economia','${item.id}')">${I.trash}</button>
-      </div>
-    </div>`;
-  }).join('');
+  il.innerHTML=_ecoLista(items,hasFilter);
+  if(!items.length)return;
   // Update tipo filter button states
   const btnAll=$('eco_btn_all');const btnIng=$('eco_btn_ing');const btnEgr=$('eco_btn_egr');
   if(btnAll){btnAll.className='btn btn-s'+(S.ecoTipoFilter===''||!S.ecoTipoFilter?' btn-p':' btn-sec');}
@@ -16392,7 +16437,7 @@ function renderEcoItems(){
 function limpiarFiltroEco(){
   S.ecoFilter='';S.ecoTipoFilter='';S.ecoSingleId=null;S.ecoResalt=null;
   S.ecoFechaDesde='';S.ecoFechaHasta='';
-  S.ecoRubroFilter='';S.ecoItemFilter='';S.ecoSoloPriv=false;
+  S.ecoRubroFilter='';S.ecoItemFilter='';S.ecoSoloPriv=false;S.ecoSoloOjo=false;
   const inp=$('eco_search');if(inp)inp.value='';
   const fd=$('eco_fecha_desde');if(fd)fd.value='';
   const fh=$('eco_fecha_hasta');if(fh)fh.value='';
@@ -16863,7 +16908,7 @@ function _acItems(rubro){
 }
 // ─────────────────────────────────────────────────────────────────
 
-function openNEM(){
+function openNEM(tipo){
   openM('newEcoM');
   setTimeout(function(){
     // Un movimiento nuevo arranca siempre en blanco: no arrastra lo que quedó
@@ -16873,7 +16918,7 @@ function openNEM(){
     ['eco_medio','eco_mat_estado','eco_mat_unit'].forEach(function(id){var el=$(id);if(el&&el.options&&el.options.length)el.selectedIndex=0;});
     ['eco_interno','eco_doble'].forEach(function(id){var el=$(id);if(el)el.checked=false;});
     toggleEcoDoble();
-    selEcoTipo('egreso'); // default egreso para compras
+    selEcoTipo(tipo==='ingreso'?'ingreso':'egreso'); // si no se dice, egreso
     var cb=$('eco_es_mat');if(cb)cb.checked=false;
     var panel=$('eco_mat_panel');if(panel)panel.style.display='none';
     var qf=$('eco_mat_qty');if(qf)qf.value='';
@@ -17072,7 +17117,7 @@ function irAMaterialDesdeEco(matIngresoId){
   if(!mi)return;
   S.mod='materiales';
   S.matDetail=mi.materialId||null;
-  S.visitaDetail=null;
+  S.visitaDetail=null;S.matFilter='';_matAlta(mi.estado);
   render();
   toast('Navegando a Materiales...','var(--green)',2000);
 }
@@ -18346,31 +18391,6 @@ function _pdfPastillaColab(e){
 // Gastos que pagó el profesional (o la caja chica) y que el propietario tiene que
 // devolver. Se marcan con la franja vertical del costado: A REINTEGRAR → REINTEGRADO.
 // "Registrar pago" asienta el ingreso por el total y los marca como reintegrados.
-function _reintPad(it){
-  if(it&&it.tipo==='egreso'&&!_reintSt(it)&&!(it.anticipoId&&_anticipoDe(it))&&!it.rendir)return 'position:relative;padding-right:60px;';
-  return it&&(it.tipo==='egreso'||(it.tipo==='ingreso'&&it.anticipo))?'position:relative;padding-right:36px;':'';
-}
-// Franja vertical del costado (misma forma para el naranja y el azul)
-function _franja(fn,tit,t,col,bg,bd,op,der){
-  return '<div onclick="event.stopPropagation();'+fn+'" title="'+tit+'" style="position:absolute;top:0;right:'+(der||0)+'px;bottom:0;width:24px;cursor:pointer;display:flex;align-items:center;justify-content:center;background:'+bg+';border-left:1px solid '+bd+';'+(der?'':'border-radius:0 var(--r,10px) var(--r,10px) 0;')+'opacity:'+op+'">'
-    +'<span style="writing-mode:vertical-rl;transform:rotate(180deg);font-size:9px;font-weight:800;letter-spacing:1.2px;color:'+col+';white-space:nowrap;user-select:none">'+t+'</span></div>';
-}
-function _reintegroStrip(it){
-  if(it&&it.tipo==='ingreso')return it.anticipo?_anticipoStrip(it):'';
-  if(it&&it.tipo==='egreso'&&it.anticipoId&&_anticipoDe(it))return _franja("_saldoFavQuitar('"+it.id+"')",'Saldado con el saldo a favor. Tocá para quitar la marca','SALDADO','#1d4ed8','#dbeafe','#93c5fd',1);
-  // Sin marca: dos franjas, REINTEGRO (naranja) y SALDADO (azul, con el saldo a favor)
-  if(it&&it.tipo==='egreso'&&!_reintSt(it)&&!it.rendir)
-    return _franja("toggleReintegro('"+it.id+"')",'Lo pagaste vos: marcarlo A REINTEGRAR','REINTEGRO','#cbd5e1','transparent','var(--gray-ll)',.7,24)
-      +_franja("_saldoFavMarcar('"+it.id+"')",'Se pagó con el saldo a favor del propietario: marcarlo SALDADO','SALDADO','#cbd5e1','transparent','var(--gray-ll)',.7);
-  if(it&&it.tipo==='egreso'&&it.rendir)return _rendirStrip(it);
-  if(!it||it.tipo!=='egreso')return '';
-  var st=_reintSt(it);
-  var cfg=st==='pendiente'?{bg:'#ffedd5',col:'#c2410c',bd:'#fdba74',t:'A REINTEGRAR',op:1,tit:'A reintegrar. Tocá cuando te lo paguen'}
-    :st==='reintegrado'?{bg:'#f0fdf4',col:'#16a34a',bd:'#bbf7d0',t:'✓ REINTEGRADO',op:.85,tit:'Reintegrado'+(it.reintegroAt?' el '+fmts(it.reintegroAt):'')+'. Tocá para quitar la marca'}
-    :{bg:'transparent',col:'#cbd5e1',bd:'var(--gray-ll)',t:'REINTEGRO',op:.7,tit:'Marcar como gasto a reintegrar (lo pagaste vos o la caja chica)'};
-  return '<div onclick="event.stopPropagation();toggleReintegro(\''+it.id+'\')" title="'+cfg.tit+'" style="position:absolute;top:0;right:0;bottom:0;width:24px;cursor:pointer;display:flex;align-items:center;justify-content:center;background:'+cfg.bg+';border-left:1px solid '+cfg.bd+';border-radius:0 var(--r,10px) var(--r,10px) 0;opacity:'+cfg.op+'">'
-    +'<span style="writing-mode:vertical-rl;transform:rotate(180deg);font-size:9px;font-weight:800;letter-spacing:1.2px;color:'+cfg.col+';white-space:nowrap;user-select:none">'+cfg.t+'</span></div>';
-}
 // ── Anticipos del propietario (plata que te dio para gastar) ──
 // Un ingreso marcado como ANTICIPO es plata del propietario para compras de la
 // obra. Se le asignan los gastos pagados con esa plata; lo que no se gastó queda
@@ -18450,19 +18470,6 @@ function _sfNormalizar(a){
 function _sfNormalizarTodos(){var n=0;_saldoFavAbiertos().forEach(function(a){n+=_sfNormalizar(a);});if(n)sv();return n;}
 function _sfDeMas(){return _saldoFavAbiertos().reduce(function(s,a){return s+Math.max(0,-_anticipoCuenta(a).dif);},0);}
 function _pesos2(n){return '$'+(parseFloat(n)||0).toLocaleString('es-AR',{minimumFractionDigits:2,maximumFractionDigits:2});}
-function _anticipoStrip(it){
-  var on=!!it.anticipo,cerr=it.anticipoEstado==='cerrado';
-  var cfg=!on?{bg:'transparent',col:'#cbd5e1',bd:'var(--gray-ll)',t:'SALDO A FAVOR',op:.7,tit:'Es un pago adelantado (por ejemplo, para materiales): sale de la planilla y queda arriba como saldo a favor del propietario'}
-    :cerr?{bg:'#f1f5f9',col:'#64748b',bd:'#e2e8f0',t:'✓ ANTICIPO CERRADO',op:.85,tit:'Anticipo cerrado. Tocá para verlo'}
-    :{bg:_ANT.bg,col:_ANT.col,bd:_ANT.bd,t:'ANTICIPO',op:1,tit:'Anticipo del propietario. Tocá para ver o asignar los gastos'};
-  return '<div onclick="event.stopPropagation();'+(on?'abrirAnticipo(\''+it.id+'\')':'marcarAnticipo(\''+it.id+'\')')+'" title="'+cfg.tit+'" style="position:absolute;top:0;right:0;bottom:0;width:24px;cursor:pointer;display:flex;align-items:center;justify-content:center;background:'+cfg.bg+';border-left:1px solid '+cfg.bd+';border-radius:0 var(--r,10px) var(--r,10px) 0;opacity:'+cfg.op+'">'
-    +'<span style="writing-mode:vertical-rl;transform:rotate(180deg);font-size:9px;font-weight:800;letter-spacing:1.2px;color:'+cfg.col+';white-space:nowrap;user-select:none">'+cfg.t+'</span></div>';
-}
-function _anticipoStripGasto(it){
-  var a=_anticipoDe(it);
-  return '<div onclick="event.stopPropagation();abrirAnticipo(\''+a.id+'\')" title="Pagado con el saldo a favor «'+esc(a.concepto||'')+'». Tocá para verlo o desmarcarlo" style="position:absolute;top:0;right:0;bottom:0;width:24px;cursor:pointer;display:flex;align-items:center;justify-content:center;background:'+_ANT.bg+';border-left:1px solid '+_ANT.bd+';border-radius:0 var(--r,10px) var(--r,10px) 0">'
-    +'<span style="writing-mode:vertical-rl;transform:rotate(180deg);font-size:9px;font-weight:800;letter-spacing:1.2px;color:'+_ANT.col+';white-space:nowrap;user-select:none">PAGADO</span></div>';
-}
 function marcarAnticipo(id){
   var e=(D.economia||[]).find(function(x){return x.id===id;});if(!e)return;
   e.anticipo=true;e.anticipoEstado='abierto';e.updatedAt=nw();sv();render();
@@ -18483,14 +18490,6 @@ function _rendirBadge(it){
   var t=ab?'💵 A rendir':Math.abs(pd)>=0.01?(pd>0?'💵 Rendido · les debés '+_pesos2(pd):'💵 Rendido · te deben '+_pesos2(-pd)):'💵 Rendido';
   var c=ab?_REN:Math.abs(pd)>=0.01?_ANT:{bg:'#f1f5f9',col:'#64748b',bd:'#e2e8f0'};
   return ' <span onclick="event.stopPropagation();rendirMovimiento(\''+it.id+'\')" title="Tocá para rendir o ver la rendición" style="cursor:pointer;font-size:9.5px;background:'+c.bg+';border:1px solid '+c.bd+';border-radius:9px;padding:1px 7px;color:'+c.col+';font-weight:700;white-space:nowrap;display:inline-block;vertical-align:middle">'+t+'</span>';
-}
-function _rendirStrip(it){
-  var r=it.rendir,ab=r.estado!=='rendido',pd=_rendirPend(it);
-  var cfg=ab?{bg:_REN.bg,col:_REN.col,bd:_REN.bd,t:'A RENDIR',tit:'Plata entregada a rendir. Tocá para rendir la compra'}
-    :Math.abs(pd)>=0.01?{bg:_ANT.bg,col:_ANT.col,bd:_ANT.bd,t:'RENDIDO · DIFERENCIA',tit:'Rendido, con diferencia pendiente. Tocá para verlo'}
-    :{bg:'#f1f5f9',col:'#64748b',bd:'#e2e8f0',t:'✓ RENDIDO',tit:'Rendido. Tocá para verlo'};
-  return '<div onclick="event.stopPropagation();rendirMovimiento(\''+it.id+'\')" title="'+cfg.tit+'" style="position:absolute;top:0;right:0;bottom:0;width:24px;cursor:pointer;display:flex;align-items:center;justify-content:center;background:'+cfg.bg+';border-left:1px solid '+cfg.bd+';border-radius:0 var(--r,10px) var(--r,10px) 0">'
-    +'<span style="writing-mode:vertical-rl;transform:rotate(180deg);font-size:9px;font-weight:800;letter-spacing:1.2px;color:'+cfg.col+';white-space:nowrap;user-select:none">'+cfg.t+'</span></div>';
 }
 // ── En los PDF: lo que está a rendir y lo que queda a favor del propietario ──
 function _rendirPdfPastilla(e){
@@ -18537,11 +18536,11 @@ function _rendirPdfHtml(pid){
 // Economía: "Pendientes" y "Análisis" en una sola fila. Se abre uno por vez; el
 // círculo dice cuántas cosas quedan sin cerrar.
 function _ecoFilaHtml(){
-  var P=_ecoPendientes(),b=function(k,ab,t,n,tit){
-    return '<button type="button" id="eco_b_'+k+'" aria-expanded="'+ab+'" title="'+tit+'" onclick="event.stopPropagation();_ecoAbrir(\''+k+'\')">'+t+(n?'<b>'+(n>99?'99+':n)+'</b>':'')+'<i>'+(ab?'▲':'▼')+'</i></button>';};
+  var P=_ecoPendientes(),b=function(k,ab,t,n,tit,sub,cl){
+    return '<button type="button" id="eco_b_'+k+'" aria-expanded="'+ab+'" title="'+tit+'" onclick="event.stopPropagation();_ecoAbrir(\''+k+'\')">'+t+(n?'<b>'+(n>99?'99+':n)+'</b>':'')+'<i>'+(ab?'▲':'▼')+'</i><small'+(cl?' class="'+cl+'"':'')+'>'+sub+'</small></button>';};
   return '<div class="eco-2 mb-12">'
-    +b('pend',!!S.ecoPendOpen,'⏳ Pendientes',P.n,'A rendir, saldo a favor y a reintegrar')
-    +b('anal',!!S.ecoAnalisisOpen,'📊 Análisis',0,'Presupuesto, rubros, meses y m²')
+    +b('pend',!!S.ecoPendOpen,'⏳ Pendientes',P.n,'A rendir, saldo a favor y a reintegrar',P.sub[0],P.sub[1])
+    +b('anal',!!S.ecoAnalisisOpen,'📊 Análisis',0,'Presupuesto, rubros, meses y m²','Rubros y meses')
     +'</div>'+(S.ecoPendOpen?P.html:'');
 }
 function _ecoAbrir(k){
@@ -18583,7 +18582,9 @@ function _ecoPendientes(){
   // historial quedan siempre a mano, abajo
   var _lk=function(t,fn){return '<button onclick="event.stopPropagation();'+fn+'" style="border:none;background:none;color:'+_ANT.col+';font-size:12.5px;font-weight:700;cursor:pointer;padding:5px 2px">'+t+'</button>';};
   det+='<div class="flex justify-between items-center gap-8">'+(_saldoFavCaja()?'<span></span>':_lk('＋ Cargar saldo a favor','nuevoSaldoFav()'))+(_ecoHistN()?_lk('🕘 Historial','_ecoHistorial()'):'')+'</div>';
-  return {n:nPend,html:'<div class="card mb-12" id="eco_pend_card" style="padding:9px 12px;overflow:hidden">'
+  var _nt=_pr2(favor-reint),sub=favor>=0.01&&reint>=0.01?(Math.abs(_nt)<0.01?['Están a mano','']:_nt>0?['Le debés '+_presMoneda(_nt),'f']:['Te deben '+_presMoneda(-_nt),'d'])
+    :reint>=0.01?['A reintegrar '+_presMoneda(reint),'d']:favor>=0.01?['A favor '+_presMoneda(favor),'f']:nRend?[nRend+' a rendir','']:['Nada pendiente',''];
+  return {n:nPend,sub:sub,html:'<div class="card mb-12" id="eco_pend_card" style="padding:9px 12px;overflow:hidden">'
     +'<div class="flex gap-6 wrap">'+(chips.length?chips.join(''):'<span class="txxs tc3">Nada pendiente</span>')+'</div>'
     +neto
     +'<div style="margin-top:10px">'+det.replace(/class="card mb-12"/g,'class="card mb-8"')+'</div>'
@@ -21297,14 +21298,17 @@ function _swE(ev,el,k,id){
 }
 function _swBloq(){return !!(_sw.bloq&&Date.now()-_sw.bloq<450);}
 // Aviso de abajo con «Deshacer»
-function _toastDeshacer(txt,deshacer){
+function _toastDeshacer(txt,deshacer,otra){
   var p=document.getElementById('toastUndo');if(p)p.remove();
   var d=document.createElement('div');d.id='toastUndo';
   d.style.cssText='position:fixed;left:50%;bottom:90px;transform:translateX(-50%);z-index:4000;background:#1e293b;color:#fff;border-radius:12px;padding:11px 16px;display:flex;align-items:center;gap:16px;font-size:14px;font-weight:600;box-shadow:0 8px 24px rgba(0,0,0,.3);max-width:92vw';
   d.innerHTML='<span>'+esc(txt)+'</span><button style="background:none;border:none;color:#5eead4;font-weight:800;font-size:14px;cursor:pointer;text-decoration:underline;padding:0">Deshacer</button>';
   d.querySelector('button').onclick=function(){d.remove();deshacer();};
+  if(otra){var b=d.querySelector('button').cloneNode();b.textContent=otra.t;b.onclick=function(){d.remove();otra.fn();};d.appendChild(b);
+    // Con dos botones, el texto va arriba y ellos abajo
+    d.style.width='min(400px,calc(100vw - 24px))';d.style.boxSizing='border-box';d.style.flexWrap='wrap';d.style.gap='10px 22px';d.firstChild.style.flex='1 1 100%';}
   document.body.appendChild(d);
-  setTimeout(function(){if(d.parentNode)d.remove();},6000);
+  setTimeout(function(){if(d.parentNode)d.remove();},otra?9000:6000);
 }
 // Ejecuta sin los avisos propios de cada función (el aviso lo da la ficha)
 function _sinToast(fn){var t=window.toast;window.toast=function(){};try{fn();}finally{window.toast=t;}}
