@@ -5117,6 +5117,15 @@ function _sinCompItems(){
     return i.projectId===S.proj&&(i.estado==='ingresado'||!i.estado)&&(!i.materialId||!conComputo[i.materialId]);
   });
 }
+// Cuántos materiales ingresaron, con o sin cómputo y agrupados o no. Cuenta materiales,
+// no unidades ni entregas (500 bolsas de cemento en tres viajes = 1). Es el número de
+// la lista «Ingresados» y el del panel de la obra: una sola cuenta para los dos.
+function _matIngresadosN(sin,mats){
+  if(!mats)mats=pf('materiales').filter(function(m){return !m.visitaId;});
+  var por={};
+  pf('matIngresos').forEach(function(i){if(i.materialId&&(i.estado==='ingresado'||!i.estado))(por[i.materialId]=por[i.materialId]||[]).push(i);});
+  return _filasSinComp(sin||_sinCompItems()).length+mats.filter(function(m){return (por[m.id]||[]).reduce(function(s,i){return s+_qtyEq(m,i);},0)>0;}).length;
+}
 function _itemsSinCompDeGrupo(key){
   return _sinCompItems().filter(function(i){return (i.grupo||'').trim().toLowerCase()===key;});
 }
@@ -6814,7 +6823,7 @@ function _pnBotonesHtml(p,d){
 }
 
 function rDash(mc,p){
-  const pV=pf('visitas');const pM=pf('materiales');const d=_pnPend(p);const nl=_nNotasChat();
+  const pV=pf('visitas');const d=_pnPend(p);const nl=_nNotasChat();
   const cs=(k,antes)=>{const c=(antes||'')+_pnCirculo(k,d);return c?`<div class="pn-cs">${c}</div>`:'';};
   mc.innerHTML=`
   ${_bannerObraCerrada(p)}${_zocaloAlertas()}${_zocaloBandeja()}${_zocaloFotosEspera()}
@@ -6822,7 +6831,7 @@ function rDash(mc,p){
   <div class="g2 dash-stats mb-12">
     <div class="card stat card-click" onclick="event.stopPropagation();_irMod('visitas')"><div class="stico" style="background:var(--blue-bg);color:var(--blue)">${I.clip}</div><div><div class="stval" style="color:var(--blue)">${pV.length}</div><div class="stlbl">Visitas</div></div></div>
     <div class="card stat card-click" onclick="event.stopPropagation();S.notasVencF=false;_irMod('notas')"><div class="stico" style="background:#FEFCE8;color:#ca8a04">${I.nota}</div><div><div class="stval" style="color:#ca8a04">${pf('notas').length}</div><div class="stlbl">Notas</div></div>${cs('notas',nl?`<span class="pn-c" style="background:#0d9488" title="Mensajes nuevos">${nl}</span>`:'')}</div>
-    <div class="card stat card-click" onclick="event.stopPropagation();_irMod('materiales')"><div class="stico" style="background:var(--purple-bg);color:var(--purple)">${I.pkg}</div><div><div class="stval" style="color:var(--purple)">${pM.length}</div><div class="stlbl">Materiales</div></div>${cs('materiales')}</div>
+    <div class="card stat card-click" onclick="event.stopPropagation();_irMod('materiales')"><div class="stico" style="background:var(--purple-bg);color:var(--purple)">${I.pkg}</div><div><div class="stval" style="color:var(--purple)" title="Materiales ingresados">${_matIngresadosN()}</div><div class="stlbl">Materiales</div></div>${cs('materiales')}</div>
     <div class="card stat card-click" onclick="event.stopPropagation();_irMod('economia')"><div class="stico" style="background:var(--cyan-bg);color:var(--cyan)">${I.eco}</div><div><div class="stval" style="color:var(--cyan)">${pf('economia').length}</div><div class="stlbl">Movimientos</div></div>${cs('economia')}</div>
     <div class="card stat card-click" onclick="event.stopPropagation();S.notasVencF=false;S.mod='notas';_notasVer('tareas')"><div class="stico" style="background:var(--pink-bg);color:var(--pink)">${I.chklist}</div><div><div class="stval" style="color:var(--pink)">${pf('notas').filter(n=>n.tipo==='pendiente'&&!_notaHecha(n)).length}</div><div class="stlbl">Tareas pend.</div></div></div>
     <div class="card stat card-click" onclick="event.stopPropagation();_irMod('documentos')"><div class="stico" style="background:var(--gray-ll);color:var(--slate)">${I.file}</div><div><div class="stval" style="color:var(--slate)">${pf('documentos').length+pf('enlaces').length}</div><div class="stlbl">Docs+Links</div></div></div>
@@ -8483,7 +8492,7 @@ function renderMatItems(){
   }
   // Las listas y cuánto hay en cada una; con un punto rojo si algo está atrasado
   // En Ingresados cuenta lo que de verdad entró; el cómputo que falta se ve igual, en 0
-  var _cu={pedir:_apedir.length,pedidos:_peds.length,exist:_exist.length,comprados:_comps.length,alq:_alqDe().length,obra:_filasSinComp(_sinComp).length+enriched.filter(function(m){return m.totalIng>0;}).length};
+  var _cu={pedir:_apedir.length,pedidos:_peds.length,exist:_exist.length,comprados:_comps.length,alq:_alqDe().length,obra:_matIngresadosN(_sinComp,items)};
   if(!S.matFilter&&!_matLista())_matVerLista(['pedidos','pedir','comprados','obra','exist','alq'].find(function(k){return _cu[k];})||'pedir');
   var _L=_matLista(),_nT=function(l){return l.filter(function(i){return _matTarde(i,i.estado);}).length;};
   var _elL=$('mat_listas');if(_elL)_elL.innerHTML=_matListasHtml(_cu,{pedir:_nT(_apedir),pedidos:_nT(_peds),comprados:_nT(_comps)});
