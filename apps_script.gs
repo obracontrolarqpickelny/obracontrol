@@ -1438,6 +1438,7 @@ var SEG_TABLAS = {
 };
 var SEG_TOPE_FOTO = 12 * 1024 * 1024;
 var SEG_TOPE_MODELO = 8 * 1024 * 1024;
+var SEG_FOTOS_MAX = 30;                    // fotos por semana: entre 10 y 30 (lo mínimo lo avisa el visor)
 
 function _segCarpeta() { return _carpeta(_raiz(), '_SEGUIMIENTO'); }
 function _segNo() { return _json({ ok: false, sinAcceso: true, error: 'Este acceso no está habilitado.' }); }
@@ -1473,6 +1474,71 @@ function _segPaquete(pid, m) {
   return f ? _dotLeerJSON(f) : null;
 }
 
+/** Carpeta de las fotos preparadas de una obra: las de las semanas cargadas (s10-1.jpg) y las que el estudio tapó (t_<fid>.jpg). */
+function _segFotosCarpeta(pid) { return _carpeta(_segCarpeta(), 'fotos_' + _segId(pid)); }
+function _segNombreFoto(n) { return /^[a-z0-9]{1,8}-\d{1,3}$|^t_[a-f0-9]{24}$/.test(String(n || '')) ? String(n) + '.jpg' : ''; }
+function _segPreparada(pid, n) { n = _segNombreFoto(n); return n ? _archivoPorNombre(_segFotosCarpeta(pid), n) : null; }
+/** La foto como se puede ver: si el estudio la tapó, sale solo la tapada. */
+function _segFotoVer(pid, fid, driveId) {
+  var t = _segPreparada(pid, 't_' + fid);
+  return _segFotoB64(t ? t.getId() : driveId);
+}
+function _segFotoDePaquete(paq, fid) {
+  return !!paq && (paq.partes || []).some(function (p) { return (p.fotos || []).some(function (x) { return x.fid === fid; }); });
+}
+
+// ─── % de avance: se lee de ObraCertif cada vez que alguien abre el seguimiento ───
+// Salen SOLO porcentajes. Importes, incidencias, pagos y notas se usan para calcular y quedan acá.
+function _segCertArchivo(id) {
+  if (!/^[\w-]{4,40}$/.test(String(id || ''))) return null;
+  var ca = CacheService.getScriptCache(), k = 'segcert_' + id, v = ca.get(k);
+  if (v) try { var g = DriveApp.getFileById(v); if (!g.isTrashed()) return g; } catch (e) { }
+  var rs = DriveApp.getFoldersByName('ObraCertif_Datos');
+  while (rs.hasNext()) {
+    var cs = rs.next().getFolders();
+    while (cs.hasNext()) {
+      var c = cs.next();
+      if (c.getName().slice(-(id.length + 2)) !== '[' + id + ']') continue;
+      var f = _archivoPorNombre(c, 'datos.json');
+      if (f) { ca.put(k, f.getId(), 21600); return f; }
+    }
+  }
+  return null;
+}
+function _segDiaN(f) { var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(f || '')); return m ? Math.round(Date.UTC(+m[1], m[2] - 1, +m[3]) / 864e5) : null; }
+/** Semana de obra de una fecha: la 1 es la del inicio, de lunes a domingo. */
+function _segSemana(inicio, f) {
+  var a = _segDiaN(inicio), b = _segDiaN(f); if (a === null || b === null) return null;
+  return Math.floor((b - (a - (a + 3) % 7)) / 7) + 1;
+}
+function _segAvance(paq) {
+  if (!paq || !paq.certificados) return paq && paq.avance || null;
+  try {
+    var f = _segCertArchivo(paq.certificados), d = f && _dotLeerJSON(f), cs = d && d.certs;
+    if (!cs || !cs.length) return paq.avance || null;
+    var sem = [], ru = {}, prev = 0;
+    cs.forEach(function (c, i) {
+      var s = _segSemana(paq.inicio, c.fecha_medicion);
+      if (s === null) { if (i === cs.length - 1) return; s = prev + 1; }   // el último sin fecha de medición todavía se está cargando
+      if (s < prev || s < 1) return;
+      var it = c.items_c || [], tot = 0, ac = 0;
+      it.forEach(function (x) { var n = +x.importe_actual || 0; tot += n; ac += n * (+x.pct_acum || 0); });
+      if (!tot) return;
+      if (s === prev) sem.pop();
+      sem.push({ s: s, pct: Math.round(1000 * ac / tot) / 10, cert: i + 1, fecha: String(c.fecha_medicion || '').slice(0, 10) }); prev = s;
+      it.forEach(function (x) { var k = String(x.n); (ru[k] = ru[k] || { n: x.n, t: String(x.desc || ''), v: {} }).v[s] = Math.round(100 * (+x.pct_acum || 0)); });
+    });
+    return sem.length ? { semanas: sem, rubros: Object.keys(ru).map(function (k) { return ru[k]; }) } : (paq.avance || null);
+  } catch (err) { console.warn('avance: ' + err); return paq.avance || null; }
+}
+/** El paquete como lo recibe el propietario: con el % del día y sin lo interno. */
+function _segPaqueteVer(paq, estudio) {
+  if (!paq) return null;
+  paq.avance = _segAvance(paq); delete paq.certificados;
+  if (!estudio) delete paq.cruces;
+  return paq;
+}
+
 /** Lo que ve el propietario. Se arma campo por campo: nunca sale el registro entero. */
 function _segPublico(pid) {
   var s = _segEstado(pid), paq = _segPaquete(pid, s.modelo.publicado);
@@ -1484,7 +1550,7 @@ function _segPublico(pid) {
       fotos: (a.fotos || []).map(function (x) { return { fid: x.fid, titulo: x.titulo }; })
     };
   }).sort(function (a, b) { return a.fecha === b.fecha ? (a.publicado < b.publicado ? -1 : 1) : (a.fecha < b.fecha ? -1 : 1); });
-  return { ok: true, publicado: true, actualizado: s.actualizado || s.modelo.publicado.fecha, paquete: paq, avances: av };
+  return { ok: true, publicado: true, actualizado: s.actualizado || s.modelo.publicado.fecha, paquete: _segPaqueteVer(paq, false), avances: av };
 }
 
 /** Propietario. No toma el lock: solo lee. */
@@ -1497,8 +1563,10 @@ function _segPost(b) {
     if (s.modelo.publicado) Object.keys(s.publicados).forEach(function (k) {
       (s.publicados[k].fotos || []).forEach(function (x) { if (x.fid === fid) hay = x; });
     });
-    if (!hay) return _segNo();
-    return _segFotoB64(hay.driveId);
+    if (hay) return _segFotoVer(pid, fid, hay.driveId);
+    var pre = _segPreparada(pid, fid);
+    if (!pre || !_segFotoDePaquete(_segPaquete(pid, s.modelo.publicado), fid)) return _segNo();
+    return _segFotoB64(pre.getId());
   }
   return _json({ ok: false, error: 'Acción desconocida.' });
 }
@@ -1586,6 +1654,12 @@ function _segLimpiar(x) {
   return o;
 }
 
+function _segPreparadas(pid) {
+  var it = _segFotosCarpeta(pid).getFiles(), l = [];
+  while (it.hasNext()) l.push(it.next().getName().replace(/\.jpg$/, ''));
+  return l;
+}
+
 function _segEstudio(b) {
   var d = _dotDatos(), pid = String(b.pid || '');
   var obra = (d.projects || []).filter(function (p) { return p && p.id === pid; })[0];
@@ -1613,7 +1687,8 @@ function _segEstudio(b) {
       .map(function (k) { return { clave: k, titulo: s.publicados[k].titulo, fecha: s.publicados[k].fecha }; });
     var m = s.modelo.borrador || s.modelo.publicado;
     return _json({
-      ok: true, obra: { id: pid, nombre: obra.name || '' }, modelo: s.modelo, paquete: _segPaquete(pid, m),
+      ok: true, obra: { id: pid, nombre: obra.name || '' }, modelo: s.modelo, paquete: _segPaqueteVer(_segPaquete(pid, m), true),
+      preparadas: _segPreparadas(pid),
       registros: regs, huerfanos: huerfanos, vista: _segPublico(pid)
     });
   }
@@ -1621,12 +1696,29 @@ function _segEstudio(b) {
   if (a === 'sync_seg_foto' && b.wa) {
     var fw = DriveApp.getFileById(String(b.wa)), pa = fw.getParents(), carpW = _fwCarpeta(pid), suya = false;
     while (pa.hasNext()) if (pa.next().getId() === carpW) suya = true;
-    return suya ? _segFotoB64(String(b.wa)) : _json({ ok: false, error: 'Esa foto no es de esta obra.' });
+    return suya ? (b.original ? _segFotoB64(String(b.wa)) : _segFotoVer(pid, _segFid(pid, String(b.wa)), String(b.wa))) : _json({ ok: false, error: 'Esa foto no es de esta obra.' });
   }
   if (a === 'sync_seg_foto') {
     var ft = r ? _segFotosDe(pid, r).filter(function (x) { return x.fid && x.fid === b.foto; })[0] : null;
     if (!ft) Object.keys(s.publicados).forEach(function (k) { (s.publicados[k].fotos || []).forEach(function (x) { if (x.fid === b.foto) ft = x; }); });
-    return ft ? _segFotoB64(ft.driveId) : _json({ ok: false, error: 'No encuentro esa foto.' });
+    if (ft) return b.original ? _segFotoB64(ft.driveId) : _segFotoVer(pid, ft.fid, ft.driveId);
+    var pr = _segPreparada(pid, b.foto);
+    return pr ? _segFotoB64(pr.getId()) : _json({ ok: false, error: 'No encuentro esa foto.' });
+  }
+  // Foto ya preparada en el teléfono o la computadora: una de las semanas cargadas o una con zonas tapadas
+  if (a === 'sync_seg_foto_subir') {
+    var nf = _segNombreFoto(b.nombre), by = String(b.b64 || '');
+    if (!nf || !by) return _json({ ok: false, error: 'Esa foto no tiene un nombre válido.' });
+    if (by.length > 4 * 1024 * 1024) return _json({ ok: false, error: 'La foto es muy pesada.' });
+    var bin = Utilities.base64Decode(by);
+    if ((bin[0] & 255) !== 255 || (bin[1] & 255) !== 216) return _json({ ok: false, error: 'La foto tiene que ser JPG.' });
+    var cf = _segFotosCarpeta(pid), vieja = _archivoPorNombre(cf, nf);
+    cf.createFile(Utilities.newBlob(bin, 'image/jpeg', nf)); if (vieja) vieja.setTrashed(true);
+    return _json({ ok: true });
+  }
+  if (a === 'sync_seg_foto_destapar') {
+    var vt = _segPreparada(pid, 't_' + String(b.foto || '')); if (vt) vt.setTrashed(true);
+    return _json({ ok: true });
   }
   if (a === 'sync_seg_modelo') {
     var p = b.paquete || {}, mo = p.modelo;
@@ -1634,7 +1726,7 @@ function _segEstudio(b) {
     if (p.obraId && p.obraId !== pid) return _json({ ok: false, error: 'Ese modelo es de otra obra.' });
     if (mo.elementos.some(function (e) { return !e || !e.id; })) return _json({ ok: false, error: 'Al modelo le faltan los identificadores de los elementos.' });
     var limpio = { formato: p.formato };
-    ['nombre', 'rol', 'inicio', 'estado', 'etapas', 'glosario', 'guia', 'estimado', 'terminada', 'modelo'].forEach(function (k) { if (p[k] !== undefined) limpio[k] = _segLimpiar(p[k]); });
+    ['nombre', 'rol', 'inicio', 'estado', 'etapas', 'glosario', 'guia', 'estimado', 'terminada', 'modelo', 'semanas', 'partes', 'piezas', 'rubros', 'capas', 'avance', 'certificados', 'cruces'].forEach(function (k) { if (p[k] !== undefined) limpio[k] = _segLimpiar(p[k]); });
     var txt = JSON.stringify(limpio);
     if (txt.length > SEG_TOPE_MODELO) return _json({ ok: false, error: 'El modelo es muy pesado.' });
     var nombre = 'modelo_' + _segId(pid) + '_' + Date.now().toString(36) + Utilities.getUuid().slice(0, 4) + '.json';
@@ -1691,6 +1783,7 @@ function _segEstudio(b) {
       if (fotos.some(function (y) { return y.fid === x.fid; })) return;
       fotos.push({ fid: x.fid, driveId: x.id, titulo: x.dia && x.dia !== _segFecha(r) ? 'Foto del ' + x.dia.split('-').reverse().join('/') : '' });
     });
+    if (fotos.length > SEG_FOTOS_MAX) return _json({ ok: false, error: 'Son ' + fotos.length + ' fotos. El máximo por semana es ' + SEG_FOTOS_MAX + '.' });
     if ([titulo, texto].concat(fotos.map(function (x) { return x.titulo; })).some(_segTieneMonto)) return _json({ ok: false, monto: true, error: 'No se publicó: el título, el texto o el pie de una foto tiene un monto. Sacalo del registro o no incluyas ese texto.' });
     // Misma clave = mismo avance: volver a publicar lo reemplaza, no lo repite
     s.publicados[clave] = {

@@ -25,30 +25,27 @@ r("<!--DATOS-->", '<script type="text/plain" id="logo64">' + logo + "</script>")
 # el visor arranca cuando llegaron los datos
 r('<script>\n{\nconst $ =', "<script>\nwindow.SEG_VISOR = function (DATOS) {\nconst $ =")
 r('const DATOS = JSON.parse(document.getElementById("datos").textContent);\n', "")
-r("ruta();\n}\n</script>", "ruta();\nreturn {OBRAS, abrirParte, pestana, aviso, colorear: aplicarEstados, r3: () => R3, parte: () => P};\n};\n</script>\n<script>\n"
+r("ruta();\n}\n</script>", "ruta();\nreturn {OBRAS, abrirParte, pestana, aviso, fichaCruce, hash: hashParte, r3: () => R3, parte: () => P, k: () => iParte, pasando: () => !!reproduciendo};\n};\n</script>\n<script>\n"
   + (A / "extra.js").read_text(encoding="utf-8") + "</script>")
-# avances vinculados a elementos: el color sale del vínculo, no de la etapa
-r('s = fin ? "fin" : st[e.etapa];', 's = fin ? "fin" : P.seg ? window.SEG.estado(P, e, O, iParte) : st[e.etapa];')
-r("  R3.fut.visible = futOn;\n}", "  R3.fut.visible = futOn;\n  window.SEG.sectores(R3, P, O, iParte);\n}")
-r("  const p = o.partes[k];\n  if (p.tipo", "  const p = o.partes[k];\n  if (window.SEG) return window.SEG.linea(o, k);\n  if (p.tipo")
-r("<h3>Etapas</h3>", '${P.seg || fin ? "<!--" : ""}<h3>Etapas</h3>')
-r('.join("")}</ul>\n   <details class="estim" open>', '.join("")}</ul>${P.seg || fin ? "-->" : ""}\n   <details class="estim">')
-r('${fin ? "Recorrido de la casa" : "Qué se hizo"}</h3>${lista(', '${fin ? "Recorrido de la casa" : "En el modelo"}</h3>${lista(')
-r("<h3>Inconvenientes</h3>${lista(\"inconvenientes\", fin ? \"Ninguno: este parte es la vista de la casa terminada.\" : \"Ninguno.\")}\n", "")
-r('<h3>Lo que sigue</h3>${lista("sigue", "Sin novedades.")}\n', "")
+# la plantilla trae lugares para lo que va solo en la página del estudio: acá no va nada de eso
+for k in ("/*ESTUDIO_CSS*/", "/*ESTUDIO_JS*/"):
+    r(k, "")
+# obras sin semanas cargadas: el color sale del vínculo, no de la etapa
+r('return fin ? "fin" : st[e.etapa];', 'return fin ? "fin" : window.SEG.estado(P, e, O, iParte);')
+r("  R3.fut.visible = fin;\n}", "  R3.fut.visible = fin;\n  window.SEG.sectores(R3, P, O, iParte);\n}")
+r("iniciar3D(); aplicarEstados(); ponerMarcas();\n}", "iniciar3D(); aplicarEstados(); ponerMarcas();\n  window.SEG.alAbrir();\n}")
+r('"Semana " + p.n : "Parte " + p.n;', '"Semana " + p.n : "Avance " + p.n;')
+r('(p.tipo === "semana" ? "Sem. " : "Parte ") + p.n', '(p.tipo === "semana" ? "Sem. " : "Avance ") + p.n')
+r('${i === u ? "actual" : corto(p.fecha)}', '${p.borrador ? "borrador" : i === u ? "actual" : corto(p.fecha)}')
+r('<span><i class="sw n"></i>Esta semana</span>', '<span><i class="sw n"></i>${O.semanas ? "Esta semana" : "En este avance"}</span>')
+r('${fin ? "" : `<h3>Lo que sigue</h3>', '${fin || !(P.sigue || []).length ? "" : `<h3>Lo que sigue</h3>')
+r('${O.avance ? rubrosHtml() : `<h3>Etapas</h3>', '${O.avance ? rubrosHtml() : P.seg || fin ? "" : `<h3>Etapas</h3>')
+r('<details class="estim" open><summary>Lo que todavía es estimado', '<details class="estim"><summary>Lo que todavía es estimado')
 r("<p>${conTerm(P.resumen, O.glosario)}</p>", '<p style="white-space:pre-line">${conTerm(P.resumen, O.glosario)}</p>')
-r("<span><i class=\"sw n\"></i>Este parte</span><span><i class=\"sw g\"></i>Ya hecho</span><span><i class=\"sw r\"></i>Lo que viene</span>",
-  "<span><i class=\"sw n\"></i>En este avance</span><span><i class=\"sw g\"></i>En avances anteriores</span><span><i class=\"sw r\"></i>Sin avance publicado</span>")
-r(">Parte ${p.n} · ${fechaLarga(p.fecha)}</option>", ">${p.tipo === \"terminada\" ? \"Casa terminada\" : \"Avance \" + p.n + \" · \" + fechaLarga(p.fecha)}</option>")
-r('<div class="sub">${esc(O.nombre)} · ${esc(O.rol)} · ${fechaLarga(P.fecha)}</div>', '<div class="sub">${esc(O.nombre)}${P.fecha ? " · " + fechaLarga(P.fecha) : ""}</div>')
-r("(${fechaLarga(P.fecha)})`, \"\", plano(P.resumen)", "${P.fecha ? \" (\" + fechaLarga(P.fecha) + \")\" : \"\"}`, \"\", plano(P.resumen)")
 r('<div class="foto"><img src=', '<div class="foto"><img data-fid="${esc(f.fid || "")}" src=')
-r('`<p class="aviso">Sin ubicar en el 3D: ${esc(f.aviso || "no tiene puntos conocidos suficientes.")}</p>`', '""')
-r(' Cada foto se va a ubicar en el modelo: dónde estaba la cámara y hacia dónde miraba. Si una foto no tiene puntos conocidos, se muestra igual, con un aviso.', "") if t.count(' Cada foto se va a ubicar en el modelo') else None
 r(" Salen del plano del 18 de diciembre.", "")
-r('aviso("Parte " + O.partes[k].n);', 'aviso(O.partes[k].tipo === "terminada" ? "Casa terminada" : "Avance " + O.partes[k].n);')
 r('$("#volver").addEventListener("click", () => ir(CLIENTE ? "inicio" : "obras"));', '$("#volver").addEventListener("click", () => window.SEG.volver());')
-r('$("#volver").textContent = "Portada"; }', '$("#volver").textContent = window.SEG.textoVolver; }')
-r("  // tocar un ambiente en modo «por dentro»\n  ren.domElement.addEventListener(\"click\", ev => {\n", "  // tocar un elemento para vincularlo (estudio) o un ambiente en modo «por dentro»\n  ren.domElement.addEventListener(\"click\", ev => {\n    if (window.SEG.tocar(ev, R3)) return;\n")
+r('if (CLIENTE) $("#volver").textContent = "Inicio";', '$("#volver").textContent = window.SEG.textoVolver;')
+r("performance.now() - ini[2] > 600 || fotoAbierta) return;", "performance.now() - ini[2] > 600 || fotoAbierta) return;\n    if (window.SEG.tocar(ev, R3, instOn)) return;   // en el estudio, con un avance elegido, tocar vincula")
 (A.parent / "seguimiento.html").write_text(t, encoding="utf-8", newline="\r\n")
 print("seguimiento.html", len(t) // 1024, "KB")

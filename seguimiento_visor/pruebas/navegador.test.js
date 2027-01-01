@@ -25,7 +25,7 @@ test('estudio y propietarios, de punta a punta', { timeout: 110000 }, async t =>
     const p = await propietario('colAna', 'obraA1', CLAVE.ana, true); await abrir(p); await p.getByText('Seguimiento 3D todavía no publicado').waitFor(); await foto(p, '1_sin_publicar'); await p.context().close();
   });
   await t.test('desde la visita se abre el visor de esa obra, en la misma ventana', async () => {
-    await e.goto(U + '/index.html?proj=obraA1'); await e.getByRole('button', { name: 'Seguimiento 3D' }).waitFor(); await foto(e, '2_panel');
+    await e.goto(U + '/index.html?proj=obraA1'); await e.getByRole('button', { name: 'Seguimiento', exact: true }).waitFor(); await foto(e, '2_panel');
     await e.evaluate(() => { S.mod = 'visitas'; S.visitaDetail = 'visA'; render(); }); await e.getByRole('button', { name: 'Seguimiento 3D' }).click();
     await e.waitForURL(/seguimiento\.html\?proj=obraA1&reg=visitas/); A.equal(e.context().pages().length, 1);
   });

@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Seguimiento de obra</title>
 <meta name="robots" content="noindex"><meta name="referrer" content="no-referrer">
-<meta name="claude:search" content="Página de seguimiento de obra de un estudio de arquitectura para mostrarle al dueño de la casa cómo avanza su obra. Tiene portada y un parte de obra con un modelo 3D de la casa, el plano, las fotos ubicadas y una guía de la casa. Sobria, clara, con colores solo para marcar el avance por etapas.">
+<meta name="claude:search" content="Página de seguimiento de obra de un estudio de arquitectura para mostrarle al dueño de la casa cómo avanza su obra. Tiene portada y un parte de obra por semana, con la barra de avance y un modelo 3D de la casa, el plano, las fotos ubicadas y una guía de la casa. Sobria, clara, con colores solo para marcar el avance por etapas.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Inter+Tight:wght@500;600&display=swap" rel="stylesheet">
 <style>
@@ -48,7 +48,7 @@ button{font:inherit;color:inherit}
 .barra i{display:block;height:100%;background:var(--nar)}
 .sub{color:var(--sub);font-size:14px}
 /* parte */
-#parte .cuerpo{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:0;height:calc(100dvh - 69px)}
+#parte .cuerpo{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:0}
 #parte .izq{display:flex;flex-direction:column;border-right:1px solid var(--lin);min-height:0}
 .tabs{display:flex;gap:4px;padding:8px;border-bottom:1px solid var(--lin);overflow-x:auto;background:var(--pan)}
 .tabs button{flex:none;min-height:40px;padding:0 14px;border:1px solid transparent;border-radius:9px;background:none;font-weight:600;color:var(--sub);cursor:pointer}
@@ -67,7 +67,7 @@ button{font:inherit;color:inherit}
 .ley{position:absolute;right:10px;top:10px;background:color-mix(in srgb,var(--pan) 90%,transparent);border:1px solid var(--lin);border-radius:10px;padding:8px 10px;font-size:13px;display:grid;gap:4px}
 .ley span{display:flex;align-items:center;gap:6px}
 .sw{width:16px;height:12px;border-radius:3px;border:1px solid var(--sub);flex:none}
-.sw.n{background:var(--nar)}.sw.g{background:var(--gris)}.sw.r{background:repeating-linear-gradient(45deg,var(--sub) 0 2px,transparent 2px 5px)}.sw.t{background:transparent;border-style:dashed}.sw.c{background:var(--pan)}
+.sw.n{background:var(--nar)}.sw.g{background:linear-gradient(90deg,#f3f3ef 50%,#8d877e 50%)}.sw.r{background:repeating-linear-gradient(45deg,var(--sub) 0 2px,transparent 2px 5px)}.sw.t{background:transparent;border-style:dashed}.sw.c{background:var(--pan)}
 #fotoSobre{position:absolute;inset:0;pointer-events:none;display:none}
 #fotoSobre img{width:100%;height:100%;object-fit:contain}
 #mezcla{display:none;position:absolute;left:10px;right:10px;top:10px;background:var(--pan);border:1px solid var(--lin);border-radius:10px;padding:8px 12px;align-items:center;gap:10px}
@@ -112,14 +112,76 @@ dialog h3{margin:0 0 6px;font-size:20px}
 #toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;font-weight:600;display:none;z-index:9}
 .cargando{position:absolute;inset:0;display:grid;place-items:center;color:var(--sub)}
 @media(max-width:860px){
- #parte .cuerpo{display:block;height:auto}
+ #parte .cuerpo{display:block}
  #parte .izq{border-right:0;border-bottom:1px solid var(--lin)}
- #parte .panel{height:62vh;flex:none}
+ #parte .panel{flex:none}
  #pplano,#pfotos,#pguia{height:auto!important;min-height:40vh}
  .ley{font-size:12px;padding:6px 8px}
 }
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
-/*ESTUDIO_CSS*/
+/* avance y semanas */
+#parte.on{display:flex;flex-direction:column;height:100dvh}
+#parte .cuerpo{flex:1;min-height:0;height:auto}
+.avz{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 16px;align-items:center;padding:10px max(3vw,16px);background:var(--pan);border-bottom:1px solid var(--lin)}
+.pc{font:600 34px/1 "Inter Tight",Inter,sans-serif;font-variant-numeric:tabular-nums}
+.pc small{font-size:18px;font-weight:600}
+.prog{display:flex;height:14px;border-radius:99px;background:var(--lin);overflow:hidden}
+.prog i{display:block;height:100%}.prog .ya{background:var(--ink)}.prog .hoy{background:var(--nar)}
+.avz .nota{font-size:13px;color:var(--sub);margin-top:5px}
+.avz .nota b{color:var(--ink);font-weight:600}
+.sems{display:flex;align-items:center;gap:8px;padding:8px max(3vw,16px);background:var(--pan);border-bottom:1px solid var(--lin)}
+.sems .fijo{flex:none;min-width:44px;padding:0 12px}
+#tira{display:flex;gap:6px;overflow-x:auto;scrollbar-width:thin;padding:3px;flex:1}
+#tira button{flex:none;min-width:52px;min-height:44px;padding:3px 9px;border:1px solid var(--lin);border-radius:10px;background:none;cursor:pointer;line-height:1.15;text-align:center;font-weight:600}
+#tira button span{display:block;font-size:12px;font-weight:400;color:var(--sub);white-space:nowrap}
+#tira button:hover{border-color:var(--sub)}
+#tira button[aria-current=true]{background:var(--nar);border-color:var(--nar);color:#1e1206}
+#tira button[aria-current=true] span{color:#1e1206}
+.herr .btn.chico{width:44px;padding:0;display:grid;place-items:center}
+.herr svg{width:20px;height:20px}
+#ficha{position:absolute;left:10px;right:10px;bottom:62px;max-width:440px;background:var(--pan);border:1px solid var(--lin);border-radius:12px;padding:12px 48px 12px 14px;display:none;box-shadow:0 4px 18px #0002}
+#ficha h3{font-size:17px;margin:0 0 3px}#ficha p{margin:0;font-size:15px}#ficha .cu{color:var(--sub);font-size:14px;margin-top:5px}
+#ficha .x{position:absolute;right:4px;top:4px;width:44px;height:44px;border:0;background:none;font-size:22px;cursor:pointer}
+#pista{position:absolute;left:50%;bottom:64px;transform:translateX(-50%);background:var(--ink);color:var(--bg);border-radius:99px;padding:7px 14px;font-size:14px;font-weight:600;pointer-events:none;white-space:nowrap}
+.rub{list-style:none;margin:0;padding:0;display:grid;gap:2px}
+.rub button{display:grid;grid-template-columns:minmax(0,1fr) 92px 46px;gap:10px;align-items:center;width:100%;min-height:40px;border:0;background:none;padding:4px 6px;border-radius:8px;text-align:left;cursor:pointer;font-size:15px}
+.rub button:hover{background:var(--pan)}
+.rub .prog{height:8px}.rub .v{text-align:right;font-variant-numeric:tabular-nums;font-weight:600;font-size:14px}
+.foto img{cursor:zoom-in}
+.capas{display:grid;gap:18px}
+.muestra{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);border:1px solid var(--lin);border-radius:12px;overflow:hidden;background:var(--pan)}
+.muestra>div{border-left:1px solid var(--lin)}.muestra>div:first-child{border-left:0}
+.muestra i{display:block;height:96px;background-size:120px}
+.muestra p{margin:0;padding:7px 8px 0;font-size:14px;line-height:1.3;font-weight:600}
+.muestra small{display:block;padding:2px 8px 8px;color:var(--sub);font-size:13px}
+.muestra .ahora small{color:var(--ink);font-weight:600}.muestra .falta i{background-image:repeating-linear-gradient(135deg,#8a9096 0 2px,transparent 2px 9px)!important;background-size:auto}
+#visor{max-width:none;max-height:none;width:100vw;height:100dvh;border:0;border-radius:0;background:#111417;color:#f1efec;padding:0}
+#visor[open]{display:grid;grid-template-rows:minmax(0,1fr) auto}
+#visor img{width:100%;height:100%;object-fit:contain;display:block}
+#visor .pieV{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:10px 14px}
+#visor .pieV p{flex:1 1 320px;margin:0;font-size:15px}
+#visor .btn{background:#23282d;border-color:#3b4248;color:#f1efec}
+#inicio .hoyv{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 16px;align-items:center;margin:18px 0 20px;max-width:34em}
+#inicio .pc{font-size:52px}#inicio .pc small{font-size:26px}
+#inicio .acc{flex-direction:column;align-items:stretch;max-width:20em}
+@media(min-width:861px){body:has(#parte.on) .pie{display:none}}
+@media(max-width:860px){
+ #parte.on{display:block;height:auto}
+ #parte .panel{height:56vh}
+ .tx{display:none}.cab{padding-block:8px}.cab .logo img{height:32px}
+ .sems{position:sticky;top:0;z-index:5}
+ .muestra{grid-auto-flow:row;grid-auto-columns:auto}.muestra>div{display:grid;grid-template-columns:96px minmax(0,1fr);border-left:0;border-top:1px solid var(--lin)}.muestra>div:first-child{border-top:0}.muestra i{height:100%;min-height:58px;grid-row:1/3}
+}
+/* instalaciones */
+#ley .cap{display:flex;align-items:center;gap:8px;min-height:40px;padding:0 10px;border:1px solid var(--lin);border-radius:9px;background:var(--pan);font-size:14px;font-weight:600;cursor:pointer;text-align:left}
+#ley .cap i{width:18px;height:8px;border-radius:9px;flex:none;background:var(--c)}
+#ley .cap[aria-pressed=false]{color:var(--sub);font-weight:400}#ley .cap[aria-pressed=false] i{background:none;border:1px solid var(--sub)}
+#ley.inst{max-width:none}#ley .sub{font-size:12.5px;max-width:15em}
+.mk.cr{background:#d3222f}.mk.cr.interferencia{background:#b0128c;border-radius:7px}.mk.cr.analizar{background:#fff;color:#1e2226;border-color:#1e2226}
+.mk.cr.sel{background:#1e2226;color:#fff}
+#ficha{max-height:calc(100% - 76px);overflow:auto}#ficha summary{font-weight:600;min-height:40px;display:flex;align-items:center;cursor:pointer}#ficha ul{margin:4px 0;padding-left:18px;font-size:15px}
+@media(max-width:860px){#ley.inst{left:10px;right:10px;display:flex;gap:5px;padding:6px;overflow-x:auto;scrollbar-width:thin}#ley.inst .cap{flex:none;padding:0 10px;font-size:13px}#ley.inst .sub{flex:none;max-width:none;align-self:center;padding:0 6px}}
+
 /* ---- vista conectada con Obra Control (extra.css) ---- */
 #segMsg{position:fixed;inset:0;z-index:20;background:var(--bg);display:grid;place-items:center;padding:24px;text-align:center}
 #segMsg[hidden]{display:none}
@@ -136,13 +198,11 @@ dialog h3{margin:0 0 6px;font-size:20px}
 /* cabecera */
 #parte .cab{padding:12px 24px;gap:12px;flex-wrap:nowrap}
 #volver{order:-1;flex:none}
-.cab .logo{padding:0;margin:0 4px 0 8px;flex:none}.cab .logo img{height:36px}
+.cab .logo{padding:5px 8px;margin:0 2px 0 4px;flex:none}.cab .logo img{height:32px}
 .cab .titulos{flex:1;display:grid;gap:1px;line-height:1.25}
 .cab .titulos .tit{font-size:16px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .cab #segFecha{font-size:13px;color:var(--sub)}
-#selParte{width:290px;flex:none;padding:0 34px 0 14px!important}
 .foto img[data-fid]{background:var(--lin)}
-#parte .cuerpo{height:calc(100dvh - 65px)}
 .tabs{padding:8px 16px}
 .tabs button{font-size:14px;min-height:36px}
 .tabs button[aria-selected=true]{border-color:transparent}
@@ -172,10 +232,13 @@ dialog h3{margin:0 0 6px;font-size:20px}
 #seg input[type=checkbox]{width:18px;height:18px;flex:none;accent-color:var(--ink);margin:2px 0}
 #seg .txt{display:block;white-space:pre-line;color:var(--sub);font-size:14px;max-height:120px;overflow:auto}
 #seg .vf{display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:10px;align-items:start}
-#seg .fo{position:relative;display:grid;gap:4px;font-size:13px;line-height:1.35;color:var(--sub);cursor:pointer}
+#seg .fo{position:relative;display:grid;gap:4px;font-size:13px;line-height:1.35;color:var(--sub);align-content:start}#seg .fo label{cursor:pointer}#seg .fo .btn{min-height:32px;min-width:0;padding:0;font-size:13px;font-weight:500;white-space:normal;text-align:left;text-decoration:underline}
 #seg .fo img{width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:10px;background:var(--lin);display:block}
 #seg .fo input{position:absolute;left:8px;top:8px;margin:0;width:20px;height:20px}
 #seg .fo:has(input:checked) img{box-shadow:0 0 0 2px var(--pan),0 0 0 4px var(--ink)}
+#seg .cuenta{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:center;padding:10px 12px;border-radius:10px;background:var(--bg)}#seg .cuenta.mal{background:var(--narS)}#seg .cuenta span{flex:1 1 160px}
+#seg .cz>summary{cursor:pointer;font:600 14px/1.3 Inter,system-ui,sans-serif;padding:4px 0}#seg .cz[open]{display:grid;gap:6px}#seg .cz .btn{display:flex;justify-content:space-between;gap:12px;align-items:center;width:100%;min-width:0;white-space:normal;text-align:left;font-weight:500;padding:8px 12px;margin-top:6px}#seg .cz .btn b{font-weight:500}#seg .cz .btn .sub{flex:none;font-size:13px}
+#segTapar{border:0;border-radius:14px;padding:16px;background:var(--pan);color:var(--ink);max-width:min(94vw,900px)}#segTapar::backdrop{background:rgba(0,0,0,.6)}#segTapar h3{margin:0}#segTapar p{margin:4px 0 10px}#segTapar canvas{display:block;max-width:100%;max-height:62dvh;margin:auto;touch-action:none;cursor:crosshair;border-radius:8px}#segTapar .acc{justify-content:flex-end;margin-top:12px}
 #seg #segWa{display:grid;gap:10px}
 #seg #segWa .vf{max-height:372px;overflow:auto;padding:4px;margin:-4px}
 #seg .vin{display:grid;grid-template-columns:minmax(0,1fr) 132px 40px;gap:8px;align-items:center}
@@ -192,12 +255,11 @@ dialog h3{margin:0 0 6px;font-size:20px}
 @media(max-width:860px){
  #parte .cab{flex-wrap:wrap;padding:10px 16px;gap:10px 12px}.cab .logo{display:none}
  .cab .titulos{flex:1 1 40%}
- #selParte{flex:1 1 50%;width:auto}
  #parte .cuerpo{height:auto}
  #parte .panel{height:54vh}
  .tabs{padding:6px 12px;gap:2px}.tabs button{padding:0 12px}
  .segder{overflow:visible}
- .ley{left:12px;right:12px;top:12px;display:flex;flex-wrap:wrap;gap:4px 14px;padding:8px 12px;font-size:12px}
+ .ley{left:12px;right:12px;top:12px;display:flex;flex-wrap:wrap;gap:4px 14px;padding:8px 12px;font-size:12px} #ley.inst{flex-wrap:nowrap;overflow-x:auto;gap:6px;padding:6px;align-items:center;scrollbar-width:none} #ley.inst>*{flex:none}
  .herr{left:12px;right:12px;bottom:12px}#parte .herr .btn{flex:1;padding:0 8px;font-size:13px}
  #seg .cierre .sub{flex:1 1 45%}
  #seg .cierre .btn:not(.sua){flex:1 1 40%}
@@ -210,10 +272,10 @@ dialog h3{margin:0 0 6px;font-size:20px}
  <div class="band">
   <div>
    <span class="logo"><img id="logoA" alt="Federico Pickelny Arquitecto"></span>
-   <h1>Seguimiento de obra</h1>
+   <h1 id="tituloInicio">Seguimiento de obra</h1>
    <p class="fecha" id="hoy"></p>
-   <p id="intro" style="max-width:34em"></p>
-   <div class="acc"><button class="btn pri" id="irObras">Ver las obras</button></div>
+   <div class="hoyv" id="hoyv"></div>
+   <div class="acc" id="accInicio"></div>
   </div>
   <figure class="plano" style="margin:0">
    <div id="planoPortada"></div>
@@ -231,18 +293,20 @@ dialog h3{margin:0 0 6px;font-size:20px}
  <div class="cab">
   <span class="logo"><img class="logoB" alt="Federico Pickelny Arquitecto"></span>
   <span class="tit" id="cabObra"></span>
-  <label class="sub" for="selParte" style="position:absolute;left:-9999px">Parte</label>
-  <select id="selParte" class="btn" style="padding:0 10px"></select>
-  <button class="btn" id="verAvance">Ver avance</button>
   <button class="btn" id="volver">Obras</button>
  </div>
+ <div class="avz" id="avz"></div>
+ <nav class="sems" aria-label="Semanas de obra">
+  <button class="btn fijo" id="verAvance" aria-label="Ver avance semana a semana">▶<span class="tx"> Ver avance</span></button>
+  <div id="tira"></div>
+ </nav>
  <div class="cuerpo">
   <div class="izq">
    <div class="tabs" role="tablist">
     <button role="tab" id="t3d" aria-selected="true" data-p="p3d">3D</button>
-    <button role="tab" id="tplano" aria-selected="false" data-p="pplano">Plano</button>
     <button role="tab" id="tfotos" aria-selected="false" data-p="pfotos">Fotos</button>
-    <button role="tab" id="tguia" aria-selected="false" data-p="pguia">Guía de la casa</button>
+    <button role="tab" id="tplano" aria-selected="false" data-p="pplano">Plano</button>
+    <button role="tab" id="tguia" aria-selected="false" data-p="pguia">Guía<span class="tx"> de la casa</span></button>
    </div>
    <div class="panel" id="p3d">
     <div id="lienzo"><div class="cargando" id="cargando">Cargando el modelo…</div></div>
@@ -250,10 +314,12 @@ dialog h3{margin:0 0 6px;font-size:20px}
     <div id="marcas"></div>
     <div id="mezcla"><span class="sub">Modelo</span><input type="range" id="rmezcla" min="0" max="100" value="50" aria-label="Mezcla entre foto y modelo"><span class="sub">Foto</span><button class="btn" id="cerrarFoto">Cerrar</button></div>
     <div class="ley" id="ley"></div>
+    <div id="pista">Tocá una pieza para saber qué es</div>
+    <div id="ficha" role="status"></div>
     <div class="herr">
      <button class="btn" id="bDentro" aria-pressed="false">Ver por dentro</button>
-     <button class="btn" id="bFut" aria-pressed="true">Etapa siguiente</button>
-     <button class="btn" id="bReset">Vista general</button>
+     <button class="btn" id="bInst" aria-pressed="false">Instalaciones</button>
+     <button class="btn chico" id="bReset" aria-label="Volver a centrar la casa" title="Volver a centrar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 11 12 4l8 7v9h-5v-6H9v6H4z"/></svg></button>
     </div>
    </div>
    <div class="panel" id="pplano" hidden></div>
@@ -266,6 +332,7 @@ dialog h3{margin:0 0 6px;font-size:20px}
 
 <div class="pie"><span>FEDERICO PICKELNY ARQUITECTO</span><span>Proyecto y conducción de obra</span></div>
 <dialog id="dlg"><h3 id="dlgT"></h3><div id="dlgC"></div><form method="dialog" style="margin-top:12px"><button class="btn">Cerrar</button></form></dialog>
+<dialog id="visor" aria-label="Foto"><img alt=""><div class="pieV"><p></p><button class="btn" data-v="-1">Anterior</button><button class="btn" data-v="1">Siguiente</button><button class="btn" data-v="3d">Ver desde acá en 3D</button><button class="btn" data-v="x">Cerrar</button></div></dialog>
 <div id="toast" role="status"></div>
 
 <script type="text/plain" id="logo64">data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAmsAAAE/CAYAAAAZu4SYAAA/r0lEQVR4nO3dB7QV1dk+8IdiRwHBHnuNFXtXRKOxxBgr9lijxoZdE2M0UcHeYotdMbbYRWPF2BUborEXrCiKBRUU8L/eL8/953q9Z87ec2bP7Jl5fmvdle/zzr13mHPOnmd2eXeXgQMHQkRERETi1LXoExARERGRxhTWRERERCKmsCYiIiISMYU1ERERkYgprImIiIhETGFNREREJGIKayIiIiIRU1gTERERiZjCmoiIiEjEunsc2wPAKqi2xwGMz+i69ke1PQdgbIa/bxW+x4rwOYAxAN4D8AOqaT1U2ygAH2X4+1YA0Avxsfbpa/5bP0H5rAFgWofjXgfwNqqpJ4B5eB3s/24zDsAEAO9kdB+qo24A5gIwW4drW/p2vovHdlNLARiJalsawAsZ/J6efGNU2SYA7sjw943ke6xIE3mDeAvAawCeAjAcwLsov9I1Tp62B3B1hr/vIQaLmH3K9+mTAO4HcDeAbxG3dxhUmjkSwGCU23QAVgKwPP93AX71cfhZCxVvMrSOaPf1XQ7nXRYLAFiZ19fuHfMDmA/AVB7t/Ats5x+PvZ336VkTqbppACzKr1+2++8vA7gLwJ0Mb2owJQZ9+GW90vuzx+1WAJcyvE0u+gRraEEAmwLYEMDqAKZP+Xtm49eqAHbkf7PX9z62Q3fEHi4CmJojBBsB2ADAQnVq5xXWRJpbjF8Hcuj3KgAXAXhRF08iMgOAbfllvTJHA7hWoS04m76xBYC9Ak8VmoFB0L6mAPg3gIsBXM/eoqrqB2AXhtbeObbzl/PBJ4p2XgsMRPz05Yd5FIedBugCSqRDREM5xBP7cG6Z24ITOJx2Wc5zurtyXvSVAEYD+FOkcyxbsTF7uJ5lz3HIoNbZa3sw2/m7YmjnFdZE0vsFhyXsa1ldSImQvS8fBHASh38km540C0dvcG6d3diLNCuAYzm/7VDOlSszm4f2AIDbAaxd9Mngv0OuhbfzCmsirRvAyb+XsOEUiUlX3sRt0cScRZ9Mye0A4FWGo5kQlz4M5Tb3ahuUz9wAbuRk/xirKQwosp1XWBPJ7rNk8ypeYoMuEpsVATwBYJmiT6SE5uHEcxt2nAPxn+s1XIRgZSxi1wXA7zjk+BvErWtR7bzCmkj2T7fWoN/USZ0fkaL9DMC9ABYp+kRKZEsGifYrB8vAVk0+z5WpsbJ5djcDOD/Cnsqo2nmFNZEwNuPk7iV0gSUyfTkkmrb0QV1YtYRTuNpyRpRTH879+hN7sGJb5fksV7eW1WZ5tfMKayLhLMxhp811kSUys/ImnrYOWNVZOBvGFYEhfc+dCyYFvs/bHLvbCtwlprPeyodZxLYK7fxjoXswQ9VZW4NjumXzZQF/cyBLQJSNFWgswt9YPyor07GnYSHO9ViSc3r6ZfT5mIFP5ruybk/s9gRwA8qnqPfj1Rm/H5uZnu9XK82xFofmrHhqGouyXuB2GZ9j2c3GNtl2tMkqkNn2fI+wJ8mq57/CWl7tCxd3Z4hemMV1l+LKyBUzaousFMY9AH4N4GMUx9rCv2fYWfQ9gKc55PsCF4C0bcc2sV07PwvnGy7MNn5ZtvNdMwr3t4ds57sHDD32tCDN2R5wulbFXS/7XR90spVaT1bL3phPga0Mg3RlHSb7Hecg/tCj96NfW2cFaPM2nKvSurG0wAEA1k/xe7blRHSrySb/DWr3ZTCs9TVv3tcx+Lns9TmJbdEHLLfSsS3agr30rZRgsVpwVxQ4/87qpZ2Zwe8Zx2t7J1+v8Y7t/POsm9ZmZpZg2oSLG+zhutV2vhs/m5nSMKhI574A8E8+KVm5gz0y6C0+m3tYimRlMofrNmBpgTTV1k+uYEHVNGZhSGolqL3JotlzcdTkxgw2ZW9ri7ZjW3QYNyNPw35uPxRjrwyC2osAduL1td93S4vX9zPu8mG7I8zOdt7q1bXi4hDtvMKaSHPjOVy0JIcQOvbC+bg0hmrYUkkPsOfEbj4+5mBx1zqbnnO6bGg4jQ8B7MafP5MBK4TPGK5tmHRf/l1X77J+2WvIn9V9O6+Fnx/JhQhLchXmtwjXzi/Cdv6lmNp5hTURdz9wo+zlOOz0VYqLNxWXe9t8FJEQNxwb2jzL8+f2jaASf1G6cJ6RzQ/zZXt0ns4b/CWBFwq09x3n7y7CshcuQW0d7rqQt2VaGBb8kj2B/Rim82zn7bwPAjAhhnZeYU0k3dDTWfwwt59b4mom1hayZfUiIW42B3ISt0/P0m9r+lIcwnmpvl7jYrqDMhjqTMv+7t4MYrZHaGdGs0etiKDWl6Elzarj+7nI4xy+p/M2iUG8H1euFtrOK6yJpGcbOK8LYDCfsH0swMmoIiH8wN4yKx3j6ncR1uIKzVbUHp/i5+7kKk0r2RCD4ezxt8UinQW1NwvssZzf8+emsC6cLap4B8V7hWH4pCLbeYU1kdZ72Y7k0JPvEIitQNpZL4AEHCrbsV35gmasfM1qNXo1evBGakNWPs4A8KuA89LS+pTn1TYs+g6Dmj1UFuEA7qLg4yu2i38pqDetEWvbDwewdYph0UzaeYU1kWxcx4bSt97X6VyFJBLCa57lYuw9XBfHp+j1OQLAoA710WLyA4dFjyg4qNmm7CemCGobsdcyVv/k4oNv8m7nFdZEsnMXVyxZkUZXvQEM0YsgAZ3m0esb8z6SWerHYWIfQ0r0WR3C4rtFvuem9Tj+Gwa1NHPD8nY3a97l2s4rrIlkyybF7uL5M1Y3aAW9EBLIBx4r6ZaMaEuikE7xvP9Z7ay6lzdxta7ngo0pnEZShqDW/sE813ZeYU0ke0N5M/BRlid2KScbvnG9J1hgq7L1GShcPQpgn8jmUMWqCyfi+ziWpTLKZmie7bzCmkgYR3CFlqsBBW4BI/UomOuqCptrJznas87XtlysIc1txFWpPj1UtpigTu386mn+kMKaSBiT2U3uUzjXVhuJhBoKteDhYt6Kl+qw2mg+e1k2ql8mP3Wox0Wx9+OeJe+xnJyinT8qzR9SWBMJ523Pp/j+LJ8gEoJVsXdR5TlrFr5c3cc6YeLGetTW9rhYgzzek7G38zaU69P7aNuFeVFYEwnrHM+9RA8OeC5Sb64FPX3rjpXFbCy74GISS2CIO5/r9Sz3z6yKsz0LD1uPoheFNZHw3eTHeBy/FYDuAc9HpK529PhsDS1ow/Oymo4FY32GS8s8/NnRd55DwD7vxf+jsCYS3i0AXnI8tg+3WRHJ2syOx/kW/CwLu0G69kD+NfC5VM163AvTxXMcYq6amzza+Tl823mFNZHwfuAWNa5ch2pEXM0IYC7HYz+s4GVdgJuCu7gdwOuBz6dqNves5l/Vdv7sUO28wppIPoZ6rBiyOlAiWVrZ49iitigKyRbvuLoi4HlUtbbaBo7HjgFwDarrGo8tB21zeGcKayL5sKGlYR69AIsGPh+pF589P6vYq+R6Y/za43Mq//VzDuu5DhVWuWbd5+yZdbGoz36hCmsi+bnW41ifwpIizSZ/b+d4iUYXvKdkKK611ayS/reBz6Vq1vScv1t1t3jW/XOisCaS776hruUTVgx8LlIfOwPo63isTzX2spjdY1eGewKfSxX1czzO2r7HUH3/8mjnV3H9pQprIvn5AsDTjscuE/hcpB6mB/BHj+OrGFZcFxaYfwc8j6pybaueYhtYdZ8BGJV1Ox+qntPPPCbZxXJxbay5qEKNNkepLGyLkLFFn0SJPe3Ya1bUTgazluz9OB7Ax0WfRMSO91gF+pXHhu9lMq9H2/ZG4HOposUcj3N9UK2CEY4PCfMVHdbKNkHzSACDC/rbF6Nczldl75a87HjcPJxrlPf8mdNLtrT+agDbF30SkdoMwIGe1/LbGoc11xpZ8uOtyXo7XpA6hbWRjsfNxdW0TQsEaxhUJF8+k7d7BjwPqbb1UpRIsAexKrIHHxevBD6PKnLttTXvoz7edjxuGo6uNaWwJpIvqzPkapaA5yHVZVuW3cYbATxKKlhl+ToHiipsKp63Xh7HvoP6GJN1O6+wJpL//EhX6lkTHzZsfjKA6wBM6/FztnLtDxW+1K6h9dPA51FFrquMfdu+svss6/enNowWydcEXXDJmDX2ewA4DMDcKX7+VAD/qfCr4rpn5cTA51F3dbq+EzyOdXqwUlgTESkf63VdnTsTbOMxybuzidBHZ3xuIpIxhTWRfPnMI5L4bQlgpZz+1lQAZmBPkc/wU9IWaNvUoMfDSnK4mDrwedRdna7vNB7HOn3+FNZE8tUnwE1GitM3o+CUN5untq1HKZky+z7AZ1P852bZ9f2kJheuT9ZDplpgIJIvnxWeKj4soezLfTDr4D3H49LM96u7cZ7F8utiFo9jnRa2KKyJ5Gv+QA2hiGuP2j4AzqvR5XItybFw4POoovcD1LurUzv/vWuZj1DDoAMBvI7yKLJYn1UYfxjlUZdu7FB+7tEbUEQ1edtH8i6UR53KAWQxR20H1lSrE9f6XosHPo8q+ooPlS4LXJYHcAnqYRmPB4nJRYY127bjhUC/u2per9k2HHVnDZaLV1GMt/R+rKRnuS1XlUt0tBrWenNrqjoVb82C7fywSoZtXxWskPWONhoGFcl3H71lHY8dFfhcpB5smOWvvJnWMajBs+NgrYDnUVWubdXybAPrUFZn8azbeYU1kfys69Gb/Xzgc5Hqu4nDMVZH7TvU1/seiwx+Gfhcqsh1mzJr+1ZD9W3g0c4/4fpLFdZE8q3J5eqxgOch1fU15wUtBWDzGvemdfSQ43Gb1KweWJ7Xtu36Vt2vQlw7hTWRfEwP4NeOx9rqIN1kxdWbAC7nw8DsAHbTMPpPPOh4La3gsHrX/LwI4GPHY7eueBjuBeA3Hp9b15XKKoorkhO7kc7oeOzNgc9FsvM4gH961lXqaFYAv03xc9cC2E8rtJ3c53Fdd6tRDbosTOYK8p0cjp0NwFYAhqKaNucuIy7u9/nF2sFAJLwuAAZ5HK+wVq75Oqdk8HusN/Vwz5+xraJuq/CNL+tV97Zbw2KOQ3ULlaz8VNFucwxrbeWqhla0nd/P43ivBwINg4qEZ8Of/Ty2mHog8PlIfI4EcHWKn7sUwIAA51NFV3rcF48KfC5VM4zzJV3LWlTxPbuZRztvu9P8y+eXK6yJhNUNwJ88jv9HDTbWlp/6AcAuvkMj3NzdVn2uqIvqFNYmOV6nHTx3G6k7K7h8g8fxJ7Anqiqm5r/J1eW+K7QV1kTC2t2jtpq5IOC5SNy+Yy+s83L+dpPih3HoThp712N3DgvB5+hiejnf49iVAWxXoeu7h+MQe5uLff+AwppIOHMCONHj+OGsNC/1NZ5L/33nS/UFcGeLCx3q4GyPYzcCsEXAc6niYhufB40zueCgCu38XzyOvz/Nan+FNZFww5+XOu6Z1+ZkvRjC1Z0bcl6Lj4U40dsqqEvn7gYwwrO3yMqhSPZtWB/2XnapWTt/Qpo/pLAmEobNU1vf4/gR7BkRAXvWNuGCE3gOL91Y8VpWrbLtt3x6LG3loionuK9kt7prPiWNDkJ92vnHPMvI/H8KayLZ2xTAHz1/5nBOMhdp8wQLbNr+nj4G8Gm/zD0WId0C4BHP63lSwPOpWs013xI0J5W0EPGmKdr5w9L+MYU1kWytyRWdXT2fRn1XAUo93M9Vor5s8vaQAOdTFYd4Hm91Eo8IdC5Vc4fHQg6wrbwOwBooj/VTtPO2WvbhtH9QYU0k26B2J7eWcvV1yYcBJLyhrMPm61AFjMTJ8Bd5Xk9bLHQAymH/gufa7evZIzwjQ95yKEc7f1OKdv7gVv6owppINrbg5GXXrUba/AHAW3oRpInBAE5NcZUsYGyvq9twSOpDz2tzBoCjIx5itvM6jSstH+BKxSK8AeDYFCVohnNxTezt/PSeP2dDw6Nb+cMKayKtrwY6mt3403r+rE00VS0n8ekp0y4H2RkHYFcAUzx/7jj2dvresEPryX1q27a2W4zD6HMW+IDhO5neethu5zB1TIG4OxcTpGnn7wFwbqsnoLAmkt5sLJVwXIrPkj3RD+SEXJHQuxzcxpWi8mM2t+r4FBdlWwBPA1gykgtqw4fPcEFKe4sWGNgms43z7b3syhIg9p6dFcWbm0O0x6Zo59/je6XlxWMKayLpetPsiXxUyi77b9io+tbRErFdDjYHMNLzUkzPHgvtcvBTx/ru09iu52oEpzIUVSplOtbtspXDCzQ4ZlEOL86F/I3l0KHvimazMYAXAOxYUC9bN+5AM8qzPEf7dt5Kk3yaxckorIm4swbjF3yivpg1mHxN4ZOW75ZCIm2+ALCedjnItAdoGwYDX9Owbtsr7PXsnvMD4xtcfNLs7y7MOWxFBDarLbZPyp+1nrUr2Gto7/k82/nnAfydc+kKb+cV1kSas6fmnfgUbZNLl2lxldStuuhS4C4HNodGuxz8NABv3MIk8PkAXALgJe4TaT1eIfRgG/IGHxjn8PjZtsBmw3p5uyjliuY2/fi+fRLADoGubw8G4GfZzi8RUzuvsCbSOKBtxAbYboyXZ7Cs3IZLztMFl4x3ObDhFh/2sKFdDjrf6H0tAG+28JpYILoQwPsALgOwTga9bVNzGO4S/l7b33TeFs7vAhS34OCYFn/HigCu5HU4nz1grSz0sIeWX/N3fsQA3MrDOFiiI/N2XltoFK+H575iMZkA4Nuc/2ZP7innu4Krkek4nGkTcBfkE/JqfJKbPuO6Rz6bSBfFSo/o/VgeT3BezC1cSOC7y4H1UmjnjP95h9fmHgabtOwztDO/vuTr9BCA5wC8DeBj9opO7nA/npXt0YJsg9ZiQPEtCdTIyJRFlrNyHGuOndLi7+kN4Hf8+p5TUx5h0H6NwetrXvsuXGU6I3si7douwiK8/TLutBrE8i6ZU1gr3jUoryP5tJSnvfhVpkC7J5/cyuBCfpXRkJpWmb+TN+CrUuxyMLZEhV7zDGyrcRhr1Qx+30zsAbKv9qZw+LVN6Iekh9iLZCVLinQqz+Fczvlr1VQAVuFXke38LiHv5xoGFQnHlqyvXaKgJvXb5WD/mgbcZizErsuhx5D3397tvkI6gz2GRQe1NpdwwcAYlN97APqH7nhRWBMJ41bOcbMJsSJ5GMx5PL60y0HnbIrHblwwMBHl9DVXJdrw3CTE5WEOQ1pZkbIaznY++Op+hTWR7BtH663YjPMmRPK0Twu7HMS8zU+RbCXjsgAeRbk8zPOOearNR+xhO5JDiWVr59fjArTgFNZEsmOb+y7FhQSatC1l2+XgBu1y0NB/ONnfbtCfI/4h3L05NGeT7WM3mb3CZellu4k7V5yd5w40CmsirXuKS/Stsrw2ZZdYdjnwLfKqXQ6STeYNemHOAZsYYW/PYJ7f+SXcyu4VtqO/ZK2z2DzTrp23Fb25UlgTSe9RrvBaqSRPhFK/Iq++NcP6cnVpUZt/l8FYzgGzMj+nMyQV6SuGx0U4nBh7z18ztvXX8ly56rutWgiPA9iA51RYO6+wJuLnS85hsQ/u6gDu1QWUiIu8bpBylwPb4Fy7HDSfb3UQgHk4V3BkASFiT+5IYOHxA1RrOP9WFqhdnUXJre3Ny+fcampFlm+xHQ0KpTprIm51lyyU3cEvG2YSKdMuB/d7Fnleirsc2KIDvd+TfcaK9edxi6KB7XpisuwQmcR9NocBuJ5bTtVlBONRBuKNuXhr/ZR7MycZw4eUW9m7nHfB90QKayI/faJ6iV9PspDky7pIUmJPsHzDTZ7hoW2Xg51KOP+pKC8COJpfM3NRwgrsoVmA20S57DQxkfNfX+ec2Ke5urN9Ed26+YYh9XpuZG8LElbm9V2C19c1wH3MKQKj2M4/nmKOZ666DBxoDwHO2yK5Vgi2f/h41Fd3rsSputcznGi5Ct9jefue79VxXIJt8z+qyJaYV93bfE9mwW4AvRwLYpYlzC/HAJFmYrX1HmXBtviZNue2JSbdOB+wFwvh2r6fbSawHfqcQ5paUe6vJ4BZeG07DuN/zus7poz5xCesiYiIiEjOtMBAREREJGIKayIiIiIRU1gTERERiZjCmoiIiEjEFNZEREREIqawJiIiIhIxhTURERGRiCmsiYiIiERMYU1EREQkYgprIiIiIhFTWBMRERGJmMKaiIiISMQU1kREREQiprAmIiIiEjGFNREREZGIKayJiIiIRExhTURERCRiCmsiIiIiEVNYExEREYmYwpqIiIhIxBTWRERERCKmsCYiIiISMYU1ERERkYgprImIiIhETGFNREREJGIKayIiIiIRU1gTERERiZjCmoiIiEjEFNZEREREIqawJiIiIhIxhTURERGRiCmsiYiIiESsu8exUwP4GeI0AcDHACahPJZ3PO51AF8EPhfJznQAFnc89iUA35b4/Nv7DMBbAc5HRMpnLgCzOx77A4Bn+b9l0gXAch7HvwdgTB5hbVEAIxGvKbwQbwJ4BcC/AdwL4H3EaYTjcZsAuAPV1BPAfABm4/89PR8KJjLEfA7gI4aA8SiHhTxe26UBvIC4gtrNANb3/Dn73K2T8bn0A7Aiqus7AJdn/Dvts7Oz47H/AjAa9WLh4Vf8v+1z9ziqb0sAvR2Oex7Akxn+3Vn4+1xH77YHcDXKZVsAQx2PtXvaUnmFtdjZm2IOfq0OYFf+9ycAXAPgMt78pRgWylYGsBZ7bpYE0Nfj5z9mL+PTAB5iQ/tuwPOtm1aD2n8yPp9fAjgR1fVlgLBmr+GFHg+BdQtrC7W7PjYa8xsAd6Ha/sSQ0MyQjMPac7zWezkeP4Ttzzcohx4ATvI4/iwAr7XyB+swZ80CwulsmE736JqV1ruI1wBwDm/kbzE07wOgv2dQM7MCWA3AfgCu4+s5kq/pKnqxKhXUREKbFsBNfCiQcEHRtYPEplgdWaIX4nAO9bq2k8e3+gfrENbazAjgQPbOHMEhA8neXLy+r7IH7PcAFgt0oZfia/oYgJf5AZoz0N+qKgU1qSsFtrA+AfBnj+MPATAPyjFKdIjH8UdmMe+8TmGtzQwcXhnBoTjJbojhUvagncj/P082p3IwgLcBXAxggZz/ft2C2gD1qEkFKLCFdR4fpF1fi1MRv5N5ri4sZ1yRxR+tY1hr3yvzFIA9ij6RkrOerEu4qOO3AKYq+Hym4nzFV9hQqKetcVC7qYWgZitZRapAgS3sQhob/fBZELEm4tWf5+jqAACTs/jDdQ5rbR9SmwR5WtEnUkJTc07CGwB2ifC91J2TW204VsPenQe1DTyvqYKaVJUCWzi28niY52T8bohPNwBneBxvq1sfzeqPx3aDLcogvkFsUrw0txy7d4/16A4uetjbelGXLfpkIqCgJtI5BbZwrHfte4+yPdYBEJs9ACzjeOw37CTIjMLa/+xX8VIBWbAwexDLZrgsB4/J0izjMqjGoTxtULOyKRr6lDpQYAvjNXaIuDqetTdj0QvAXzyOH5x1aSmFtR+z1YQ7ZXmBK3ajv44TQIuel5bWVBzyvo51cuqklaBm5Tk0R03qQoEtjL+wPXEt1XQ04nGsR7kpKyt1StYnEKoo7kac4J1XSY7ZWTHZuijXYzdqWjaH7UUWX5X/mpNzDly7gH19ww+xbVnUpi8/sCGGWW2C6MKssWQ7JFTdNBUPauNQzqK4En9gq0Ph3LxY+Yo/APi74/H7A7ig1WKyGbDSU3t7HH9IiG0EQ4W197jtU15sqwxzVbuLuye/bM6S743tKu7dWZZqyqFrytyXYSkMe2/cwzlvVtR2VJPCib0ZEpfi9kPrc3uqVi3DLcl+AeAdVJe9n2+pcFD7UCt+JWBgs9I2mymwZeZSFkZf1nEk5HTutlGkMz1Gk6y26PUhTqKqw6Avc26VBYyzuW+oDwt7RwU6tzJZiG++VoPaaI7h2wd0bpbWOBfAww4Vrq3XZDhfx524ndhK7Ga24NeKhXkeVdVKUCvLHDXXScsiaT9DFti000E2JrOchauNU5QXypLP35/C3sAgqhrW2t907OJtmGKo5OCaP7HPC+B+bgOS1nAOIyzAKs62X1yrfuDKzkPZ67dlCxsyj2RtuCpqNajZVAARUWDLmnUAXOvZs9W9oPJU1rPn02uYxT2ulmGtzd3cV3KMZxe4BYI6slU497IXLI0XOYS2Dp9KMykK2An7vf8EsCqfgFwrZbcNna/LLVGqRkFNJPvPlHrYsnOYxzSjxTh0WkSFCBt9cZ2DGnRv07qENfBGbvOTvvKsq2ILGOrEniZuTLldlF3bfbnAw3rV8jSM89osYE9wCGq2EGUsqkdBTSTcZ0uBLRu+Kyb/DKAP8jMbi767Oi70g3+dwpp5wbM0xww1LOVxOofB0nRt26T9vwGYhGJMYgOwNBcwdOY59qiNrfDNxHfo066Fhj5F3D9jmsPWuiEMbS56A/gr8mN13mZyPPYVzqkOqm5hDfygXe5xvE2Gr4uNU3Y3n8+bvW3iHgNb6r0G5xB0FtQ+RfWkvYmM5X53mqMmEvazJj/2DYdDXe0OYMkcLuLynjsoHMw9UIOqY1gDh8q+9NhaqQ4LDWblhuw+pnBcf+8Ce9Mamcig/Uf+/88yqLWv5VYVCmoi5fjMyY9dx1EZF9252CCkLhxdcs1GVoPvDuSgrmHtE4/CfOBct6o7iYHNx84AzkHcrDt7GwW1n1CPmkhrFNiyWd1/oEd5rQGsexfKQABrepQNsu0Lc1HXsAbP+lo2pFZl9u/b0fNn9m1XhLgMT29lrHIfskfNVupq6FMkm8+glYeSdJ7pZMpKklN53bM2PeuBuvqbZwWCltQ5rL3pUfTTJqxXVRd2Lfu8FwbzjSrFrtptJajZzhEikt12bgps6R3lMTVpgUA9WkcAmMejHbX9QnNT57AGbjfkYkFU1zacl+fKAoJ2dyg+qFnBWwU1kTgosLXmY5a/cHUU9wTPyjxcKODqjw6772Sq7mHNKuG76FPRemtdPIOX7cO4G+cZSDEU1ETCs/2QfSmwteZsj03bZ2Tpj6yczGFQF1an8yLkrO5hzafWlusLWSYbsJCsq10rupqyLBTURPKxR8o5uQps6X3nOby5A4AV0DpbULC1x/EHBtyVp6G6hzWf4BFiQmPRbLN7VzdwmbKUL6jZCirNURNxN5n7Biuw5esObg/pml/O4ghRWt34O3zug3nvzvN/6h7WqhjAXM3vUZLke06+lHIGNdu5Q0T8KLAV4wDec1ysCmDbFv7WLtwe0cWEIvcLr3tYm9njWNeVKmWxi+cOBW8EPBcJs+pTQU2kNQps+bNyGOd5HD8k5TSlngBO9DjetjJ8GwWpe1hb2PG4Sdwao0q2cDzue8/aM5J9UNswRVCz3RrUoybSOgW2/B3jMaf8ZwCOTPE3jgbQ1/HY9zNe0OCt7mFtdcfjRuex91eOFgGwuOOxNwL4IPD5SPZBbaQuqkhmFNjy9TnDlKtDPGqkmUUB7O9x/OEAxqNAXWt+M3TdmeA/qJb1PY69LOB5SOcU1ESqF9hs3qkK57r7O8tkuJiWOxu4Og3AVI7HPg7gahSszmFtIwAzeWyHUSVrOx73KYB7A5+L/JiCmkg1A5uFAwU2v2vtU8pjS8d9PTfk/d/VfjHUFq1zWPMpW+G6lLgsXDeqvZnz9SQfCmoi8VNgy88DLJfh6iyW40hqY61XzdUVAEYgAnUNaxt7BBbbAPwxVMesAGYLWMVb0pk65f6CNkdtPc1RE8mVAlt+DmPZDBf9mlQ62BfAYo6/6yvOVYtCHcNaT25rAY8J9rlXKw5omQB7p0o2Qc2na759UHOd1yEi2VFgy8dbLJvh6nje5zuaxXPRwgkAPkIkuqNeunGugRWE9ZnkWMdyJWO5XFnCUlBrzbQMrGUyIu9NoCV4YGvb/ijNHLZfA7gzwLlVyRD2mM3lOHp0NFeIdgxfvRz/3psATkdE6hTWurC46yaejeoTqJZ5aroCNkYKaq2zhvkelItNwXi46JOQzCiwhTeew6FDHY+3shwXtNsYvh/3tnZ1MICJiEjXGt0ULwawu+fPnYTqmdvxuHcCn4cAl2roU6QSNCQa3j9YRsO11/L0DgsPXPPO/VxcF5U6hLUFATzoub2SecpzFUpZ9HE8TmEtvKU8j9ccNZF4KbCF9QPLaEzxWEhoNUW38lhQOIl7k0ana8WHR2yJ7igAq3j+rL0Z9o6htkoAMzgeV2i1ZvkJBTWRegQ234VGdTLC89qe6bk44UJmhuh0rWCv0TZ8w7/Hgno2AdmXhbynUd25e3XcuL4Kmxu3zb8QkeoGNhuCU2Br7HCP+9NiHvO0rQj8nxCpUAsMLJ1+jXz0YCDr67hSpBkbMj0C1eXaW5hUWFDyZ1uj3QbgVwC+0QsgUulFBxbYNgMwLMC5ld1HAE7kV5aOZWCrVVjzHXaMhfXGDaxYXbXQw6WS3pceW56ZAQpsIqWhwBbO6QB2A7BQRr/vRQDnIWJVGwZtdU7QRjEVwQvEtft45sDnIcB2LPiIFIFtel1AkehpSDSMiQAOzfD3DYp9a0WFtf8aA6A/gBdQfR87Hjdv4PMQYDSAdVIGtjsU2ERKQYEtjJszqrGY1e8JSmHtvwFtVXaD1sG7jsf57PIg6b2TMrDZw4UCm0g5KLCFcVCLPWITWWw3enXawaAz13Hcu05lKt52PM51s1vJLrA94BmS2wLbxjVedGDzTJdGudgG0VI/msOWvVGca2b119I4syyr7Osa1j7ldhKXo54lIFzMyMDmery0HtgsfA1PEdiGcb5lHQOb1UQcV/RJiDhSYMvesZz/61rwvf30J9svtBTqNgz6PYBTGULqGNTgOS/PteqzZDeHrX+KIdG1Gdi06ECkHkOi1psu/+t8OQbp6rV9gZKoS1gbwyrGtvXUIVz5WVc2BPO647EbBj4XyTaw3aXAJlKLwHaTAtuPXOA579x3J4TCda34sJK9GJtzZeOhHpPrq+5hj7BmRYelmMD2pufPrcnAptdMJH4KbNmZxJ4yV4eUrZ5qqDlrV7OeV55V8L/gZGO7wT3hUaKijh5oV107ie0MsSlfTymmrIe9Vgt4Bra2OWx1WjgjUsc5bNbD9hsuNKq70R7H+o5cVDasDa5JzbKyuoMTs116VvdQWCuMAptI9SmwSa2HQSV5QuZjjhfIhuP66WIWHtjSDIlaD5uGREXKE9iuTPGzmsNWAwpr9fUPz6XRUs45bApsIuUJbLsosElnFNbqyxZfTHA81uatqYxHsd5tIbDdqR42kVJQYJNOKazVly3IuMHjeCt90iXg+Ui4wLaGAptIaSiwyU8orNXbaR7HrgRgn4DnIvkENtuZQkTipsAmP6KwVm/PArjP4/ghABYOeD4SPrDZHDYFNpF6BDarMSoVoLAmPosHZgDwTwA9ddkKpx42keprNbDNFOCcpAAKa/IQ95pztRSAK3IueCzZBrbVOSSq0C1S7cAmFaGwJuYAAN94XApbHXq+FhyUPrBZcWQFNpH4KbDVnMKatNXxOsHzUuwO4NwSBLYunGv3c1RXK4HN5rApsInET4GtxhTWpH1pjpGel2MvAJcAmCbSyzgdgKEADuMem4ujutIGttUU2ERKQ4GtphTWpM1EAFt6FMptY1uk3ANgzsgu5TwMaNvy/59Nga0hBTaR8lBgqyGFNWnvNQCDUlwSq5L/PIBfRnI5NwbwNICVO/z3WRnYlkD1e9he9/w5BTaR8lBgqxmFNenofH756ssVhpcW2Mtmf/dqALfzfDpjgW04gCVR7cA2IGVg0ypRkXJQYKsRhTXpzL4A7k95aWxY9FUAfwXQK6fL2wPAoQBebjfsmaQve9isDElVpQ1sqwK4S4sOREoV2KycklSYwpo0agB+BeCRlJfHiuf+AcA7XLgQqor23ABO5GrWkzwr8/dlIF0G1ZU2sK2iwCZSqvZ6VwW2alNYk0a+4dyvR1u4RFY9+2AAbwP4NxuU2TMIaHtxmyz7vUcA6J3yd1lg+zOqrS2w2XxE38D2L/WwiZSCAlvFdS/6BCRqXwDYgDscrNvi71qTX2BPzyPcm9QC1ycAPgbwabvjZ2n3tSCAftzbcj5kx1axbo/qe5ev332ee7vaAo27AazP90KMrGzM8iivFwB8V8DfXaAE181WqI8q+iRKGNjMTgWfi2RMYU2aGc8eNquntl1Gl2shfu1c4OW/lg1aETfKMgW2lSIPbFaSZQTKa14O4+ftLMTPros2IvejwFZRGgYV1ydc64E6EsCUkl+yKfx3bFujoNYxsPkOia7EXkjtdCASPw2JVpDCmvgYzPlPb5X0sn0IYD3+O35APVlgWydFYFtRgU2kNBTYKkZhTXw9yLkuVs+sTK5ibTUr2VF377cQ2O5VD5tIKSiwVYjCmqQxjsOi67C2Wcxe5MKEHQF8VvTJVCCwrcDAllcNPRFJT4GtIhTWpBXDWVj29wDGRBhG9uAq0rT14qqulcBmc9gU2ETip8BWAQpr0qpJAM7lqi3b+eDNgi+pBY99WJrgIp6fhAlstrJUgU0kfgpsJaewJlmuGP0ba6JZmYfrAHyf0+WdwDl0tnhgEQDn1XClZxGBbTkGtrRFiUUkPwpsJaawJiHYENk2AGYGsAOD1NiM/4YNu14OYCCAPpxDZ8FB8g9sNodNgU0kfgpsNSiKawUKt/Y4VpK5Xkur8l/mgrpD+dUNwPzcxWAJznWbnzsSTNWkx+5tlgt5gRXNH+b/H2P5jTJ/Tiyw9Qeweoqf/RkXnohI3KpaOHe0R9ubdedBcF0GDrSOCZFC9eC2Qe2Lro5jULM9SqV+erFntupGZzivslvFKv5PyviBZjoAcxTwusSq/fvlc62Wj5u2m5JYeuDGd9gbVOrtc36JX49J0Qt8Yvatrs+P6P1SIpqzJiIiIhIxhTURERGRiCmsiYiIiERMYU1EREQkYgprIiIiIhFTWBMRERGJmMKaiIiISMQU1kREREQiprAmIiIiEjGFNREREZGIKayJiIiIRExhTURERCRiCmsiIiIiEVNYExEREYmYwpqIiIhIxBTWRERERCKmsCYiIiISMYU1ERERkYgprImIiIhETGFNREREJGIKayIiIiIRU1gTERERiZjCmoiIiEjEFNZEREREIqawJiIiIhIxhTURERGRiCmsiYiIiERMYU1EREQkYgprIiIiIhFTWBMRERGJmMKaiIiISMQU1kREREQiprAmIiIiEjGFNREREZGIKayJiIiIRExhTURERCRiCmsiIiIiEVNYExEREYmYwpqIiIhIxBTWRERERCKmsCYiIiISMYU1ERERkYgprImIiIhETGFNREREJGIKayIiIiIRU1gTERERiZjCmoiIiEjEFNZEREREIqawJiIiIhIxhTURERGRiCmsiYiIiERMYU1EREQkYgprIiIiIhFTWBMRERGJWPeiT6DEpgYwQ8qf/RzADxmfjxRvGgDTN/je1wC+y/BvdQHQq8H3vgcwHvnp2eDBbwqAL3I8jx4ApkJx8v73zphzGz4BwLc5/r06613w36/Ca90TwEwAJgP4Muc2sVJhbVlezOEopy0BDM3gwzAGwH8APAngfv5v1SwGYE0AawFYBMDcAOZo9/2JAN4F8B6AZwE8COAhAJ+hXHYFcG6D720C4I4M/9ZMCddnGICNkZ+RAObp5L+PBjBvjudxLYCNUJwXACyd49+z13mNHP/eEABHoDzmA7A2gOUALMH3aF+G3El8gPoIwNsAXuO9aHjOgbuRotu+sr3WiwLYgPeZxdnudOxM+ZL3mVEAHgbwL77upVBkWBtU8rDWqmn51Zth5jf87y8COIE3HnsiKKvZAewBYEcACzv0SC3Er/58b0zhh+lSADexcRURSWL3lJ0A7ABgpSb3Pmt/+zDImQPZzlgIvpD/qxGQePUFsLfjPabtAXcJfm3D//YygMsAXMARr2gVNWdtTgAD2dtgN2j5nyXYY/cAgLlKGtL+BuAtAMc5fogavTc3BHAdn36s16pbxucqItUwC4BTAHwA4KwmQQ1NQtymAG4H8LuMz1GyC2lnsZeslXsM2FEymKM6pyRMLaltWNuHc0vs7+9f0DnEzrpznwKwJMqhG1/L1/n62lNrlsMZFwN4HsAqGf5eESm3LgxVNpXk4IQ5o74+bXGai4R5rXflw/t+Gd9jZuD75y2OCNnfQt3D2nQdnlh2jTnNFmwOdsVbV33svWn3AjizhUUXrr2Oj/BpSr1sIvU2G+eBnh+gjbRelq8y/p2SXi8AN/OhPWRe6MUh8FsjWORReFjbgd2YbezmvnsB51EWNhn/VMTLFoo8w7lmeb1nj+aHySYKi0j9LM2edpsqkbWxAM4J8HslnQU5ymTD03mxKVpPAFgANV1g0IWTODuyLs0zKjSJ/AmOp7fXjRMc2/63N1esuARmm0B5EoCXEJf1ANxYUGjaiKtGf8EhCxFbQfyN52Xo3+Hhsb0bPH/XOxG9BFsH+J02GTsGKwO4K0UPy8dcff8JV6D34KjAgh3a4ZMjKPNwQ4p7+WYNvvchRyR8V3jHYHGO2sxRwN+2uXCP8l5jHRK1Cmvr8+J3ZEuqN+dk8iqwyY9XOxxngW0dzvWyJeaNdGWgtZUvsbDzvSXFHJH3+UTc1mhavbpZ+R5YzvP3LcthkAEpbtJSPTZROE3Aa1T+YiuU1/WopqUA3OkR1J7iar9b2PZ0Zma2Z7ZCcPWE8jt52irFKthGqxmfLel7eWE+kPf1/DmbN/00Q+on7CSalQsbbc7zzzyH2q0qwar8vbUJawclfG9QhcKaq3HsmbKvA9i72Ig1JPtGUs5jPs4fcA1Wb7IBtBVWrzSZz7gmh8q3ZkkPl6fsfzDsx3BtRCSMvmx3XOYS3ckSSFZPy6Wm2U38mq4CxWCroCenurgGtfdZfsM6Sd5wmPts5V1+yxDXjJ3DbQx6X9Rhztri7FlrZJWar/Szyfl/TPh+b/YkFa07Q7XLk6092ezG8iynNglqYCN5Nz9INlfgItZba8bmMhzueP4iUj7WO3KVwxyisZxvtJFjUOtIQS0Ol7KsBhxe7/35vviLQ1Brq2Vq94v5+b8u9dUW4+IG1CGsDcromCo7gV3WjcQQZm1y/4oOx13GqtKXpCws+QGXUK/qWGX6zzlXjxeR/GzHCvXN5govk/FOIZK/ndsViU9yF4CfAzg75VZ+33Au+JKcDtHMFhz1qXRY6+X4j9yc48p19UOTVUj2xiySPb0c6XDc7wHsktHS9ycZ2Jp9mKZi76SIVG9IrNmK+Lu54Mke8qTcr7VtddXM+ew9tZ61Vr3PueMXO5Z0sXOsbFjb3bGAXXcWVK0zmxDbSNG7PZzksFH2gQEm6H7KD6Y9OTdb2dfs6VtEyuUQTvRu5EGuhCx6BaeEf63Bud17Z7wV2GTmFAuBSWYrqpB/HmGtO1cyuvodJ3nWVdK8rqyqc6edc2jdwEkuDti7NZ49r41WdLUfDhWRaujbZHrMGC5G0lyz8uvlMBVqeJOFiq06wGEU5yCWfalcWNucZRk6M6nBh7OwceEI2Nj7hAbfC7k7QDOd1cfrWGMq9JxDG+LYs8kxNq9vhcDnISL52KpJu/d71k+T8tuxyWs9lnuKZ9mj1tn9d6cmU3hcp3WVLqwNSphjYCUrGgWD6PbmylGjyZJFbbFkPZ1bNjlm75y2ZxnGJd1JbAWqiFTjBp5UnuOfOZ6LhGUhKcmf2JMa2tsO8+Zsm8xKhbWkchynJQyZNSvzUXW2w0FnvkQxBjSpbTScDWdejmry/V/ndB4iEs6cXFzUiG28LdUwT5MRkdE5l844s0lJjxXzXgzZtaBetdfYs2ZbOTzX4JiQ49Ixs+1PGilqXoatskpiS6fz9CInFTcyB5dji0h52VZyjdwP4D85nouE1WyP1/NSludoZY50s3C4LioS1tq2kGp0c28bdz7Dc2uqqrM6QUlFZouQVN9tQs69am2GNvl+DDXpRCS9pM+wbR8l1WE70SCy1/uamO4xIcPa/g22s/qc1YnbXJdQK6WORXKT5oYVVUOoX8L3niiox88KIiZxqX4tIvFK+gzbfo1SHUn3mI8L6kV9ukkdNyv6Xvq9QXskTPK+skM9HLvR/71BsdUd+N+zKHxXBj9vssokqQZbKLM0qZH3OIrxLoN/o22v5s75fERiYjeaVv3B4aEopEUT9lR+NedzkbDmjPAe8wOn3Kzd4Ps+G8JHG9Z2aXATtX0ez+rkv1shukM7OZ9pWXfteFTfXFzl2CgYTXHcEiNrzSZRFlkxfExCWGtWWFGkypbL4HfMjGLZg2JnXg1cvkHyl9Ref4zifJLwPZdN4KMeBu2WUOHX5ja93mClx80JdXSmRnV14753zzXZoeDxJm+cUGZs8v3PcjoP379dVJkTEcmmXFD3hJ41qY4eEd9jPo3lHtM90MrBhVKsGvxbg/lac3ArEZvbVhbrNinuZ3uLTQNgEa54sn8jHFbDxKjIenh1rsUnUmVJN0J97qvFtnpCpA/e3RGJECfSqOTGSyzXkVSr6/kGqyEHlSys7Zpx0Ty7Lv9AMZJqzRQ9VNIn4Xt5LvMWkWwl7fOZVPNRysfmrX+fsO/0zDmfj+vf/q7Mw6BJxWzPdZhnYL1rvsV1q24S5+01e/oIpVm5kFwnWXrMc/gox/MQkew1mqtkIxLqXauWMZHeY2aPpZRW1j1rgxJ6Zy53+PmrAJzYoMfEfvc2qJ/9WR6jyDH7rxOGdZMqjIc0f8JOD+a9HM9FJDa2wr5Vnc0vztObDSZx9+LKeRutkWp4JyGUrcKh0Lw7LGyu/NIJ37e59qUMa0kbsF/cpFu7fXfoZQ22EWnbED7XC1SgiRxSjmGu2jMA1mzwvZU4QdTl9c3Sxk2+/0JO5yESoz1Rfs8kjKjYXF+FtWqVmlk9YZHbCgV0WqzVZO75y2UdBv1dg7ITU1iaw9VZ/JnOgmWjVaZV8yLfuDZ0HIOkOjc2z2AT5G/7Jt8vqjaPiGQj6eY8UBe5UpoFsa2Qv22bfP+hMoa1qVliozO3e3anj+bPdGY3h2W+VfBJRkUts3JPk+/nHaKXbTKH8bUIhnBEpDV3NXhwBz//1vMh1TCMiwwa2Tnne/8sLKmVNPJliyJLF9YGJpSfSLPJ9+kN/nsvFtyNnf2bt27ytVtCQ9TfYa+0PD3QZDKlzVv7VY7n06xI8vUobjEIctpRwcq/JDUkIlVYYPBIwvePyfFcJCyb135vk2lWB+T4IhzZZOce68D4ooxhrdHCAptTcF+K3/dgwnyE/UtQ8PRxBoakr0sSehDN4YiHhZBrmxxzXpMAkZVNAWzosFClCEm7OayY4156NllXpAouSvjegJI8vIsbuyc2C1CL5HAxrXzYvi28L6MNa/0TbhyXsDest+dXr4QXbqGC5kiFYCtfG/k1gIURV2/hpCbbZV0QeEn9/Fys0qw7vYhNf5statgw44eM/inPQ6RMrmlS1uGMnG7gEt6tTRYQzgDgRgDTBzwHyx83JNR8M28DuAMlDGuNetXMKdwqIs2X/WwjB6IarAfu4YTX5jDEw5bRX93kGCutcnTAD9Et7A5HpEMjoxNuLHNwBVsWbHXUTgnfTxpOECkTKzx6csL3Z+INvOh9TCWb1/rPTY5ZAsBN3I4sa9MxqCVt+wieY1LHRZRhbb6CermsV2EpVENSKN3RYSP1PFk39IQmxxzLOWVZ9rDNzZU3zV5z+xCPQLGShv3/klHv2lEJuzc8U6PyNlIPtir+rSY38Hs4IiPldoVDSYz1+Xon7WDja0623Ta03qxSQyHTbFoNa/sG2gzexf4V6vptND9vmpwnVbrMyTraMUzcxRU1rdqQAcQa5CRfRnKtknofrVbQH1r8/VbS5ZDAxVBFYvItS0MlWQ7AYwAWzemcJIzJfK0bLb5r3w6OyGgu8Nr8Xc0KvNs57VXUbkKtBK0eXNFYlB0chsTKwLbgOrVJccs8Ju77rNS93+E4e/p5hQsl0iy5Xopd0sMcX+d9ALyL4v2rycrZY1t40LBq2jcnFLP+qsA9ZEVCusehssBiLHm0dwY92DGNaNTNvwGc5jiy9zh3R1ogxd/5ORfODU+oZtFxFKzRtKWow9ouBXc7T+vwtFUWVyXc4O0a74F4TGbpkXcd55kN5oTM01kbKWnXjJkZwm3O1UgAW3gMkwxFHGwuw5Amx5wJ4FKPz083vgcebRJcz8p7OblIjg5xKHY9A9sD+6ysm+JvLMSVfu9w5bkU4wiH+p5tGWYndgzcwnvTzE32+tyJ95hRPN7F3RwxKkyXgQNTFYLuxnHlZhPxQvuQ6domJuZtu4SAsL3DZPyODku4yRf570zq5Xmoyf6cjYYrR3Ei/uR2Dew8fNLxfYB4EsBqBW5036hI9IsOn4+x7C2wIePnO9RH68KnxTVYcHpFh5pUixQU1t7h69eRzZ2bF3F7iNe4M7FvFl7mc0+rD+s+us5ZfoEPw3ez3ZnU4KGyP2/im7Zrgz5lO5dUkicWPVmrrDPDHLbni1Ev9not4/lzNlz5BoCP2t0zp2FvaZoeuBe43WKhD8Jp9wbdJOFG9FCTpdZpzNZgb0rruhzISYlldyHnM83U4N+5g0MdmjxZz9cGrBXnM9FzJoarrKzAXiefLc1C+47z55ot7+7LYdFjeRN5r91cjb6eQdh6mdWrJm2a9e6m8QAfLIr0KVdV3+cwjxUMdUP4ZQ9Dr7arlD8NQ86cDR4SrV27EsB6nK4i+fqcE/7v8pyb1pVlr7IofTWCeafwtjVtWDsw4eJuFGBT7x4cduvVoHRIFcLa55wc3tkm9uZQjs3H1IP0OIPXnSmfWLLQlQV5LdichHgM4+rZpFp6HT+L1nuaxmDOZRNpE6Lszw8RhDWwM2BNrv62yeGupklRRWAAh1+TyodIOJ/xNbgewC9zvtB3cpg06zyT25y1ZRMKcl4R6B82PiGQ9WtSILRMTk/YH22xSIsB25Pq8mw4i2RPzschLoNZtDOkc4ueSyFSgHHs8RrssHKwVcezjZNijOe975gcXmtwlOM4bqEYRVBLG9aSiuCm2QfU1dkpz6lM3m+yms8mXcbaK7g5gK0CDIH7OJqBN6b5OoPYK5q0SXEaUzhsbuVzNEQjdTSJvdcrcc5nqL9xZZMV3hLeZAaoFRwWmbTiMb6fjolsFMs7rNnYfqMVCTaB83WE8zr/hu8cuirNNVmlwdy9WNzAOkd/5OT5rDzDRvlrxyH6CyPbP/YUDhc/ldHve47vhRMU1ET+r1zH8iwl1ahmZRo3c3L7biVZZFAHz3JRzQ68L2TlKXY2rM6/ER3fsLZPwp5ZVjYgtLMS/h1VKZL7UpOJ6TFt8N6ZLzhsYOF5Py6hT9N1/SVX1K7Bhngwa7c1WvHU3u58GrZVmbEYwSe2DTgXIs01eZAPJitkGPxEqmAyF2AtzX2Vb3LYbaUzY9vtN/qbjMOfZPdaD+V94ReslWbD4r7GcaXwOmybb4h5lMJngcHUnGzX2UV5N6eJp3dxFaJtP9TRZpy7Mz7HFX+N3iCtltg4OWHF5GoMQiF7MbMKbefwa1ZOBF6RjencrJPX3hgOA9tT8hNcVdxxmf2jnGx6pcPecCvzOh4Y2Qfwbn7NyYZmea5qm4sPQjPxPfwNy3G8zGB2H0tkxGh0g5IIZeiNGJ+yoa/judt7sgw38lv5NSN7SqzNXJKfsb4d2umPeP96msNrTxex72NGxiUUy66qe/k1Ne8vK/MeMx9LsvRodw3Gcduy51ny6akyvdZp66yJiIiISA6K2tdTRERERBworImIiIhETGFNREREJGIKayIiIiIRU1gTERERiZjCmoiIiEjEFNZEREREIqawJiIiIoJ4/T+DR3ZaY/YI0QAAAABJRU5ErkJggg==</script>
@@ -287,9 +354,9 @@ const num = (x, k=2) => Number(x).toLocaleString("es-AR", {minimumFractionDigits
 let O = null, P = null, iParte = 0;
 
 // ---------- texto con glosario: [[término]] → botón
-const conTerm = (t, glos) => esc(t).replace(/\[\[([^\]]+)\]\]/g, (m, w) => {
+const conTerm = (t, glos) => esc(t).replace(/\[\[([^\]]+)\]\]([.,;:)]?)/g, (m, w, sig) => {
   const k = Object.keys(glos || {}).find(k => k.toLowerCase() === w.toLowerCase() || w.toLowerCase().startsWith(k.toLowerCase()));
-  return k ? `<button class="term" data-t="${esc(k)}">${w}</button>` : w;
+  return k ? `${sig ? '<span style="white-space:nowrap">' : ""}<button class="term" data-t="${esc(k)}">${w}</button>${sig ? sig + "</span>" : ""}` : w + sig;
 });
 const plano = t => t.replace(/\[\[([^\]]+)\]\]/g, "$1");
 document.addEventListener("click", e => {
@@ -348,38 +415,53 @@ function estadoEtapas(o, k) {         // estados acumulados hasta el parte k
     if (i < k) for (const e in st) if (st[e] === "actual") st[e] = "hecho"; }
   return st;
 }
-function lineaAvance(o, k) {
-  const p = o.partes[k];
-  if (window.SEG) return window.SEG.linea(o, k);
-  if (p.tipo === "terminada") { const n = o.partes.filter(x => x.tipo !== "terminada").length;
-    return n ? `Parte 0: la casa terminada. Hay ${n} parte${n > 1 ? "s" : ""} de obra cargado${n > 1 ? "s" : ""}.` : "Parte 0: la casa terminada. Todavía no hay partes de obra cargados."; }
-  const st = estadoEtapas(o, k), h = Object.values(st).filter(v => v === "hecho").length;
-  const ahora = o.etapas.filter(e => st[e.k] === "actual").map(e => e.n.toLowerCase()).join(", ") || "sin trabajos";
-  return `${h} de ${o.etapas.length} etapas hechas. Ahora: ${ahora}.`;
+// % de avance: sale de los certificados (avance.json); el de una semana es el del último certificado hasta esa semana
+function avanceDe(o, p) {
+  const A = o.avance; if (!A) return null;
+  let r = null, antes = 0;
+  for (const s of A.semanas) if (p.tipo === "terminada" || s.s <= p.n) { antes = r ? r.pct : 0; r = s; }
+  if (!r) return {pct: 0, mas: 0};
+  return {pct: r.pct, mas: p.tipo !== "terminada" && r.s === p.n ? r.pct - antes : 0, cert: r.cert, fecha: r.fecha, s: r.s};
 }
-function ultimoParte(o) { return o.partes.length - 1; }
+const pct0 = x => Math.round(x);
+const barra = a => `<div class="prog" role="img" aria-label="${pct0(a.pct)} por ciento"><i class="ya" style="width:${a.pct - a.mas}%"></i><i class="hoy" style="width:${a.mas}%"></i></div>`;
+const diaMes = s => { const [, m, d] = s.split("-").map(Number); return d + " de " + MESES[m - 1]; };
+const corto = s => { const [, m, d] = s.split("-").map(Number); return d + " " + MESES[m - 1].slice(0, 3); };
+const nombreParte = p => p.tipo === "terminada" ? "Casa terminada" : p.tipo === "semana" ? "Semana " + p.n : "Avance " + p.n;
+const cuando = p => p.tipo === "terminada" ? "" : p.hasta ? diaMes(p.fecha) + " al " + diaMes(p.hasta) : fechaLarga(p.fecha);
+function lineaAvance(o, k) { const p = o.partes[k], a = avanceDe(o, p); return a ? `Avance: ${pct0(a.pct)} %` : nombreParte(p); }
+function ultimoParte(o) { let u = -1; o.partes.forEach((p, i) => { if (p.tipo !== "terminada") u = i; }); return u < 0 ? 0 : u; }
+const hashParte = (o, k) => o.id + (o.partes[k].tipo === "terminada" ? "-final" : (o.partes[k].tipo === "semana" ? "-semana-" : "-parte-") + o.partes[k].n);
 
-// ---------- vistas y ruteo (#inicio, #obras, #<obra>-parte-<n>)
+// ---------- vistas y ruteo (#inicio, #obras, #<obra>-semana-<n>, #<obra>-final)
 function ir(h) { if (location.hash !== "#" + h) location.hash = h; else ruta(); }
 $$("[data-ir]").forEach(b => b.addEventListener("click", () => ir(b.dataset.ir)));
-const irObra = () => ir(OBRAS[0].id + "-parte-" + ultimoParte(OBRAS[0]));
-$("#irObras").addEventListener("click", () => CLIENTE ? irObra() : ir("obras"));
 $("#volver").addEventListener("click", () => window.SEG.volver());
-if (CLIENTE) { $("#irObras").textContent = "Ver cómo va la obra"; $("#volver").textContent = window.SEG.textoVolver; }
+$("#volver").textContent = window.SEG.textoVolver;
 window.addEventListener("hashchange", ruta);
-function mostrar(id) { $$(".vista").forEach(v => v.classList.toggle("on", v.id === id)); window.scrollTo(0, 0); }
+function mostrar(id, quieto) {   // al cambiar de semana la página queda donde estaba
+  const igual = $("#" + id).classList.contains("on"); $$(".vista").forEach(v => v.classList.toggle("on", v.id === id)); if (!(igual && quieto)) window.scrollTo(0, 0); }
 function ruta() {
   const h = location.hash.slice(1) || (CLIENTE ? "inicio" : "obras");
-  const m = h.match(/^([a-z0-9-]+?)-parte-(\d+)$/);
-  if (m && OBRAS.find(o => o.id === m[1])) { abrirParte(m[1], +m[2]); return; }
+  const m = h.match(/^([a-z0-9-]+?)-(semana-\d+|parte-\d+|final)$/), o = m && OBRAS.find(o => o.id === m[1]);
+  if (o) {   // los enlaces viejos «parte-0» y «parte-1» siguen andando
+    let k = o.partes.findIndex((p, i) => hashParte(o, i) === h);
+    if (k < 0) k = m[2] === "parte-0" ? o.partes.findIndex(p => p.tipo === "terminada") : m[2] === "parte-1" ? o.partes.findIndex(p => p.tipo === "semana" && p.n === 9) : -1;
+    abrirParte(o.id, k < 0 ? ultimoParte(o) : k); return;
+  }
   if (h === "obras" && !CLIENTE) { pintarObras(); mostrar("obras"); return; }
   pintarInicio(); mostrar("inicio");
 }
 
 function pintarInicio() {
   const o = OBRAS[0];
-  $("#hoy").textContent = ESTUDIO.nombre + " · " + fechaLarga(hoyLocal());
-  $("#intro").textContent = !CLIENTE ? "Todas tus obras en un solo lugar. Cada una tiene su propia página para compartir con el cliente." : "Acá vas a ver cómo avanza tu casa: un parte por semana o por etapa, con fotos ubicadas en el modelo 3D.";
+  const u = ultimoParte(o), p = o.partes[u], a = avanceDe(o, p), fin = o.partes.findIndex(x => x.tipo === "terminada");
+  $("#tituloInicio").textContent = CLIENTE ? o.nombre : "Seguimiento de obra";
+  $("#hoy").textContent = CLIENTE ? "Seguimiento de obra · " + fechaLarga(hoyLocal()) : ESTUDIO.nombre + " · " + fechaLarga(hoyLocal());
+  $("#hoyv").innerHTML = CLIENTE && a ? `<div class="pc">${pct0(a.pct)}<small> %</small></div><div>${barra(a)}</div><div></div><div class="sub">${esc(nombreParte(p))}: ${esc(plano(p.titulo).toLowerCase())}.</div>` : `<p style="grid-column:1/-1;margin:0">${CLIENTE ? "" : "Todas tus obras en un solo lugar. Cada una tiene su propia página para compartir con el cliente."}</p>`;
+  const B = CLIENTE ? [[hashParte(o, u), "Ver la etapa actual", 1], ...(u > 0 ? [[hashParte(o, 0), "Ver desde la primera semana"]] : []), ...(fin >= 0 ? [[hashParte(o, fin), "Ver cómo va a quedar"]] : [])] : [["obras", "Ver las obras", 1]];
+  $("#accInicio").innerHTML = B.map(([h, tx, pri]) => `<button class="btn ${pri ? "pri" : ""}" data-h="${h}">${tx}</button>`).join("");
+  $$("#accInicio button").forEach(b => b.addEventListener("click", () => ir(b.dataset.h)));
   $("#planoPortada").innerHTML = svgPlano(o, {amb: true});
   $$("#planoPortada [data-amb]").forEach(e => e.addEventListener("click", () => { O = o; fichaAmb(e.dataset.amb); }));
   $("#pieplano").textContent = o.nombre + " · lote de " + num(o.modelo.lote_cotas.municipal) + " × " + num(o.modelo.lote_cotas.norte) + " m";
@@ -387,52 +469,71 @@ function pintarInicio() {
 // ---------- parte
 function abrirParte(id, k) {
   if (fotoAbierta) cerrarFoto();
+  if (!O || O.id !== id) foco = null;
   O = OBRAS.find(o => o.id === id); k = Math.min(Math.max(k, 0), O.partes.length - 1); iParte = k; P = O.partes[k];
-  mostrar("parte");
+  mostrar("parte", true);
   $("#cabObra").textContent = O.nombre;
-  $("#selParte").innerHTML = O.partes.map((p, i) => `<option value="${i}" ${i === k ? "selected" : ""}>${p.tipo === "terminada" ? "Casa terminada" : "Avance " + p.n + " · " + fechaLarga(p.fecha)}</option>`).join("");
   items = []; let n = 0;
   for (const s of ["hizo", "inconvenientes", "sigue"]) for (const it of (P[s] || [])) items.push({...it, i: ++n, s});
-  pintarInforme(); pintarPlano(); pintarFotos(); pintarGuia();
+  if (R3) R3.sel = 0; cerrarFicha();
+  pintarAvance(); pintarInforme(); pintarPlano(); pintarFotos(); pintarGuia();
   iniciar3D(); aplicarEstados(); ponerMarcas();
+  window.SEG.alAbrir();
+}
+function pintarAvance() {
+  const a = avanceDe(O, P), u = ultimoParte(O), fin = P.tipo === "terminada";
+  $("#avz").style.display = a ? "" : "none";
+  if (a) $("#avz").innerHTML = `<div class="pc">${pct0(a.pct)}<small> %</small></div><div>${barra(a)}<div class="nota">${
+    !a.cert ? "El primer certificado de avance es de la semana " + O.avance.semanas[0].s + "." :
+    `${fin ? "Avance de hoy. " : a.mas > 0 ? `<b>+${num(a.mas, 1)} % esta semana.</b> ` : ""}Certificado ${a.cert}${a.fecha ? ", " + diaMes(a.fecha) : ""}. ${(O.rubros || {}).aclara || ""}`}</div></div>`;
+  $("#tira").innerHTML = O.partes.map((p, i) => `<button data-k="${i}" aria-current="${i === iParte}">${p.tipo === "terminada" ? "Final<span>así queda</span>" : (p.tipo === "semana" ? "Sem. " : "Avance ") + p.n + `<span>${p.borrador ? "borrador" : i === u ? "actual" : corto(p.fecha)}</span>`}</button>`).join("");
+  $$("#tira button").forEach(b => b.addEventListener("click", () => { parar(); ir(hashParte(O, +b.dataset.k)); }));
+  const s = $("#tira [aria-current=true]"), T = $("#tira"); T.scrollLeft = s.offsetLeft - T.offsetLeft - T.clientWidth / 2 + s.offsetWidth / 2;
 }
 let items = [];
-$("#selParte").addEventListener("change", e => ir(O.id + "-parte-" + e.target.value));
 
 function lista(s, vacio) {
   const L = items.filter(x => x.s === s);
   if (!L.length) return `<p class="vac">${vacio}</p>`;
   return `<ol class="its">${L.map(it => `<li><div class="itb" role="button" tabindex="0" data-item="${it.i}"><span class="n ${it.p ? "" : "x"}">${it.i}</span><span>${conTerm(it.t, O.glosario)}</span></div></li>`).join("")}</ol>`;
 }
+function rubrosHtml() {
+  const A = O.avance; if (!A || P.tipo === "terminada") return "";
+  const val = r => { let v = 0, antes = 0; for (const s of A.semanas) if (s.s <= P.n) { antes = s.s === P.n ? v : r.v[s.s]; v = r.v[s.s]; } return [v, v - antes]; };
+  const L = A.rubros.map(r => ({n: r.n, t: (O.rubros[r.n] || {}).t || r.t, v: val(r)}));
+  const fila = r => `<li><button data-rub="${r.n}"><span>${esc(r.t)}</span><span class="prog"><i class="ya" style="width:${r.v[0] - r.v[1]}%"></i><i class="hoy" style="width:${r.v[1]}%"></i></span><span class="v">${r.v[0]} %</span></button></li>`;
+  const curso = L.filter(r => r.v[0] > 0 && (r.v[0] < 100 || r.v[1] > 0)), hecho = L.filter(r => r.v[0] === 100 && !r.v[1]), falta = L.filter(r => !r.v[0]);
+  return `<h3>Avance por rubro</h3>${curso.length ? `<ul class="rub">${curso.map(fila).join("")}</ul>` : `<p class="vac">Todavía no hay certificado de esta semana.</p>`}
+   ${hecho.length ? `<details class="estim" style="margin-top:8px"><summary>${hecho.length} terminado${hecho.length > 1 ? "s" : ""}</summary><ul class="rub">${hecho.map(fila).join("")}</ul></details>` : ""}
+   ${falta.length ? `<details class="estim" style="margin-top:8px"><summary>${falta.length} sin empezar</summary><ul class="rub">${falta.map(fila).join("")}</ul></details>` : ""}`;
+}
 function pintarInforme() {
-  const st = estadoEtapas(O, iParte), fin = P.tipo === "terminada";
-  const nom = {pendiente: "Lo que viene", actual: "En este parte", hecho: "Hecho"};
-  const sw = {pendiente: "r", actual: "n", hecho: "g"};
-  const est = O.modelo.aberturas.filter(a => a.estimado);
+  const fin = P.tipo === "terminada", f = P.fotos || [], st = estadoEtapas(O, iParte);
+  const nom = {pendiente: "Lo que viene", actual: "En este parte", hecho: "Hecho"}, sw = {pendiente: "r", actual: "n", hecho: "g"};
   $("#informe").innerHTML = `
-   <div class="sub">${esc(O.nombre)}${P.fecha ? " · " + fechaLarga(P.fecha) : ""}</div>
+   <div class="sub">${esc(nombreParte(P))}${cuando(P) ? " · " + cuando(P) : ""}</div>
    <h1>${esc(plano(P.titulo))}</h1>
-   <div class="linea"><b id="lineaAv">${esc(lineaAvance(O, iParte))}</b></div>
    <p style="white-space:pre-line">${conTerm(P.resumen, O.glosario)}</p>
-   <div class="acc"><button class="btn" id="copiar">Copiar resumen</button></div>
-   <h3>${fin ? "Recorrido de la casa" : "En el modelo"}</h3>${lista("hizo", "Nada en este parte.")}
-         <h3>Fotos</h3>${P.fotos && P.fotos.length ? `<div class="fotos">${P.fotos.map((f, i) => fotoHtml(f, i)).join("")}</div>` : `<p class="vac">Todavía no hay fotos en este parte.</p>`}
-   ${P.seg || fin ? "<!--" : ""}<h3>Etapas</h3>
-   ${fin ? `<p class="sub">En el parte 0 todas se ven terminadas. Tocá una para ver qué es.</p>` : ""}
-   <ul class="et">${O.etapas.map((e, i) => `<li><span class="sw ${fin ? "c" : sw[st[e.k]]}"></span><button data-et="${e.k}">${i + 1}. ${esc(e.n)}${fin ? "" : `<br><span class="sub">${nom[st[e.k]]}</span>`}</button></li>`).join("")}</ul>${P.seg || fin ? "-->" : ""}
-   <details class="estim"><summary>Lo que todavía es estimado</summary><ul>
-    ${O.estimado.map(t => `<li>${conTerm(t, O.glosario)}</li>`).join("")}
-    ${est.length ? `<li>Aberturas con medida o posición estimada: ${est.map(a => esc(a.nombre.toLowerCase())).join(", ")}.</li>` : ""}
-   </ul></details>`;
+   ${CLIENTE ? "" : `<div id="cruces"></div><div id="dudas"></div>`}
+   <h3>${fin ? "Recorrido de la casa" : "Qué se hizo"}</h3>${lista("hizo", "Nada esta semana.")}
+   ${(P.inconvenientes || []).length ? `<h3>Inconvenientes</h3>${lista("inconvenientes", "")}` : ""}
+   ${fin || !(P.sigue || []).length ? "" : `<h3>Lo que sigue</h3>${lista("sigue", "Sin novedades.")}`}
+   ${f.length ? `<h3>Fotos</h3><div class="fotos">${f.slice(0, 3).map(fotoHtml).join("")}</div>${f.length > 3 ? `<div class="acc"><button class="btn" id="todasFotos">Ver las ${f.length} fotos</button></div>` : ""}` : ""}
+   ${O.avance ? rubrosHtml() : P.seg || fin ? "" : `<h3>Etapas</h3><ul class="et">${O.etapas.map((e, i) => `<li><span class="sw ${fin ? "c" : sw[st[e.k]]}"></span><button data-et="${e.k}">${i + 1}. ${esc(e.n)}${fin ? "" : `<br><span class="sub">${nom[st[e.k]]}</span>`}</button></li>`).join("")}</ul>`}
+   <details class="estim"><summary>Lo que todavía es estimado</summary><ul>${O.estimado.map(t => `<li>${conTerm(t, O.glosario)}</li>`).join("")}</ul></details>
+   ${CLIENTE ? "" : `<div class="acc"><button class="btn" id="copiar">Copiar resumen</button></div>`}`;
   $$("#informe [data-item]").forEach(b => { b.addEventListener("click", e => { if (!e.target.closest(".term")) irItem(+b.dataset.item); });
     b.addEventListener("keydown", e => { if ((e.key === "Enter" || e.key === " ") && e.target === b) { e.preventDefault(); irItem(+b.dataset.item); } }); });
-  $$("#informe [data-et]").forEach(b => b.addEventListener("click", () => { const e = O.etapas.find(x => x.k === b.dataset.et); dialogo(e.n, `<p>${conTerm(e.d, O.glosario)}</p>`); verEtapa(e.k); }));
-  $("#copiar").addEventListener("click", copiar);
-  $$("#informe [data-foto]").forEach(b => b.addEventListener("click", () => abrirFoto(+b.dataset.foto)));
-  ley();
+  $$("#informe [data-et]").forEach(b => b.addEventListener("click", () => { const e = O.etapas.find(x => x.k === b.dataset.et); dialogo(e.n, `<p>${conTerm(e.d, O.glosario)}</p>`); }));
+  $$("#informe [data-rub]").forEach(b => b.addEventListener("click", () => { const r = O.rubros[b.dataset.rub]; verPiezas(r ? r.piezas : [], r ? r.t : ""); }));
+  if ($("#copiar")) $("#copiar").addEventListener("click", copiar);
+  if ($("#todasFotos")) $("#todasFotos").addEventListener("click", () => { pestana("pfotos"); alPanel(); });
+  engancharFotos("#informe"); ley();
+  if (window.pintarCruces) window.pintarCruces(O, fichaCruce);
+  if (window.pintarDudas) window.pintarDudas(O);
 }
 function textoResumen() {
-  const L = [`${O.nombre} — ${plano(P.titulo)} ${P.fecha ? " (" + fechaLarga(P.fecha) + ")" : ""}`, "", plano(P.resumen), "", lineaAvance(O, iParte)];
+  const L = [`${O.nombre} — ${nombreParte(P)}${cuando(P) ? " (" + cuando(P) + ")" : ""}: ${plano(P.titulo)}`, "", plano(P.resumen), "", lineaAvance(O, iParte)];
   const sec = [["hizo", P.tipo === "terminada" ? "Recorrido de la casa" : "Qué se hizo"], ["inconvenientes", "Inconvenientes"], ["sigue", "Lo que sigue"]];
   for (const [s, t] of sec) { const l = items.filter(x => x.s === s); if (l.length) { L.push("", t + ":"); for (const it of l) L.push(`${it.i}. ${plano(it.t)}`); } }
   L.push("", ESTUDIO.nombre);
@@ -455,7 +556,7 @@ function pestana(id) {
 function pintarPlano() {
   $("#pplano").innerHTML = `<p class="sub" style="margin-top:0">Tocá un ambiente para ver sus medidas. Los números son los del informe.</p>` +
     svgPlano(O, {amb: true, marcas: items}) +
-    `<p class="aviso">Gris: etapa siguiente. Azul: ventanas. Medidas interiores, de pared a pared.</p>`;
+    `<p class="aviso">En gris, lo que se construye más adelante. En azul, las ventanas. Medidas interiores, de pared a pared.</p>`;
   $$("#pplano [data-amb]").forEach(e => e.addEventListener("click", () => fichaAmb(e.dataset.amb)));
   $$("#pplano [data-item]").forEach(e => e.addEventListener("click", () => { pestana("p3d"); irItem(+e.dataset.item); }));
 }
@@ -469,18 +570,43 @@ function fichaAmb(n) {
 }
 
 function fotoHtml(f, i) {
-  return `<div class="foto"><img data-fid="${esc(f.fid || "")}" src="${esc(f.src)}" alt="${esc(f.titulo)}" loading="lazy"><p>${esc(f.titulo)}</p>
+  return `<div class="foto"><img data-fid="${esc(f.fid || "")}" src="${esc(f.src)}" alt="${esc(f.titulo)}" loading="lazy" data-ver="${i}" tabindex="0" role="button"><p>${esc(f.titulo)}</p>
    ${f.ubicada ? `<p><button class="btn" data-foto="${i}">Ver desde acá en 3D</button></p>` : ""}</div>`;
 }
+function engancharFotos(s) {
+  $$(s + " [data-foto]").forEach(b => b.addEventListener("click", () => abrirFoto(+b.dataset.foto)));
+  $$(s + " [data-ver]").forEach(b => { b.addEventListener("click", () => verFoto(+b.dataset.ver)); b.addEventListener("keydown", e => { if (e.key === "Enter") verFoto(+b.dataset.ver); }); });
+}
+let iFoto = 0;
+function verFoto(i) {
+  const L = P.fotos; iFoto = (i + L.length) % L.length; const f = L[iFoto], v = $("#visor");
+  v.querySelector("img").src = f.src; v.querySelector("img").alt = f.titulo;
+  v.querySelector("p").textContent = `${iFoto + 1} de ${L.length}. ${f.titulo}`;
+  v.querySelector("[data-v='3d']").style.display = f.ubicada ? "" : "none";
+  $$("#visor [data-v='1'],#visor [data-v='-1']").forEach(b => b.style.display = L.length > 1 ? "" : "none");
+  if (!v.open) v.showModal();
+}
+$("#visor").addEventListener("click", e => { const b = e.target.closest("[data-v]"); if (!b) return; const a = b.dataset.v;
+  if (a === "x") $("#visor").close(); else if (a === "3d") { $("#visor").close(); abrirFoto(iFoto); } else verFoto(iFoto + +a); });
+$("#visor").addEventListener("keydown", e => { if (e.key === "ArrowRight") verFoto(iFoto + 1); if (e.key === "ArrowLeft") verFoto(iFoto - 1); });
 function pintarFotos() {
-  const f = P.fotos || [];
-  $("#pfotos").innerHTML = f.length ? `<div class="fotos">${f.map(fotoHtml).join("")}</div>` :
-   `<p class="vac">Todavía no hay fotos en este parte.</p><p class="sub">Cada foto se va a ubicar en el modelo: dónde estaba la cámara y hacia dónde miraba. Si una foto no tiene puntos conocidos, se muestra igual, con un aviso.</p>`;
-  $$("#pfotos [data-foto]").forEach(b => b.addEventListener("click", () => abrirFoto(+b.dataset.foto)));
+  const f = P.fotos || [], u = f.filter(x => x.ubicada).length;
+  $("#tfotos").textContent = f.length ? `Fotos (${f.length})` : "Fotos";
+  $("#pfotos").innerHTML = f.length ? `<p class="sub" style="margin-top:0">${u ? `${u} de ${f.length} están ubicadas en el 3D y se pueden comparar con el modelo. A las demás les faltan puntos conocidos para ubicarlas.` : "Estas fotos no tienen puntos conocidos suficientes para ubicarlas en el 3D."}</p><div class="fotos">${f.map(fotoHtml).join("")}</div>` : `<p class="vac">No hay fotos en esta vista.</p>`;
+  engancharFotos("#pfotos");
+}
+// cómo está hecha la casa: capas de cada parte, con lo que ya está y lo que falta
+function capasHtml() {
+  if (!O.capas) return "";
+  const estado = z => { const E = O.modelo.elementos.filter(e => e.pieza === z), n = P.tipo === "terminada" ? 1e9 : P.n;
+    if (P.tipo === "terminada") return ["", ""];
+    if (E.some(e => e.desde === n)) return ["ahora", "Esta semana"]; if (E.some(e => e.desde < n)) return ["", "Hecho"]; return ["falta", "Falta"]; };
+  return `<h3 style="margin-top:0">Cómo está hecha</h3><div class="capas">${O.capas.map(c => `<div><p style="margin:0 0 6px"><b>${esc(c.t)}</b> <span class="sub">de lo primero a lo último</span></p><div class="muestra">${c.capas.map(([m, tx], i) => { const s = estado(c.piezas[i]);
+    return `<div class="${s[0]}"><i style="${lienzoTex(m) ? `background-image:url(${muestraTex(m)});` : ""}background-color:${BASE[m] || "#ddd"}"></i><p>${esc(tx)}</p><small>${s[1]}</small></div>`; }).join("")}</div></div>`).join("")}</div>`;
 }
 function pintarGuia() {
   const g = O.guia;
-  $("#pguia").innerHTML = `<h3 style="margin-top:0">Lo que queda tapado</h3><div class="tap">${g.tapado.map((t, i) => `<div><b>${esc(t.t)}</b>${esc(t.d)}
+  $("#pguia").innerHTML = `${capasHtml()}<h3 ${O.capas ? "" : 'style="margin-top:0"'}>Lo que queda tapado</h3>${O.modelo.elementos.some(e => e.sis) ? `<p style="margin-top:0">Agua, desagües, electricidad y gas, dentro de las paredes y del piso.</p><div class="acc" style="margin:0 0 12px"><button class="btn pri" id="verInst">Ver las instalaciones en el 3D</button></div>` : ""}<div class="tap">${g.tapado.map((t, i) => `<div><b>${esc(t.t)}</b>${esc(t.d)}
      ${t.foto ? `<img src="${esc(t.foto)}" alt="" style="width:100%;border-radius:8px;margin-top:6px">` : `<div class="aviso">Foto: se agrega cuando se saque en obra, antes de tapar.</div>`}
      <div class="acc"><button class="btn" data-tap="${i}">Ver en el 3D</button></div></div>`).join("")}</div>
    <h3>Medidas de cada ambiente</h3>
@@ -488,8 +614,11 @@ function pintarGuia() {
    ${O.modelo.ambientes.slice().sort((a, b) => b.area - a.area).map(a => `<tr><td><button data-amb="${esc(a.nombre)}">${esc(a.nombre)}</button></td><td>${num(a.ancho)} × ${num(a.largo)} m</td><td>${num(a.area, 1)} m²</td><td>${num(alturaAmb(a))} m</td></tr>`).join("")}
    </tbody></table></div><p class="aviso">Interiores, de pared a pared. *Alto estimado.</p>
    <h3>Antes de perforar</h3><ol>${g.reglas.map(r => `<li>${conTerm(r, O.glosario)}</li>`).join("")}</ol>`;
+  if ($("#verInst")) $("#verInst").addEventListener("click", () => { pestana("p3d"); dentroModo(false); vistaGeneral(); instModo(true); alPanel(); });
   $$("#pguia [data-amb]").forEach(e => e.addEventListener("click", () => fichaAmb(e.dataset.amb)));
-  $$("#pguia [data-tap]").forEach(e => e.addEventListener("click", () => { const t = g.tapado[+e.dataset.tap]; pestana("p3d"); dentroModo(true); volar(t.p, 9); verEtapa(null); }));
+  $$("#pguia [data-tap]").forEach(e => e.addEventListener("click", () => { const t = g.tapado[+e.dataset.tap]; const k = t.sem ? O.partes.findIndex(p => p.tipo === "semana" && p.n === t.sem) : -1;
+    if (k >= 0) { history.replaceState(null, "", "#" + hashParte(O, k)); abrirParte(O.id, k); }
+    pestana("p3d"); alPanel(); dentroModo(t.p[2] < 2.5); volar(t.p, 9); if (t.pieza) verPiezas([t.pieza], t.t); }));
 }
 
 // ---------- 3D
@@ -503,8 +632,45 @@ function rayado() {
   for (let i = -64; i <= 128; i += 32) { g.beginPath(); g.moveTo(i, 64); g.lineTo(i + 64, 0); g.stroke(); }
   const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(2.5, 2.5); return t;
 }
-const BASE = {terreno: "#d9d6cf", pozo: "#8b7f70", platea: "#c9c7c2", film: "#5d6670", muro: "#f1f0ec", encadenado: "#d8d5ce", losa: "#e9e7e2", parapeto: "#f1f0ec",
-  vidrio: "#b7c9d6", puerta: "#c9b9a4", revoque: "#f7f6f3", contrapiso: "#cfccc5", piso: "#e7e1d6", patio: "#d4cfc4", vereda: "#cfcbc3", cerco: "#bfc4b6", cano: "#6d7f92"};
+const BASE = {terreno: "#d9d6cf", tierra: "#a08a70", ripio: "#c2b196", nylon: "#4a5058", limpieza: "#d9d6cd", hormigon: "#c3c0b9", madera: "#cda36b", malla: "#6a7078", hierro: "#4b5058",
+  panel: "#f4f4f0", panelt: "#f1f0ea", proyectado: "#958f86", pintura: "#f6f4ee", cubierta: "#dad7d0", muro: "#f1f0ec", encadenado: "#d8d5ce", losa: "#e9e7e2", parapeto: "#f1f0ec",
+  vidrio: "#a9c1d1", marco: "#43484d", puerta: "#b08a5e", contrapiso: "#cfccc5", piso: "#e7e1d6", cesped: "#a9b890", vereda: "#cfcbc3", patio: "#d4cfc4", cano: "#6d7f92",
+  agua: "#2f9462", pvc: "#f4f4f1", luz: "#8d9fb3", caja: "#33383d", tronco: "#a98458", gas: "#c9a227", camara: "#b9b5ac", tanque: "#e6e6e1"};
+// instalaciones: cada botón prende uno o más sistemas del modelo (e.sis)
+const SIS = {af: "#0077ff", ac: "#ff1f3d", clo: "#ff6a00", ven: "#7ed600", plu: "#00cfb4", gas: "#ffc400", ele: "#a030ff"};
+const CAPAS = [["af", "Agua fría"], ["ac", "Agua caliente"], ["clo", "Desagües"], ["ven", "Ventilación"], ["plu", "Lluvia"], ["ele", "Electricidad"], ["gas", "Gas"]];
+let instOn = false, verCruces = true, sisOn = new Set(Object.keys(SIS)), cruceSel = null;
+// dibujo de cada material: [metros que cubre la imagen, función que la dibuja]
+const azar = (() => { let s = 7; return () => (s = s * 16807 % 2147483647) / 2147483647; })();
+const grano = (g, n, claro, osc, r = 2) => { for (let i = 0; i < n; i++) { g.fillStyle = azar() < .5 ? claro : osc; g.beginPath(); g.arc(azar() * 512, azar() * 512, azar() * r + .5, 0, 7); g.fill(); } };
+const reja = (g, paso, col, an, desde = 0, hasta = 512) => { g.strokeStyle = col; g.lineWidth = an; g.beginPath(); for (let i = desde; i <= hasta; i += paso) { g.moveTo(i, 0); g.lineTo(i, 512); } for (let i = 0; i <= 512; i += paso) { g.moveTo(desde, i); g.lineTo(hasta, i); } g.stroke(); };
+const ondas = (g, n, fuerza, horiz) => { const w = 512 / n; for (let i = 0; i < n; i++) { const d = horiz ? g.createLinearGradient(0, i * w, 0, (i + 1) * w) : g.createLinearGradient(i * w, 0, (i + 1) * w, 0);
+  d.addColorStop(0, `rgba(60,64,70,${fuerza})`); d.addColorStop(.5, "rgba(255,255,255,.5)"); d.addColorStop(1, `rgba(60,64,70,${fuerza})`); g.fillStyle = d; horiz ? g.fillRect(0, i * w, 512, w) : g.fillRect(i * w, 0, w, 512); } };
+const DIBUJO = {
+  panel: [1.2, g => { ondas(g, 12, .2); reja(g, 32, "rgba(45,50,56,.6)", 2); reja(g, 16, "rgba(45,50,56,.55)", 2.2, 0, 80); }],
+  panelt: [1.2, g => { ondas(g, 12, .3, true); reja(g, 32, "rgba(45,50,56,.6)", 2); }],
+  malla: [.6, g => { g.clearRect(0, 0, 512, 512); reja(g, 32, "#fff", 7); }, 1],
+  proyectado: [.9, g => { ondas(g, 12, .42, true); grano(g, 2600, "rgba(255,255,255,.16)", "rgba(30,28,26,.28)", 5); }],
+  hormigon: [1.6, g => grano(g, 1800, "rgba(255,255,255,.22)", "rgba(70,70,70,.13)", 3)],
+  limpieza: [1.6, g => grano(g, 1400, "rgba(255,255,255,.25)", "rgba(90,85,75,.12)", 4)],
+  ripio: [1.4, g => grano(g, 2600, "rgba(255,255,255,.35)", "rgba(80,62,42,.32)", 5)],
+  tierra: [1.8, g => grano(g, 2400, "rgba(255,240,220,.18)", "rgba(50,34,20,.25)", 5)],
+  cesped: [1.2, g => grano(g, 3000, "rgba(255,255,235,.16)", "rgba(60,80,40,.2)", 3)],
+  nylon: [2, g => { g.strokeStyle = "rgba(255,255,255,.16)"; g.lineWidth = 3; for (let i = 0; i < 26; i++) { const x = azar() * 512, y = azar() * 512; g.beginPath(); g.moveTo(x, y); g.lineTo(x + azar() * 160 - 80, y + azar() * 160 - 80); g.stroke(); } }],
+  madera: [.8, g => { for (let i = 0; i < 40; i++) { g.strokeStyle = `rgba(90,55,20,${.1 + azar() * .2})`; g.lineWidth = 1 + azar() * 3; const y = azar() * 512; g.beginPath(); g.moveTo(0, y); g.bezierCurveTo(170, y + azar() * 20 - 10, 340, y + azar() * 20 - 10, 512, y); g.stroke(); } }],
+  hierro: [.8, g => { g.fillStyle = "#cfccc4"; g.fillRect(0, 0, 512, 512); reja(g, 128, "#3f444b", 12, 64); }],
+  luz: [.8, g => { g.fillStyle = "#f1f0ea"; g.fillRect(0, 0, 512, 512); reja(g, 32, "rgba(45,50,56,.45)", 2); g.strokeStyle = "#8d9fb3"; g.lineWidth = 26; g.beginPath(); g.moveTo(90, 0); g.lineTo(250, 260); g.lineTo(230, 512); g.moveTo(250, 260); g.lineTo(512, 190); g.stroke(); }],
+  piso: [1.2, g => { g.strokeStyle = "rgba(90,80,65,.45)"; g.lineWidth = 3; g.strokeRect(0, 0, 512, 512); }]};
+const LIENZOS = {};
+function lienzoTex(k) {
+  if (LIENZOS[k]) return LIENZOS[k];
+  const d = DIBUJO[k]; if (!d) return null;
+  const c = document.createElement("canvas"); c.width = c.height = 512; const g = c.getContext("2d"); g.fillStyle = BASE[k] || "#ddd"; if (!d[2]) g.fillRect(0, 0, 512, 512); d[1](g); return LIENZOS[k] = c;
+}
+const muestraTex = k => { const c = lienzoTex(k); if (!c) return "none"; const m = document.createElement("canvas"); m.width = m.height = 240; const g = m.getContext("2d"); if (k === "malla") { g.fillStyle = "#6a7078"; g.fillRect(0, 0, 240, 240); } g.drawImage(c, 0, 0, 240, 240); return m.toDataURL("image/jpeg", .8); };
+const TEXT = {};
+function textura(k) { if (k in TEXT) return TEXT[k]; const c = lienzoTex(k); if (!c) return TEXT[k] = null; const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(1 / DIBUJO[k][0], 1 / DIBUJO[k][0]); t.anisotropy = 8; return TEXT[k] = t; }
+const CORTE = {panel: 0xffffff, proyectado: 0x6f6961, pintura: 0x3a3f45};   // color de lo cortado en «por dentro»
 function iniciar3D() {
   if (R3 && R3.obra === O.id) { tam(); return; }
   if (!window.THREE) { $("#cargando").textContent = "No se pudo cargar el visor 3D. Revisá la conexión."; return; }
@@ -523,24 +689,35 @@ function iniciar3D() {
   const corte = new THREE.Plane(new THREE.Vector3(0, -1, 0), 99);
   const grupos = {}, objetos = [];
   for (const k of ORDEN) { grupos[k] = new THREE.Group(); grupos[k].name = k; esc3.add(grupos[k]); }
-  const linMat = new THREE.LineBasicMaterial({color: 0x6b7178, transparent: true, opacity: .55, clippingPlanes: [corte]});
+  const linMat = new THREE.LineBasicMaterial({color: 0x555b62, transparent: true, opacity: .38, clippingPlanes: [corte]});
+  const cil = new THREE.CylinderGeometry(1, 1, 1, 7, 1); const eje = new THREE.Vector3(0, 1, 0);
   for (const e of m.elementos) {
-    const sh = new THREE.Shape(e.e.map(p => new THREE.Vector2(p[0], p[1])));
-    for (const h of e.h || []) sh.holes.push(new THREE.Path(h.map(p => new THREE.Vector2(p[0], p[1]))));
-    const g = new THREE.ExtrudeGeometry(sh, {depth: Math.max(e.z1 - e.z0, .005), bevelEnabled: false});
-    g.rotateX(-Math.PI / 2); g.translate(0, e.z0, 0);
-    const mat = new THREE.MeshLambertMaterial({color: BASE[e.tipo] || "#ddd", transparent: true, opacity: 1, clippingPlanes: [corte], side: THREE.DoubleSide,
-      polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1});
-    const me = new THREE.Mesh(g, mat); me.userData = e;
-    const ed = new THREE.LineSegments(new THREE.EdgesGeometry(g, 25), linMat);
-    me.add(ed); grupos[e.etapa].add(me); objetos.push(me);
+    const mat = new THREE.MeshLambertMaterial({color: BASE[e.tipo] || "#ddd", transparent: true, opacity: 1, clippingPlanes: [corte], side: THREE.DoubleSide});
+    let me;
+    if (e.b) {                                        // hierros, caños y puntales: tramos rectos
+      me = new THREE.InstancedMesh(cil, mat, e.b.length); const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), r = Math.max(e.r, .009);
+      e.b.forEach((s, i) => { const a = new THREE.Vector3(s[0], s[2], -s[1]), b = new THREE.Vector3(s[3], s[5], -s[4]), d = b.clone().sub(a), l = d.length();
+        me.setMatrixAt(i, M.compose(a.add(b).multiplyScalar(.5), Q.setFromUnitVectors(eje, d.normalize()), new THREE.Vector3(r, l, r))); });
+      me.frustumCulled = false;
+    } else {
+      const sh = new THREE.Shape(e.e.map(p => new THREE.Vector2(p[0], p[1])));
+      for (const h of e.h || []) sh.holes.push(new THREE.Path(h.map(p => new THREE.Vector2(p[0], p[1]))));
+      const g = new THREE.ExtrudeGeometry(sh, {depth: Math.max(e.z1 - e.z0, .005), bevelEnabled: false});
+      g.rotateX(-Math.PI / 2); g.translate(0, e.z0, 0);
+      Object.assign(mat, {polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1});
+      me = new THREE.Mesh(g, mat);
+      if (!["malla", "nylon", "proyectado"].includes(e.tipo)) me.add(new THREE.LineSegments(new THREE.EdgesGeometry(g, 25), linMat));
+      if (CORTE[e.tipo] && e.z0 < 1.5 && e.z1 > 1.5) {   // tapa de lo cortado
+        const t = new THREE.Mesh(new THREE.ShapeGeometry(sh).rotateX(-Math.PI / 2).translate(0, 1.5, 0), new THREE.MeshBasicMaterial({color: CORTE[e.tipo], side: THREE.DoubleSide})); t.visible = false; me.add(t); me.tapa = t; }
+    }
+    me.userData = e; (grupos[e.etapa] || grupos.exterior).add(me); objetos.push(me);
   }
   // replanteo: hilos sobre el terreno
   const pts = [];
-  for (const w of m.muros) for (let i = 0; i < w.pl.length; i++) { const a = w.pl[i], b = w.pl[(i + 1) % w.pl.length]; pts.push(a[0], .215, -a[1], b[0], .215, -b[1]); }
+  for (const w of m.muros) for (let i = 0; i < w.pl.length; i++) { const a = w.pl[i], b = w.pl[(i + 1) % w.pl.length]; pts.push(a[0], .06, -a[1], b[0], .06, -b[1]); }
   const gl = new THREE.BufferGeometry(); gl.setAttribute("position", new THREE.Float32BufferAttribute(pts, 3));
-  const hil = new THREE.LineSegments(gl, new THREE.LineBasicMaterial({color: 0x3b6ea5}));
-  hil.userData = {tipo: "hilo", etapa: "replanteo"}; grupos.replanteo.add(hil);
+  const hil = new THREE.LineSegments(gl, new THREE.LineBasicMaterial({color: 0xc2410c}));
+  esc3.add(hil);
   // etapa siguiente: contorno en el piso
   const fut = new THREE.Group();
   for (const f of m.futuro_poly) {
@@ -552,23 +729,41 @@ function iniciar3D() {
   }
   esc3.add(fut);
   const cx = m.obra.reduce((s, p) => s + p[0], 0) / m.obra.length, cy = m.obra.reduce((s, p) => s + p[1], 0) / m.obra.length;
-  R3 = {obra: O.id, ren, esc: esc3, cam, ctl, grupos, objetos, raya, corte, fut, centro: new THREE.Vector3(cx, 1.2, -cy), anim: null, sel: 0};
+  R3 = {obra: O.id, ren, esc: esc3, cam, ctl, grupos, objetos, raya, corte, fut, hilos: hil, centro: new THREE.Vector3(cx, 1.2, -cy), anim: null, sel: 0};
   vistaGeneral(false);
   new ResizeObserver(tam).observe(cont);
   tam(); fondo();
   new MutationObserver(fondo).observe(document.documentElement, {attributes: true, attributeFilter: ["data-theme"]});
   matchMedia("(prefers-color-scheme: dark)").addEventListener("change", fondo);
   ren.setAnimationLoop(cuadro);
-  // tocar un elemento para vincularlo (estudio) o un ambiente en modo «por dentro»
-  ren.domElement.addEventListener("click", ev => {
-    if (window.SEG.tocar(ev, R3)) return;
-    if (!dentroOn) return;
-    const r = ren.domElement.getBoundingClientRect(), v = new THREE.Vector2((ev.clientX - r.left) / r.width * 2 - 1, -(ev.clientY - r.top) / r.height * 2 + 1);
-    const rc = new THREE.Raycaster(); rc.setFromCamera(v, cam);
-    const h = rc.intersectObjects(grupos.terminaciones.children.concat(grupos.contrapiso.children), false)[0];
-    if (h) { const p = [h.point.x, -h.point.z]; const a = O.modelo.ambientes.find(a => dentro(p, a.pl)); if (a) fichaAmb(a.nombre); }
+  // tocar una pieza: qué es y cuándo se hizo
+  let ini = null; const dom = ren.domElement;
+  dom.addEventListener("pointerdown", ev => { ini = [ev.clientX, ev.clientY, performance.now()]; });
+  dom.addEventListener("pointerup", ev => {
+    if (!ini || Math.hypot(ev.clientX - ini[0], ev.clientY - ini[1]) > 7 || performance.now() - ini[2] > 600 || fotoAbierta) return;
+    if (window.SEG.tocar(ev, R3, instOn)) return;   // en el estudio, con un avance elegido, tocar vincula
+    const r = dom.getBoundingClientRect(), v = new THREE.Vector2((ev.clientX - r.left) / r.width * 2 - 1, -(ev.clientY - r.top) / r.height * 2 + 1);
+    const rc = new THREE.Raycaster(), L = objetos.filter(o => o.visible && (!instOn || o.userData.sis));
+    let h = null;
+    for (const [dx, dy] of instOn ? [[0, 0], [6, 0], [-6, 0], [0, 6], [0, -6], [11, 0], [-11, 0], [0, 11], [0, -11]] : [[0, 0]]) {   // los caños son finos: se busca también alrededor del dedo
+      rc.setFromCamera(new THREE.Vector2(v.x + dx / r.width * 2, v.y + dy / r.height * 2), cam);
+      h = rc.intersectObjects(L, false).find(h => !dentroOn || h.point.y <= 1.5); if (h) break; }
+    h ? abrirFicha(h.object.userData, [h.point.x, -h.point.z], h.instanceId) : cerrarFicha();
   });
 }
+function abrirFicha(e, p, k) {
+  const z = (O.piezas || {})[e.pieza]; if (!z) return;
+  $("#pista").style.display = "none";
+  const a = ["platea", "piso", "carpeta"].includes(e.pieza) && O.modelo.ambientes.find(a => dentro(p, a.pl)), n = P.tipo === "terminada" ? null : P.n;
+  const nom = e.nom && k != null ? e.nom[e.ns[k]] : z.n;
+  const cu = e.sis && e.desde == null && !e.final ? "Según el plano. Todavía no está hecho." : n == null || (instOn && e.sis && e.desde == null) ? "" : e.sis && e.desde > n ? "Todavía no estaba hecho en esta semana." : e.desde == null || e.desde > n ? "Es lo que sigue." : e.desde === n ? "Se hizo esta semana." : `Se hizo en la semana ${e.desde}.`;
+  const cap = (O.capas || []).some(c => c.piezas.includes(e.pieza));
+  $("#ficha").innerHTML = `<button class="x" aria-label="Cerrar">×</button><h3>${esc(nom)}</h3><p>${esc(z.d)}</p><div class="cu">${cu}${a ? ` Ambiente: ${esc(a.nombre)}, ${num(a.area, 1)} m² (${num(a.ancho)} × ${num(a.largo)} m).` : ""}</div>${cap ? `<div class="acc"><button class="btn" data-capas>Ver cómo está hecha</button></div>` : ""}`;
+  $("#ficha").style.display = "block"; $("#ficha").scrollTop = 0;
+  $("#ficha .x").addEventListener("click", cerrarFicha);
+  const b = $("#ficha [data-capas]"); if (b) b.addEventListener("click", () => { pestana("pguia"); $("#pguia").scrollTop = 0; });
+}
+function cerrarFicha() { $("#ficha").style.display = "none"; if (cruceSel) { cruceSel = null; resaltar(null); aplicarEstados(); } }
 function fondo() { if (!R3) return; R3.ren.setClearColor(colorCSS("--m3d")); }
 function tam() {
   if (!R3) return; if (fotoAbierta) return encajarFoto();
@@ -576,7 +771,8 @@ function tam() {
   R3.ren.setSize(w, h, false); R3.cam.aspect = w / h; R3.cam.updateProjectionMatrix();
 }
 function vistaGeneral(an = true) {
-  const t = R3.centro.clone(), p = t.clone().add(new THREE.Vector3(-17, 17, 19));
+  const c = $("#lienzo"), f = Math.max(1, 1.25 / Math.max(.6, c.clientWidth / Math.max(1, c.clientHeight)));
+  const t = R3.centro.clone(), p = t.clone().add(new THREE.Vector3(-14, 12, 14).multiplyScalar(f));
   if (an) volarA(p, t); else { R3.cam.position.copy(p); R3.ctl.target.copy(t); R3.ctl.update(); }
 }
 function volarA(pos, tgt, ms = 800) {
@@ -596,58 +792,118 @@ function cuadro(now) {
   R3.ctl.update(); if (R3.roll) R3.cam.rotateZ(R3.roll);   // giro de la foto (cámara no del todo derecha)
   R3.ren.render(R3.esc, R3.cam); moverMarcas();
 }
-// estados: naranja = este parte, gris = hecho, rayado = lo que viene, transparente = casa terminada
+// estados: naranja = esta semana · material real = ya hecho · rayado = lo que sigue · casa terminada = materiales finales
 let foco = null;
+function estadoDe(e, st) {
+  const fin = P.tipo === "terminada";
+  if (!O.semanas) return fin ? "fin" : window.SEG.estado(P, e, O, iParte);           // obras cargadas por etapa
+  if (fin) return e.final ? "fin" : null;
+  const sig = (P.sigue_piezas || []).includes(e.pieza);
+  if (e.desde == null) return sig ? "pendiente" : null;
+  if (P.n < e.desde) return sig && e.desde === P.n + 1 ? "pendiente" : null;
+  if (e.hasta && P.n > e.hasta) return null;
+  return e.desde === P.n ? "actual" : "hecho";
+}
 function aplicarEstados() {
   if (!R3) return;
-  const fin = P.tipo === "terminada", st = estadoEtapas(O, iParte);
-  const NAR = new THREE.Color(0xe2741c), GR = colorCSS("--gris");
+  const fin = P.tipo === "terminada", st = estadoEtapas(O, iParte), NAR = new THREE.Color(0xe2741c), nada = new THREE.Color(0);
   for (const me of R3.objetos) {
-    const e = me.userData, mt = me.material, s = fin ? "fin" : P.seg ? window.SEG.estado(P, e, O, iParte) : st[e.etapa];
-    mt.map = null; mt.color.set(BASE[e.tipo] || "#ddd"); mt.opacity = 1; mt.depthWrite = true; me.visible = true;
-    if (s === "actual") mt.color.copy(NAR);
-    else if (s === "hecho") mt.color.copy(GR).lerp(new THREE.Color(BASE[e.tipo] || "#ddd"), .25);
-    else if (s === "pendiente") { mt.map = R3.raya; mt.opacity = .28; mt.depthWrite = false; }
-    if (e.tipo === "vidrio") { mt.opacity = Math.min(mt.opacity, .45); mt.depthWrite = false; }
-    if (e.etapa === "excavacion" || e.etapa === "capa" || e.etapa === "limpieza" && false) me.visible = !fin || e.etapa === "limpieza";
-    if (fin && (e.tipo === "pozo" || e.tipo === "film" || e.tipo === "platea" || e.tipo === "cano")) me.visible = e.tipo === "cano" ? dentroOn : false;
-    if (dentroOn && (e.etapa === "techo" || e.etapa === "encadenado")) me.visible = false;
-    if (foco && e.etapa !== foco && !["limpieza", "exterior"].includes(e.etapa)) { mt.opacity = Math.min(mt.opacity, .1); mt.depthWrite = false; }
-    if (foco && e.etapa === foco) { mt.color.copy(NAR); mt.opacity = 1; mt.map = null; mt.depthWrite = true; me.visible = true; }
+    const e = me.userData, mt = me.material, s = estadoDe(e, st);
+    if (instOn) { pintarInst(me, e, mt); continue; }
+    me.visible = !!s; if (me.tapa) me.tapa.visible = dentroOn && s !== "pendiente"; if (!s) continue;
+    const tx = textura(e.tipo), base = new THREE.Color(tx && !DIBUJO[e.tipo][2] && !e.b ? 0xffffff : BASE[e.tipo] || "#ddd");
+    mt.map = e.b ? null : tx; mt.color.copy(base); mt.emissive.copy(nada); mt.opacity = 1; mt.depthWrite = true; mt.alphaTest = e.tipo === "malla" ? .35 : 0;
+    if (s === "actual") { if (e.b || e.tipo === "malla") mt.color.copy(NAR); else mt.color.lerp(NAR, .5); mt.emissive.copy(NAR).multiplyScalar(e.b ? .25 : .16); if (e.ver) { mt.opacity = e.ver; mt.depthWrite = false; } }
+    else if (s === "pendiente") { mt.map = R3.raya; mt.color.set(0x8a9096); mt.opacity = .5; mt.depthWrite = false; mt.alphaTest = 0; }
+    if (e.tipo === "vidrio") { mt.opacity = Math.min(mt.opacity, .55); mt.depthWrite = false; }
+    if (foco) { if (foco.includes(e.pieza)) { mt.color.copy(base).lerp(NAR, .75); mt.emissive.copy(NAR).multiplyScalar(.3); mt.opacity = 1; mt.depthWrite = true; }
+      else if (!["terreno", "relleno", "platea", "veredin", "jardin", "vereda"].includes(e.pieza)) { mt.opacity = .08; mt.depthWrite = false; } }
     mt.needsUpdate = true;
   }
-  R3.grupos.replanteo.children.forEach(h => { if (h.userData.tipo === "hilo") h.visible = !fin || foco === "replanteo"; });
-  R3.fut.visible = futOn;
+  R3.hilos.visible = !fin && (O.semanas ? P.n === 3 : st.replanteo === "actual");
+  R3.fut.visible = fin;
   window.SEG.sectores(R3, P, O, iParte);
 }
-function ley() {
-  const fin = P && P.tipo === "terminada";
-  $("#ley").innerHTML = fin ? `<span><i class="sw c"></i>Casa terminada</span><span><i class="sw t"></i>Etapa siguiente</span>`
-   : `<span><i class="sw n"></i>En este avance</span><span><i class="sw g"></i>En avances anteriores</span><span><i class="sw r"></i>Sin avance publicado</span><span><i class="sw t"></i>Etapa siguiente</span>`;
+// modo instalaciones: la casa queda transparente y cada sistema toma su color; lo que falta hacer se ve más tenue
+function pintarInst(me, e, mt) {
+  const casa = ["panel", "platea"].includes(e.pieza) && !e.sis;
+  me.visible = casa || !!(e.sis && sisOn.has(e.sis)); if (me.tapa) me.tapa.visible = false; if (!me.visible) return;
+  mt.map = null; mt.alphaTest = 0; me.renderOrder = casa ? 2 : 1;
+  if (casa) { mt.color.set(0xb9bec4); mt.emissive.set(0); mt.opacity = .1; mt.depthWrite = false; }
+  else { const hecho = P.tipo === "terminada" || e.desde != null && e.desde <= P.n; mt.color.set(SIS[e.sis]); mt.emissive.set(SIS[e.sis]).multiplyScalar(.35); mt.opacity = hecho ? 1 : .38; mt.depthWrite = hecho;
+    const c = cruceSel && O.cruces.find(c => c.id === cruceSel); if (c) { if (c.sis.includes(e.sis)) mt.opacity = .16; else mt.opacity = .05; mt.depthWrite = false; } }
+  mt.needsUpdate = true;
 }
-function verEtapa(k) { foco = k; aplicarEstados(); clearTimeout(verEtapa.t); if (k) verEtapa.t = setTimeout(() => { foco = null; aplicarEstados(); }, 4000); }
-let dentroOn = false, futOn = true;
+function instModo(v) {
+  if (v === instOn) return; instOn = v; if (R3) resaltar(null); clearTimeout(verPiezas.t); foco = null; $("#bInst").setAttribute("aria-pressed", v); if (R3) R3.objetos.forEach(o => o.renderOrder = 0);
+  cerrarFicha(); aplicarEstados(); ponerMarcas(); ley(); $("#pista").style.display = v && !instModo.visto ? "" : "none"; if (v) { $("#pista").textContent = "Tocá un caño para saber qué es"; instModo.visto = true; }
+}
+$("#bInst").addEventListener("click", () => instModo(!instOn));
+function resaltar(c) {   // caños y cajas del cruce a todo color y, en rojo, el hueco o la zona que lo provoca
+  if (R3.res) { R3.esc.remove(R3.res); R3.res.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) o.material.dispose(); }); R3.res = null; }
+  if (!c) return; const g = R3.res = new THREE.Group(), eje = new THREE.Vector3(0, 1, 0);
+  for (const [s, r, q] of c.res || []) { const a = new THREE.Vector3(q[0], q[2], -q[1]), b = new THREE.Vector3(q[3], q[5], -q[4]), d = b.clone().sub(a), l = d.length();
+    const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, l + r * .8, 12), new THREE.MeshBasicMaterial({color: SIS[s], depthTest: false, transparent: true})); m.position.copy(a).add(b).multiplyScalar(.5); m.quaternion.setFromUnitVectors(eje, d.normalize()); m.renderOrder = 6; g.add(m); }
+  for (const [x0, y0, z0, x1, y1, z1] of c.van || []) { const b = new THREE.BoxGeometry(x1 - x0 + .02, z1 - z0, y1 - y0 + .02).translate((x0 + x1) / 2, (z0 + z1) / 2, -(y0 + y1) / 2);
+    const m = new THREE.Mesh(b, new THREE.MeshBasicMaterial({color: 0xd3222f, transparent: true, opacity: .16, depthTest: false, side: THREE.DoubleSide})); m.renderOrder = 4; g.add(m);
+    const l = new THREE.LineSegments(new THREE.EdgesGeometry(b), new THREE.LineBasicMaterial({color: 0xd3222f, depthTest: false, transparent: true})); l.renderOrder = 5; g.add(l); }
+  R3.esc.add(g);
+}
+function fichaCruce(id) {
+  const c = (O.cruces || []).find(x => x.id === id); if (!c) return;
+  pestana("p3d"); verCruces = true; c.sis.forEach(s => sisOn.add(s)); cruceSel = null; instModo(true); cruceSel = id; dentroModo(false); resaltar(c); ley(); alPanel();
+  $("#pista").style.display = "none";
+  $("#ficha").innerHTML = `<button class="x" aria-label="Cerrar">×</button><h3>${c.n}. ${esc(c.t)}</h3><p>${esc(c.que)}</p><details><summary>Cómo se resuelve</summary><ul>${c.hacer.map(h => `<li>${esc(h)}</li>`).join("")}</ul><p><b>Quién:</b> ${esc(c.quien)}.</p><p><b>Si ya está hecho:</b> ${esc(c.hecho)}</p><div class="cu">${esc(c.cer)}.</div></details>`;
+  $("#ficha").style.display = "block"; $("#ficha").scrollTop = 0; $("#ficha .x").addEventListener("click", cerrarFicha);
+  const t = new THREE.Vector3(c.p[0], c.p[2], -c.p[1]), dir = new THREE.Vector3(...(c.v || [-3.6, 5.2, 4.6])), pos = t.clone().add(dir);   // la ficha tapa la parte de abajo: el punto queda en el tercio de arriba
+  const der = dir.clone().negate().cross(new THREE.Vector3(0, 1, 0)).normalize(), arr = der.clone().cross(dir.clone().negate()).normalize(), baja = arr.multiplyScalar(-dir.length() * .19);
+  volarA(pos.add(baja), t.clone().add(baja));
+}
+function ley() {
+  $("#ley").classList.toggle("inst", instOn);
+  if (instOn) {
+    const hay = new Set(O.modelo.elementos.map(e => e.sis)), C = CAPAS.filter(c => hay.has(c[0]));
+    $("#ley").innerHTML = C.map(([k, t]) => `<button class="cap" data-sis="${k}" aria-pressed="${sisOn.has(k)}" style="--c:${SIS[k]}"><i></i>${t}</button>`).join("")
+      + ((O.cruces || []).length ? `<button class="cap" data-sis="cruces" aria-pressed="${verCruces}" style="--c:#d3222f"><i></i>Cruces (${O.cruces.length})</button>` : "") + `<div class="sub">Tenue: todavía sin hacer.</div>`;
+    $$("#ley .cap").forEach(b => b.addEventListener("click", () => { const k = b.dataset.sis; if (k === "cruces") verCruces = !verCruces; else sisOn.has(k) ? sisOn.delete(k) : sisOn.add(k); cerrarFicha(); aplicarEstados(); ponerMarcas(); ley(); }));
+    return;
+  }
+  const fin = P && P.tipo === "terminada";
+  $("#ley").innerHTML = fin ? `<span><i class="sw t"></i>Se construye más adelante</span>`
+   : `<span><i class="sw n"></i>${O.semanas ? "Esta semana" : "En este avance"}</span><span><i class="sw g"></i>Ya hecho</span>${(P.sigue_piezas || []).length || !O.semanas ? `<span><i class="sw r"></i>Lo que sigue</span>` : ""}`;
+}
+const alPanel = () => { if (matchMedia("(max-width:860px)").matches) $(".tabs").scrollIntoView({behavior: "smooth", block: "start"}); };
+function verPiezas(l, nombre) {   // resalta unas piezas unos segundos (rubros y guía)
+  if (!R3) return; instModo(false); pestana("p3d"); alPanel(); clearTimeout(verPiezas.t);
+  const hay = R3.objetos.some(o => l.includes(o.userData.pieza) && estadoDe(o.userData, estadoEtapas(O, iParte)));
+  if (!hay) { aviso(nombre + ": todavía no se ve en esta semana"); return; }
+  foco = l; aplicarEstados(); aviso(nombre); verPiezas.t = setTimeout(() => { foco = null; aplicarEstados(); }, 4500);
+}
+let dentroOn = false;
 function dentroModo(v) { dentroOn = v; $("#bDentro").setAttribute("aria-pressed", v); R3.corte.constant = v ? 1.5 : 99; aplicarEstados(); ponerMarcas(); }
-$("#bDentro").addEventListener("click", () => dentroModo(!dentroOn));
-$("#bFut").addEventListener("click", () => { futOn = !futOn; $("#bFut").setAttribute("aria-pressed", futOn); aplicarEstados(); });
-$("#bReset").addEventListener("click", () => { cerrarFoto(); vistaGeneral(); });
+$("#bDentro").addEventListener("click", () => {
+  cerrarFicha(); dentroModo(!dentroOn); if (!dentroOn) return vistaGeneral();
+  const c = $("#lienzo"), f = Math.max(1, 1.3 / Math.max(.6, c.clientWidth / Math.max(1, c.clientHeight))), t = R3.centro.clone(); volarA(t.clone().add(new THREE.Vector3(-.01, 21, 6).multiplyScalar(f)), t); });   // desde arriba: se leen todos los ambientes
+$("#bReset").addEventListener("click", () => { cerrarFoto(); instModo(false); dentroModo(false); vistaGeneral(); });
 
 // marcas numeradas y nombres de ambientes sobre el 3D
 function ponerMarcas() {
   if (!R3) return;
-  const mk = items.filter(it => it.p).map(it => `<button class="mk" data-item="${it.i}" aria-label="Ítem ${it.i}">${it.i}</button>`);
+  const cr = instOn && verCruces ? O.cruces || [] : [];
+  const mk = instOn ? cr.map(c => `<button class="mk cr ${c.niv}" data-cr="${c.id}" aria-label="Cruce ${c.n}: ${esc(c.t)}">${c.n}</button>`) : items.filter(it => it.p).map(it => `<button class="mk" data-item="${it.i}" aria-label="Ítem ${it.i}">${it.i}</button>`);
   const am = dentroOn && $("#lienzo").clientWidth >= 520 ? O.modelo.ambientes.map((a, i) => `<button class="amb" data-amb="${esc(a.nombre)}" data-ai="${i}">${esc(a.nombre)}</button>`) : [];
   $("#marcas").innerHTML = mk.join("") + am.join("");
-  $$("#marcas .mk").forEach(b => b.addEventListener("click", () => irItem(+b.dataset.item)));
+  $$("#marcas .mk").forEach(b => b.addEventListener("click", () => b.dataset.cr ? fichaCruce(b.dataset.cr) : irItem(+b.dataset.item)));
   $$("#marcas .amb").forEach(b => b.addEventListener("click", () => fichaAmb(b.dataset.amb)));
 }
 function moverMarcas() {
   const c = $("#lienzo"), w = c.clientWidth, h = c.clientHeight, v = new THREE.Vector3();
   for (const b of document.querySelectorAll("#marcas .mk")) {
-    const it = items.find(x => x.i === +b.dataset.item); let z = it.p[2]; if (dentroOn) z = Math.min(z, 1.3);
+    const it = b.dataset.cr ? O.cruces.find(c => c.id === b.dataset.cr) : items.find(x => x.i === +b.dataset.item); let z = it.p[2]; if (dentroOn) z = Math.min(z, 1.3);
     v.set(it.p[0], z, -it.p[1]).project(R3.cam);
-    b.style.display = v.z < 1 ? "" : "none"; b.style.left = (v.x + 1) / 2 * w + "px"; b.style.top = (1 - v.y) / 2 * h + "px";
-    b.classList.toggle("sel", R3.sel === it.i);
+    b.style.display = v.z < 1 && !(dentroOn && it.p[2] >= 3) ? "" : "none"; b.style.left = (v.x + 1) / 2 * w + "px"; b.style.top = (1 - v.y) / 2 * h + "px";
+    if (cruceSel && b.dataset.cr !== cruceSel) b.style.display = "none";
+    b.classList.toggle("sel", b.dataset.cr ? cruceSel === it.id : R3.sel === it.i);
   }
   for (const b of document.querySelectorAll("#marcas .amb")) {
     const a = O.modelo.ambientes[+b.dataset.ai]; v.set(a.c[0], .35, -a.c[1]).project(R3.cam);
@@ -656,15 +912,16 @@ function moverMarcas() {
 }
 function irItem(i) {
   const it = items.find(x => x.i === i); if (!it) return;
-  pestana("p3d"); R3.sel = i;
-  if (it.p) { if (it.p[2] < 3 && !dentroOn) dentroModo(true); if (it.p[2] >= 3 && dentroOn) dentroModo(false); volar(it.p, it.p[2] >= 3 ? 18 : 14); }
-  if (matchMedia("(max-width:860px)").matches) $("#p3d").scrollIntoView({behavior: "smooth", block: "start"});
+  pestana("p3d"); instModo(false); R3.sel = i;
+  if (it.p) { const en = it.p[2] < 3 && it.p[2] > .6 && O.modelo.ambientes.some(a => dentro(it.p, a.pl)); if (en !== dentroOn) dentroModo(en);   // solo se corta si el lugar está adentro
+    volar(it.p, it.p[2] >= 3 ? 18 : 14); }
+  alPanel(); cerrarFicha(); $("#pista").style.display = "none";
 }
 
 // ---------- fotos ubicadas: cámara de la foto y barra de mezcla
 function abrirFoto(i) {
   const f = (P.fotos || [])[i]; if (!f || !f.ubicada) return;
-  pestana("p3d"); dentroModo(false);
+  pestana("p3d"); instModo(false); dentroModo(false); alPanel(); cerrarFicha(); $("#pista").style.display = "none"; $(".herr").style.display = "none";
   const c = f.cam; R3.anim = null; fotoAbierta = f;
   R3.cam.fov = c.fov; R3.roll = (c.roll || 0) * Math.PI / 180; R3.ctl.maxPolarAngle = Math.PI;   // las fotos pueden mirar hacia arriba
   R3.cam.position.set(c.pos[0], c.pos[2], -c.pos[1]); R3.ctl.target.set(c.target[0], c.target[2], -c.target[1]); R3.ctl.update();
@@ -684,33 +941,30 @@ function encajarFoto() {
 function mezclar() { $("#fotoSobre").style.opacity = $("#rmezcla").value / 100; }
 $("#rmezcla").addEventListener("input", mezclar);
 function cerrarFoto() {
-  $("#fotoSobre").style.display = "none"; $("#mezcla").style.display = "none"; $("#marcas").style.display = ""; $("#ley").style.display = "";
+  $("#fotoSobre").style.display = "none"; $("#mezcla").style.display = "none"; $(".herr").style.display = ""; $("#marcas").style.display = ""; $("#ley").style.display = "";
   fotoAbierta = null; $("#fotoSobre").removeAttribute("style");
   const lz = $("#lienzo"); lz.removeAttribute("style"); if (R3) { R3.roll = 0; R3.ctl.maxPolarAngle = Math.PI * 0.495; R3.cam.fov = 40; tam(); }
 }
 $("#cerrarFoto").addEventListener("click", cerrarFoto);
 
-// ---------- Ver avance: pasa los partes uno por uno (si solo está el parte 0, muestra las etapas en orden)
+// ---------- Ver avance: pasa las semanas una por una, desde la primera hasta la actual
 let reproduciendo = null;
+function parar() { clearInterval(reproduciendo); reproduciendo = null; $("#verAvance").innerHTML = "▶<span class=\"tx\"> Ver avance</span>"; }
 $("#verAvance").addEventListener("click", () => {
-  if (reproduciendo) { clearInterval(reproduciendo); reproduciendo = null; $("#verAvance").textContent = "Ver avance"; foco = null; aplicarEstados(); return; }
-  $("#verAvance").textContent = "Detener"; pestana("p3d"); dentroModo(false); vistaGeneral();
-  const reales = O.partes.length > 1;
-  let k = reales ? 0 : -1;
-  const paso = () => {
-    if (reales) { if (k >= O.partes.length) return parar(); ir(O.id + "-parte-" + k); aviso(O.partes[k].tipo === "terminada" ? "Casa terminada" : "Avance " + O.partes[k].n); k++; }
-    else { k++; if (k >= O.etapas.length) return parar(); foco = O.etapas[k].k; aplicarEstados(); aviso((k + 1) + " de " + O.etapas.length + ": " + O.etapas[k].n); }
-  };
-  const parar = () => { clearInterval(reproduciendo); reproduciendo = null; $("#verAvance").textContent = "Ver avance"; foco = null; aplicarEstados(); };
-  paso(); reproduciendo = setInterval(paso, 1800);
+  if (reproduciendo) return parar();
+  const o = O, u = ultimoParte(o); let k = 0;
+  pestana("p3d"); instModo(false); dentroModo(false); vistaGeneral(); $("#verAvance").innerHTML = "❚❚<span class=\"tx\"> Detener</span>";
+  const paso = () => { if (k > u || O !== o || !$("#parte").classList.contains("on")) return parar();
+    history.replaceState(null, "", "#" + hashParte(o, k)); abrirParte(o.id, k); aviso(nombreParte(o.partes[k]) + ": " + plano(o.partes[k].titulo)); k++; };
+  reproduciendo = setInterval(paso, 2200); paso();
 });
 
-/*ESTUDIO_JS*/
+
 // ---------- arranque
 $$("#logoA, .logoB").forEach(i => i.src = LOGO);
 window.addEventListener("claude:export", e => e.detail.setRows && P && e.detail.setRows("#informe .its", items.map(it => ({"N°": it.i, "Sección": it.s, "Texto": plano(it.t)}))));
 ruta();
-return {OBRAS, abrirParte, pestana, aviso, colorear: aplicarEstados, r3: () => R3, parte: () => P};
+return {OBRAS, abrirParte, pestana, aviso, fichaCruce, hash: hashParte, r3: () => R3, parte: () => P, k: () => iParte, pasando: () => !!reproduciendo};
 };
 </script>
 <script>
@@ -728,6 +982,8 @@ return {OBRAS, abrirParte, pestana, aviso, colorear: aplicarEstados, r3: () => R
   const VACIA = "data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==";
   let V = null, D = null, reg = null, borr = null, sucio = false;
   let W = {dias: null, dia: "", error: "", fuera: 0};   // fotos de «Fotos WhatsApp» de la obra
+  let tapadas = new Set(), preparadas = new Set(), subiendo = "";
+  const MIN = 10, MAX = 30;                         // fotos por semana
   const waDia = new Map(), waId = new Map();        // día → fotos; fid → id en Drive (solo estudio)
 
   async function pedir(accion, datos) {
@@ -762,30 +1018,26 @@ return {OBRAS, abrirParte, pestana, aviso, colorear: aplicarEstados, r3: () => R
       const c = "elemento:" + e.id;
       return tiene(P, c) ? "actual" : antes(O, k, c) ? "hecho" : e.tipo === "terreno" ? "fin" : "pendiente";
     },
-    linea(o, k) {
-      const p = o.partes[k], n = (p.vin || []).length;
-      if (p.tipo === "terminada") return o.partes.length > 1 ? "Así va a quedar la casa." : "Así va a quedar la casa. Todavía no hay avances publicados.";
-      return (p.borrador ? "BORRADOR, no lo ve el propietario. " : "") + (n === 1 ? "1 lugar del modelo" : n + " lugares del modelo") + " en este avance.";
-    },
+    alAbrir() { clearTimeout(SEG.t); SEG.t = setTimeout(traerFotos, V && V.pasando() ? 2600 : 60); },
     sectores(R3, P, O, k) {
       if (R3.sec) { R3.sec.traverse(x => { if (x.geometry) x.geometry.dispose(); }); R3.esc.remove(R3.sec); }
       R3.sec = new THREE.Group(); R3.esc.add(R3.sec);
-      if (!P.seg) return;
+      if (!P.vin || !P.vin.length) return;
       for (const a of O.modelo.ambientes) {
-        const c = "sector:" + a.nombre, hoy = tiene(P, c); if (!hoy && !antes(O, k, c)) continue;
+        const c = "sector:" + a.nombre, hoy = tiene(P, c); if (!hoy && (O.semanas || !antes(O, k, c))) continue;
         const g = new THREE.ShapeGeometry(new THREE.Shape(a.pl.map(p => new THREE.Vector2(p[0], p[1]))));
         g.rotateX(-Math.PI / 2); g.translate(0, O.modelo.piso + .06, 0);
         const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({color: hoy ? 0xe2741c : 0x9aa0a6, transparent: true, opacity: .6, side: THREE.DoubleSide, depthTest: false}));
         m.renderOrder = 5; R3.sec.add(m);
       }
     },
-    tocar(ev, R3) {
-      if (!ESTUDIO || !borr) return false;
+    tocar(ev, R3, inst) {
+      if (!ESTUDIO || !borr || inst) return false;
       if (Math.hypot(ev.clientX - baja[0], ev.clientY - baja[1]) > 6) return true;   // estaba girando el modelo
       const r = R3.ren.domElement.getBoundingClientRect(), rc = new THREE.Raycaster();
       rc.setFromCamera(new THREE.Vector2((ev.clientX - r.left) / r.width * 2 - 1, 1 - (ev.clientY - r.top) / r.height * 2), R3.cam);
-      const h = rc.intersectObjects(R3.objetos.filter(m => m.visible && m.userData.tipo !== "terreno"), false).find(x => x.point.y <= R3.corte.constant);
-      if (h) alternar("elemento", h.object.userData.id);
+      const h = rc.intersectObjects(R3.objetos.filter(m => m.visible && !["terreno", "tierra", "ripio"].includes(m.userData.tipo)), false).find(x => x.point.y <= R3.corte.constant);
+      if (h && h.object.userData.sis) V.aviso("Las instalaciones ya salen de su plano"); else if (h) alternar("elemento", h.object.userData.id);
       return true;
     }
   };
@@ -796,28 +1048,85 @@ return {OBRAS, abrirParte, pestana, aviso, colorear: aplicarEstados, r3: () => R
   function puntoDe(v, m) {
     if (v.t === "sector") { const a = m.ambientes.find(x => x.nombre === v.id); return a ? [a.c[0], a.c[1], m.piso + 1] : null; }
     const e = m.elementos.find(x => x.id === v.id); if (!e) return null;
+    if (e.b) { const n = e.b.length * 2, t = [0, 0, 0]; e.b.forEach(b => [0, 1, 2].forEach(i => { t[i] += (b[i] + b[i + 3]) / n; })); return t; }
     return [e.e.reduce((s, p) => s + p[0], 0) / e.e.length, e.e.reduce((s, p) => s + p[1], 0) / e.e.length, (e.z0 + e.z1) / 2];
   }
-  function parte(a, m, n) {
-    return {n, seg: true, id: a.id, borrador: a.borrador, fecha: a.fecha, titulo: a.titulo || "Avance de obra", resumen: a.texto || "", vin: a.vinculos,
-      hizo: a.vinculos.map(v => ({t: nombreDe(v, m) + (v.estado === "terminado" ? " · terminado" : " · en curso"), p: puntoDe(v, m)})),
-      fotos: (a.fotos || []).map(f => ({fid: f.fid, src: fotos.get(f.fid) || VACIA, titulo: f.titulo || "Foto de obra"}))};
+  // varios elementos de la misma pieza se leen como uno solo: «Hormigón de la losa · 4 de 6 partes»
+  function grupos(vins, paq) {
+    const m = paq.modelo, G = new Map();
+    for (const v of vins) {
+      const e = v.t === "elemento" && m.elementos.find(x => x.id === v.id), z = e && (paq.piezas || {})[e.pieza], k = z ? "pieza:" + e.pieza : clave(v);
+      if (!G.has(k)) G.set(k, {k, n: z ? z.n : nombreDe(v, m), pieza: z ? e.pieza : "", l: []}); G.get(k).l.push(v);
+    }
+    for (const g of G.values()) {
+      if (g.pieza) { const tot = m.elementos.filter(e => e.pieza === g.pieza && !e.final).length; if (g.l.length < tot) g.n += ` · ${g.l.length} de ${tot} partes`; }
+      const P = g.l.map(v => puntoDe(v, m)).filter(Boolean); g.p = P.length ? [0, 1, 2].map(i => P.reduce((s, p) => s + p[i], 0) / P.length) : null;
+      g.estado = g.l.every(v => v.estado === "terminado") ? "terminado" : "curso";
+    }
+    return [...G.values()];
+  }
+  const fotoDe = f => ({...f, src: fotos.get(f.fid) || VACIA, titulo: f.titulo || "Foto de obra"});
+  const hizoDe = (vins, paq) => grupos(vins, paq).map(g => ({t: g.n + (g.estado === "terminado" ? " · terminado" : " · en curso"), p: g.p}));
+  function parte(a, paq, n) {
+    return {n, seg: true, id: a.id, borrador: a.borrador, fecha: a.fecha, titulo: a.titulo || "Avance de obra", resumen: a.texto || "", vin: a.vinculos, hizo: hizoDe(a.vinculos, paq), fotos: (a.fotos || []).map(fotoDe)};
+  }
+
+  // ---- obra por semanas: las cargadas + las que se arman solas con cada certificado y con cada visita publicada
+  const porSemanas = paq => !!(paq.semanas || paq.avance && paq.avance.semanas.length);
+  const diaN = f => { const [y, m, d] = String(f).slice(0, 10).split("-").map(Number); return Math.round(Date.UTC(y, m - 1, d) / 864e5); };
+  const isoN = n => new Date(n * 864e5).toISOString().slice(0, 10);
+  const lunes = paq => { const a = diaN(paq.inicio); return a - (a + 3) % 7; };
+  const semanaDe = (paq, f) => Math.max(1, Math.floor((diaN(f) - lunes(paq)) / 7) + 1);
+  function semanas(paq, av) {
+    paq.modelo.elementos.forEach(e => { if (!("_d" in e)) e._d = e.desde == null ? null : e.desde; e.desde = e._d; });
+    const m = paq.modelo, base = (paq.partes || []).filter(p => p.tipo === "semana").map(p => ({...p, hizo: (p.hizo || []).slice(), fotos: (p.fotos || []).map(fotoDe)}));
+    const ult = base.reduce((s, p) => Math.max(s, p.n), 0), A = paq.avance ? paq.avance.semanas : [], R = paq.avance ? paq.avance.rubros : [], nr = r => (paq.rubros || {})[r.n] || {t: r.t, piezas: []};
+    const de = new Map(); av.forEach(a => { const n = semanaDe(paq, a.fecha); if (!de.has(n)) de.set(n, []); de.get(n).push(a); });
+    for (const n of [...new Set([...de.keys(), ...A.map(a => a.s).filter(s => s > ult)])].sort((a, b) => a - b)) {
+      if (base.some(p => p.n === n)) continue;
+      const i = A.findIndex(a => a.s === n), c = A[i], as = i > 0 ? A[i - 1].s : 0;
+      const sube = c ? R.map(r => ({r, v: r.v[n] || 0, d: (r.v[n] || 0) - (as ? r.v[as] || 0 : 0)})).filter(x => x.d > 0).sort((a, b) => b.d - a.d) : [];
+      const hoy = A.filter(a => a.s <= n).pop(), sigue = hoy ? R.filter(r => r.v[hoy.s] > 0 && r.v[hoy.s] < 100) : [], l0 = lunes(paq) + (n - 1) * 7;
+      base.push({n, tipo: "semana", auto: true, fecha: isoN(l0), hasta: isoN(l0 + 6), titulo: sube.length ? "Avanzó: " + nr(sube[0].r).t.toLowerCase() : "Semana de obra",
+        resumen: c ? `El certificado ${c.cert} marca ${Math.round(c.pct)} % de avance.` : "", hizo: sube.map(x => ({t: `${nr(x.r).t}: ${x.v === 100 ? "terminado" : x.v + " %"}`})),
+        sigue: [], sigue_piezas: sigue.flatMap(r => nr(r).piezas || []), fotos: [], etapas: {}});
+    }
+    base.sort((a, b) => a.n - b.n);
+    for (const p of base) {
+      const l = de.get(p.n) || []; if (!l.length) continue;
+      if (p.auto) { p.titulo = l[l.length - 1].titulo || p.titulo; p.resumen = l.map(a => a.texto).filter(Boolean).join("\n\n") || p.resumen; }
+      p.borrador = l.some(a => a.borrador); p.vin = l.flatMap(a => a.vinculos); p.hizo = hizoDe(p.vin, paq).concat(p.hizo);
+      l.flatMap(a => a.fotos || []).forEach(f => { if (!p.fotos.some(x => x.fid === f.fid)) p.fotos.push(fotoDe(f)); });
+      if (p.borrador) p.sigue_piezas = [...new Set(m.elementos.filter(e => e._d == null && !e.final && !e.sis).map(e => e.pieza))];   // para poder tocar lo que falta
+    }
+    // desde qué semana se ve cada elemento: el modelo cargado, y después lo vinculado y los rubros que llegan al 100 %
+    const poner = (e, n) => { if (e && e.desde == null && !e.final && !e.sis) e.desde = n; };
+    for (const p of base) {
+      (p.vin || []).forEach(v => v.t === "elemento" && poner(m.elementos.find(e => e.id === v.id), p.n));
+      if (p.n > ult && A.some(a => a.s === p.n)) R.forEach(r => { const q = nr(r), z = (r.v[p.n] === 100 ? q.piezas || [] : []).concat(r.v[p.n] > 0 ? q.implica || [] : []); m.elementos.forEach(e => z.includes(e.pieza) && poner(e, p.n)); });
+    }
+    const t = (paq.partes || []).find(p => p.tipo === "terminada");
+    return base.concat(t || paq.terminada ? [{...(t || {tipo: "terminada", titulo: "Así va a quedar la casa", ...paq.terminada}), n: ult + 1000, fotos: []}] : []);
   }
   function partes(paq, av) {
+    if (porSemanas(paq)) return semanas(paq, av);
     const t = paq.terminada || {};
-    return [{n: 0, tipo: "terminada", fecha: "", titulo: "Así va a quedar la casa", resumen: t.resumen || "", hizo: t.hizo || []}].concat(av.map((a, i) => parte(a, paq.modelo, i + 1)));
+    return [{n: 0, tipo: "terminada", fecha: "", titulo: "Así va a quedar la casa", resumen: (av.length ? "" : "Todavía no hay avances publicados. ") + (t.resumen || ""), hizo: t.hizo || []}].concat(av.map((a, i) => parte(a, paq, i + 1)));
   }
   function arrancar(paq, av) {
     paq.modelo.ambientes = paq.modelo.ambientes || []; paq.modelo.aberturas = paq.modelo.aberturas || []; paq.modelo.futuro_poly = paq.modelo.futuro_poly || [];
     const o = {id: "obra", nombre: paq.nombre || (D.obra && D.obra.nombre) || "Tu obra", rol: paq.rol || "", inicio: paq.inicio || "", estado: paq.estado || "", etapas: paq.etapas,
-      glosario: paq.glosario || {}, guia: Object.assign({tapado: [], reglas: []}, paq.guia), estimado: paq.estimado || [], modelo: paq.modelo, partes: partes(paq, av)};
-    history.replaceState(null, "", location.pathname + location.search + "#obra-parte-" + (o.partes.length - 1));
+      glosario: paq.glosario || {}, guia: Object.assign({tapado: [], reglas: []}, paq.guia), estimado: paq.estimado || [], modelo: paq.modelo,
+      semanas: porSemanas(paq), piezas: paq.piezas, rubros: paq.rubros || {}, capas: paq.capas, avance: porSemanas(paq) && paq.avance || null, cruces: ESTUDIO ? paq.cruces || [] : [], paq, partes: partes(paq, av)};
+    history.replaceState(null, "", location.pathname + location.search + "#obra-semana-9999");   // no existe: el visor abre la última
     V = window.SEG_VISOR({estudio: {nombre: "FEDERICO PICKELNY ARQUITECTO"}, cliente: true, obras: [o]});
-    if (!paq.modelo.futuro_poly.length) { $("#bFut").hidden = true; document.body.classList.add("sinfut"); }
+    history.replaceState(null, "", location.pathname + location.search + "#" + V.hash(o, V.k()));
+    if (!paq.modelo.futuro_poly.length) document.body.classList.add("sinfut");
+    if (!paq.modelo.elementos.some(e => e.sis)) $("#bInst").hidden = true;
     $("#volver").setAttribute("aria-label", ESTUDIO ? "Volver a Obra Control" : "Volver a Mi obra");
     const ti = document.createElement("div"); ti.className = "titulos"; $("#cabObra").before(ti); ti.append($("#cabObra"));
     document.title = o.nombre + " · Seguimiento de obra";
-    window.addEventListener("hashchange", traerFotos); traerFotos();
+    SEG.alAbrir();
   }
   function cabecera(iso) {
     const s = document.createElement("span"); s.id = "segFecha";
@@ -842,7 +1151,7 @@ return {OBRAS, abrirParte, pestana, aviso, colorear: aplicarEstados, r3: () => R
   async function traerFotos() {
     const p = V && V.parte(); if (!p) return;
     const l = (p.fotos || []).map(f => f.fid).filter(Boolean);
-    await Promise.all([0, 1, 2].map(async k => { for (let i = k; i < l.length; i += 3) await traerFoto(l[i], waId.has(l[i]) ? {wa: waId.get(l[i])} : reg ? {tbl: reg.tbl, id: reg.id} : {}); }));
+    await Promise.all([0, 1, 2].map(async k => { for (let i = k; i < l.length && V.parte() === p; i += 3) await traerFoto(l[i], waId.has(l[i]) ? {wa: waId.get(l[i])} : reg && reg.fotos.some(f => f.fid === l[i]) ? {tbl: reg.tbl, id: reg.id} : {}); }));
   }
 
   // ---- fotos de WhatsApp: se eligen de la carpeta de la obra, no se copian
@@ -889,7 +1198,71 @@ return {OBRAS, abrirParte, pestana, aviso, colorear: aplicarEstados, r3: () => R
   }
   // una foto para elegir: la marca va sobre la imagen; abajo, solo lo que haga falta decir
   function tarjeta(f, dato, marcada, pie) {
-    return `<label class="fo"><img ${f.mini ? `src="${f.mini}"` : `data-fid="${esc(f.fid)}" src="${fotos.get(f.fid) || VACIA}"`} alt=""><input type="checkbox" ${dato}="${esc(f.fid)}" aria-label="Mostrar esta foto al propietario" ${marcada ? "checked" : ""}>${pie ? `<span>${esc(pie)}</span>` : ""}</label>`;
+    const tap = tapadas.has(f.fid);
+    return `<div class="fo"><label><img ${f.mini && !tap ? `src="${f.mini}"` : `data-fid="${esc(f.fid)}" src="${fotos.get(f.fid) || VACIA}"`} alt=""><input type="checkbox" ${dato}="${esc(f.fid)}" aria-label="Mostrar esta foto al propietario" ${marcada ? "checked" : ""}></label>${pie ? `<span>${esc(pie)}</span>` : ""}${marcada ? `<button class="btn sua" data-a="tapar" data-fid2="${esc(f.fid)}">${tap ? "Tapada · cambiar" : "Tapar caras o patentes"}</button>` : ""}</div>`;
+  }
+  // ---- semana del registro elegido y cuenta de fotos (entre 10 y 30)
+  function semanaReg() { return V && porSemanas(V.OBRAS[0].paq) && reg && reg.fecha ? semanaDe(V.OBRAS[0].paq, reg.fecha) : 0; }
+  function cuentaFotos() { const n = semanaReg(), p = n ? V.OBRAS[0].partes.find(x => x.n === n) : null; return p ? p.fotos.length : borr ? borr.fotos.length + borr.wa.length : 0; }
+  function cuentaCaja() {
+    const n = cuentaFotos(), s = semanaReg(), mal = n < MIN ? `Faltan ${MIN - n} para el mínimo de ${MIN}.` : n > MAX ? `Sobran ${n - MAX}: el máximo es ${MAX}.` : "Está bien: van entre 10 y 30.";
+    return `<div class="cuenta ${n < MIN || n > MAX ? "mal" : ""}"><b>${n} ${n === 1 ? "foto" : "fotos"}${s ? " en la semana " + s : ""}</b><span>${mal}</span>${n < MIN ? '<button class="btn" data-a="sugerir">Elegir por mí</button>' : ""}</div>`;
+  }
+  // toma fotos de los días de esa semana, repartidas y sin repetidas; el estudio las revisa antes de publicar
+  async function sugerir() {
+    if (!W.dias) await waAbrir();
+    const mia = reg, s = semanaReg(), dias = (W.dias || []).map(d => d.dia).filter(d => s ? semanaDe(V.OBRAS[0].paq, d) === s : d === reg.fecha).sort();
+    if (!dias.length) return alert("Esta semana no tiene fotos en Fotos WhatsApp.");
+    V.aviso("Buscando fotos de la semana…"); const de = W.dia;
+    for (const d of dias) { if (reg !== mia) return; await waAbrir(d); }
+    W.dia = dias.includes(de) ? de : dias[dias.length - 1];
+    const ya = () => reg.fotos.filter(f => borr.fotos.includes(f.fid)).concat(borr.wa), L = [];
+    for (const f of dias.flatMap(d => waDia.get(d) || [])) if (!avisoFoto(f) && !ya().concat(L).some(x => x.fid === f.fid || iguales(x.fid, f.fid))) L.push(f);
+    const pide = Math.min(L.length, Math.max(0, 15 - cuentaFotos()));
+    for (let i = 0; i < pide; i++) { const f = L[Math.floor((i + .5) * L.length / pide)]; borr.wa.push({fid: f.fid, id: f.id, dia: f.dia}); }
+    sucio = true; refrescar(); V.aviso(pide ? `Elegí ${pide}. Revisalas antes de publicar.` : "No hay más fotos distintas esta semana");
+  }
+  // ---- tapar caras, carteles o patentes: se guarda una copia tapada y al propietario le llega solo esa
+  const dlg = document.createElement("dialog"); dlg.id = "segTapar"; document.body.appendChild(dlg);
+  const aB64 = b => new Promise((ok, no) => { const l = new FileReader(); l.onload = () => ok(l.result.split(",")[1]); l.onerror = no; l.readAsDataURL(b); });
+  async function tapar(fid) {
+    const orig = waId.has(fid) ? {wa: waId.get(fid)} : {tbl: reg.tbl, id: reg.id};
+    V.aviso("Abriendo la foto…");
+    let j; try { j = await pedir("foto", {foto: fid, original: 1, ...orig}); } catch (_) { j = {}; } if (!j.ok) return alert(j.error || "No se pudo abrir la foto.");
+    const im = new Image(); im.src = "data:" + j.mime + ";base64," + j.b64; await im.decode();
+    const k = Math.min(1, 1600 / Math.max(im.width, im.height)), c = document.createElement("canvas"), g = c.getContext("2d"), Z = [];
+    c.width = Math.round(im.width * k); c.height = Math.round(im.height * k);
+    const zona = (x, y, w, h) => { const t = document.createElement("canvas"), p = Math.max(w, h) / 7; t.width = Math.max(1, Math.round(w / p)); t.height = Math.max(1, Math.round(h / p)); t.getContext("2d").drawImage(c, x, y, w, h, 0, 0, t.width, t.height); g.drawImage(t, x, y, w, h); };
+    const pintar = v => { g.drawImage(im, 0, 0, c.width, c.height); Z.forEach(z => zona(...z)); if (v) { g.strokeStyle = "#e2741c"; g.lineWidth = Math.max(3, c.width / 300); g.strokeRect(...v); } };
+    dlg.innerHTML = `<h3>Tapar una parte</h3><p class="sub">Arrastrá el dedo o el mouse sobre cada cara, cartel o patente.</p><div class="lz"></div><div class="acc"><button class="btn" data-t="atras">Deshacer</button>${tapadas.has(fid) ? '<button class="btn" data-t="quitar">Volver a la original</button>' : ""}<button class="btn" data-t="x">Cancelar</button><button class="btn pri" data-t="ok">Guardar</button></div>`;
+    dlg.querySelector(".lz").append(c); pintar(); dlg.showModal();
+    let a = null; const pt = e => { const q = c.getBoundingClientRect(); return [Math.min(c.width, Math.max(0, (e.clientX - q.left) * c.width / q.width)), Math.min(c.height, Math.max(0, (e.clientY - q.top) * c.height / q.height))]; };
+    const caja = e => { const b = pt(e); return [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.abs(a[0] - b[0]), Math.abs(a[1] - b[1])]; };
+    c.onpointerdown = e => { a = pt(e); c.setPointerCapture(e.pointerId); }; c.onpointermove = e => { if (a) pintar(caja(e)); };
+    c.onpointerup = e => { if (!a) return; const z = caja(e); a = null; if (z[2] > 6 && z[3] > 6) Z.push(z); pintar(); }; c.onpointercancel = () => { a = null; pintar(); };
+    dlg.onclick = async e => {
+      const q = e.target.dataset.t; if (!q) return;
+      if (q === "atras") { Z.pop(); return pintar(); } if (q === "x") return dlg.close();
+      if (q === "ok" && !Z.length) return alert("Todavía no marcaste nada.");
+      dlg.querySelectorAll("button").forEach(b => b.disabled = true);
+      let x, b; try {
+        if (q === "ok") { b = await new Promise(ok => c.toBlob(ok, "image/jpeg", .86)); x = await pedir("foto_subir", {nombre: "t_" + fid, b64: await aB64(b)}); } else x = await pedir("foto_destapar", {foto: fid});
+      } catch (_) { x = {}; }
+      if (!x.ok) { dlg.querySelectorAll("button").forEach(b => b.disabled = false); return alert(x.error || "No se pudo guardar."); }
+      fotos.delete(fid); if (q === "ok") { tapadas.add(fid); fotos.set(fid, URL.createObjectURL(b)); } else tapadas.delete(fid);
+      dlg.close(); refrescar(); if (q !== "ok") await traerFoto(fid, orig);
+    };
+  }
+  // ---- fotos ya difuminadas de las semanas cargadas: se suben una vez, varias a la par
+  const pedidasPaq = () => (D.paquete && D.paquete.partes || []).flatMap(p => (p.fotos || []).map(f => f.fid));
+  async function subir(archivos) {
+    const quiere = new Set(pedidasPaq().filter(f => !preparadas.has(f))), L = [...archivos].filter(a => quiere.has(a.name.replace(/\.jpe?g$/i, ""))); let n = 0, mal = 0;
+    if (!L.length) return alert("Ninguno de esos archivos es una foto que falte en esta obra.");
+    await Promise.all([0, 1, 2].map(async k => { for (let i = k; i < L.length; i += 3) {
+      const id = L[i].name.replace(/\.jpe?g$/i, "");
+      try { const j = await pedir("foto_subir", {nombre: id, b64: await aB64(L[i])}); if (j.ok) preparadas.add(id); else mal++; } catch (_) { mal++; }
+      subiendo = `Subiendo ${++n} de ${L.length}…`; pintarPanel(); } }));
+    subiendo = ""; pintarPanel(); traerFotos(); alert(mal ? `${mal} no se pudieron subir. Volvé a elegirlas: las demás ya están.` : `Listas: ${L.length} fotos.`);
   }
   function waCaja() {
     const l = waDia.get(W.dia), otras = borr.wa.filter(f => f.dia !== W.dia);
@@ -914,8 +1287,12 @@ return {OBRAS, abrirParte, pestana, aviso, colorear: aplicarEstados, r3: () => R
     const est = r => r.publicado ? (r.cambio ? " · publicado, con cambios sin publicar" : " · publicado") : r.vinculo ? " · borrador" : "";
     let h = `<div class="fila"><h4>Modelo 3D</h4><span class="chip ${m.publicado ? "si" : ""}">${m.publicado ? "publicado" : "sin publicar"}</span>${m.borrador ? `<span class="sub">${m.publicado ? "Hay una versión nueva sin publicar" : "El propietario todavía no lo ve"}</span>` : ""}<span class="esp"></span>
       ${m.publicado ? '<button class="btn sua" data-a="ocultar">Ocultar modelo</button>' : ""}<button class="btn ${paq ? "sua" : "pri"}" data-a="cargar">${paq ? "Cargar otra versión" : "Cargar modelo"}</button>${m.borrador ? '<button class="btn pri" data-a="pubmod">Publicar modelo</button>' : ""}<input type="file" id="segArch" accept=".json,application/json" hidden></div>`;
+    const faltan = pedidasPaq().filter(f => !preparadas.has(f)).length;
+    if (subiendo || faltan) h += `<div class="aten"><span>${subiendo || `Faltan subir ${faltan} fotos de las semanas cargadas.`}</span>${subiendo ? "" : '<button class="btn" data-a="subir">Subir fotos</button>'}<input type="file" id="segFotos" accept="image/jpeg" multiple hidden></div>`;
+    const cr = paq && paq.cruces || [], NIV = {critico: "crítico", interferencia: "se molestan", analizar: "medir en obra"};
+    if (cr.length) h += `<details class="cz" ${panel.querySelector(".cz[open]") ? "open" : ""}><summary>Cruces entre instalaciones: ${cr.length}</summary><span class="sub">Solo lo ves vos. Tocá uno para verlo en el 3D.</span>${cr.map(c => `<button class="btn" data-a="cruce" data-id="${esc(c.id)}"><b>${c.n}. ${esc(c.t)}</b><span class="sub">${NIV[c.niv] || ""}</span></button>`).join("")}</details>`;
     if (paq) {
-      h += `<div class="campo"><label for="segReg">Avance</label><select class="btn" id="segReg"><option value="">Elegí una visita o nota ya cargada…</option>${D.registros.map(r => `<option value="${esc(kreg(r))}" ${reg && kreg(r) === kreg(reg) ? "selected" : ""}>${r.tbl === "visitas" ? "Visita" : "Nota"} · ${fecha(r.fecha)} · ${esc((r.titulo || (r.campos[0] && r.campos[0].t) || "Sin título").slice(0, 70))}${est(r)}</option>`).join("")}</select></div>`;
+      h += `<div class="campo"><label for="segReg">Avance</label><select class="btn" id="segReg"><option value="">Elegí una visita o nota ya cargada…</option>${D.registros.map(r => `<option value="${esc(kreg(r))}" ${reg && kreg(r) === kreg(reg) ? "selected" : ""}>${paq && porSemanas(paq) && r.fecha ? "Semana " + semanaDe(paq, r.fecha) + " · " : ""}${r.tbl === "visitas" ? "Visita" : "Nota"} · ${fecha(r.fecha)} · ${esc((r.titulo || (r.campos[0] && r.campos[0].t) || "Sin título").slice(0, 70))}${est(r)}</option>`).join("")}</select></div>`;
       if (D.huerfanos.length) h += `<div class="aten">Publicados cuyo registro ya no está en Obra Control: ${D.huerfanos.map(x => `${esc(x.titulo)} <button class="btn" data-a="huerfano" data-k="${esc(x.clave)}">Dejar de publicar</button>`).join(" ")}</div>`;
       if (reg) h += detalle();
     }
@@ -925,27 +1302,32 @@ return {OBRAS, abrirParte, pestana, aviso, colorear: aplicarEstados, r3: () => R
     if (alto && panel.querySelector("#segWa .vf")) panel.querySelector("#segWa .vf").scrollTop = alto;
   }
   function detalle() {
-    const m = D.paquete.modelo, libres = m.ambientes.filter(a => !borr.vinculos.some(v => clave(v) === "sector:" + a.nombre));
+    const paq = D.paquete, m = paq.modelo, G = grupos(borr.vinculos, paq), pz = paq.piezas || {};
+    const falta = Object.keys(pz).filter(z => !G.some(g => g.pieza === z) && m.elementos.some(e => e.pieza === z && !e.final && !e.sis && e._d == null));
+    const libres = m.ambientes.filter(a => !borr.vinculos.some(v => clave(v) === "sector:" + a.nombre));
     return `<div class="detalle"><div class="caja"><h4>Dónde fue</h4><span class="sub">Tocá el elemento en el 3D para sumarlo o sacarlo, o elegí un sector.</span>
-      ${borr.vinculos.map((v, i) => `<div class="vin"><b>${esc(nombreDe(v, m))}</b><select class="btn" data-est="${i}" aria-label="Estado de ${esc(nombreDe(v, m))}"><option value="curso" ${v.estado !== "terminado" ? "selected" : ""}>En curso</option><option value="terminado" ${v.estado === "terminado" ? "selected" : ""}>Terminado</option></select><button class="btn sua" data-a="quitar" data-i="${i}" aria-label="Quitar ${esc(nombreDe(v, m))}" title="Quitar">×</button></div>`).join("")}
+      ${G.map(g => `<div class="vin"><b>${esc(g.n)}</b><select class="btn" data-est="${esc(g.k)}" aria-label="Estado de ${esc(g.n)}"><option value="curso" ${g.estado !== "terminado" ? "selected" : ""}>En curso</option><option value="terminado" ${g.estado === "terminado" ? "selected" : ""}>Terminado</option></select><button class="btn sua" data-a="quitar" data-i="${esc(g.k)}" aria-label="Quitar ${esc(g.n)}" title="Quitar">×</button></div>`).join("")}
+      ${falta.length ? `<select class="btn" id="segPie" aria-label="Sumar una pieza completa"><option value="">Sumar una pieza completa…</option>${falta.map(z => `<option value="${esc(z)}">${esc(pz[z].n)}</option>`).join("")}</select>` : ""}
       <select class="btn" id="segSec" aria-label="Sumar un sector"><option value="">Sumar un sector…</option>${libres.map(a => `<option>${esc(a.nombre)}</option>`).join("")}</select></div>
      <div class="caja"><h4>Qué ve el propietario</h4><span class="sub">El título «${esc(reg.titulo || "Avance de obra")}» y la fecha ${fecha(reg.fecha)} van siempre. El resto, solo si lo marcás.</span>
       ${reg.campos.map(c => `<label class="op"><input type="checkbox" data-campo="${esc(c.c)}" ${borr.campos.includes(c.c) ? "checked" : ""}><span>${esc(c.n)}<span class="txt">${esc(c.t)}</span></span></label>`).join("")}</div>
-     <div class="caja"><h4>Fotos</h4>${reg.fotos.length ? `<span class="sub">De ${reg.tbl === "visitas" ? "esta visita" : "esta nota"}</span><div class="vf">${reg.fotos.map(f => f.fid ? tarjeta(f, "data-foto", borr.fotos.includes(f.fid), f.titulo) : '<span class="sub">Foto todavía sin subir a Drive</span>').join("")}</div>` : ""}${waCaja()}</div></div>
+     <div class="caja"><h4>Fotos</h4>${cuentaCaja()}${reg.fotos.length ? `<span class="sub">De ${reg.tbl === "visitas" ? "esta visita" : "esta nota"}</span><div class="vf">${reg.fotos.map(f => f.fid ? tarjeta(f, "data-foto", borr.fotos.includes(f.fid), f.titulo) : '<span class="sub">Foto todavía sin subir a Drive</span>').join("")}</div>` : ""}${waCaja()}</div></div>
      <div class="cierre"><span class="sub">${sucio ? "Cambios sin guardar" : reg.publicado ? "Publicado" : reg.vinculo ? "En borrador" : "Sin guardar"}</span>${reg.publicado ? '<button class="btn sua" data-a="despublicar">Dejar de publicar</button>' : ""}<button class="btn" data-a="guardar">Guardar borrador</button><button class="btn pri" data-a="publicar">${reg.publicado ? "Volver a publicar" : "Publicar avance"}</button></div>`;
   }
   function armarBorrador() {
     const av = D.vista.avances || [], otros = av.filter(a => !reg || a.id !== reg.pubId);
     if (!reg) return av;
-    return otros.concat([{borrador: true, fecha: reg.fecha, titulo: reg.titulo, texto: reg.campos.filter(c => borr.campos.includes(c.c)).map(c => c.t).join("\n\n"), vinculos: borr.vinculos, fotos: reg.fotos.filter(f => f.fid && borr.fotos.includes(f.fid)).concat(borr.wa.map(f => ({fid: f.fid, titulo: f.dia !== reg.fecha ? "Foto del " + fecha(f.dia) : ""})))}]);
+    return otros.concat([{borrador: sucio || !reg.publicado || !!reg.cambio, fecha: reg.fecha, titulo: reg.titulo, texto: reg.campos.filter(c => borr.campos.includes(c.c)).map(c => c.t).join("\n\n"), vinculos: borr.vinculos, fotos: reg.fotos.filter(f => f.fid && borr.fotos.includes(f.fid)).concat(borr.wa.map(f => ({fid: f.fid, titulo: f.dia !== reg.fecha ? "Foto del " + fecha(f.dia) : ""})))}]);
   }
   function refrescar() {
-    pintarPanel();
-    if (!V) return;
-    V.OBRAS[0].partes = partes(D.paquete, armarBorrador());
-    const k = V.OBRAS[0].partes.length - 1;
-    history.replaceState(null, "", location.pathname + location.search + "#obra-parte-" + k);
-    V.abrirParte("obra", k); traerFotos();
+    if (!V) return pintarPanel();
+    const o = V.OBRAS[0]; if (o.modelo !== D.paquete.modelo) { D.paquete.modelo = o.modelo; o.paq = D.paquete; o.avance = porSemanas(D.paquete) && D.paquete.avance || null; }
+    o.partes = partes(D.paquete, armarBorrador());
+    const s = semanaReg(); let k = s ? o.partes.findIndex(p => p.n === s) : -1;
+    if (k < 0) o.partes.forEach((p, i) => { if (p.tipo !== "terminada") k = i; });
+    k = Math.max(0, k); pintarPanel();
+    history.replaceState(null, "", location.pathname + location.search + "#" + V.hash(o, k));
+    V.abrirParte("obra", k);
   }
   function elegir(k) {
     if (!reg || kreg(reg) !== k) W.dia = "";
@@ -980,15 +1362,17 @@ return {OBRAS, abrirParte, pestana, aviso, colorear: aplicarEstados, r3: () => R
     elegir(k || "");
   }
   // qué avance publicado corresponde a cada registro (el id público es una huella, no el id del registro)
-  function marcarIds() { const av = D.vista.avances || []; D.registros.forEach(r => { const a = r.publicado && av.find(x => x.publicado === r.publicado); r.pubId = a ? a.id : ""; }); }
+  function marcarIds() { preparadas = new Set(D.preparadas || []); tapadas = new Set([...preparadas].filter(x => x.startsWith("t_")).map(x => x.slice(2))); const av = D.vista.avances || []; D.registros.forEach(r => { const a = r.publicado && av.find(x => x.publicado === r.publicado); r.pubId = a ? a.id : ""; }); }
 
   panel.addEventListener("change", e => {
     const t = e.target;
-    if (t.id === "segReg") { if (sucio && !confirm("Hay cambios sin guardar en el borrador. ¿Cambiar igual?")) { t.value = kreg(reg); return; } return elegir(t.value); }
+    if (t.id === "segReg") { if (sucio && !confirm("Hay cambios sin guardar en el borrador. ¿Cambiar igual?")) { t.value = kreg(reg); return; } if ($("#bInst").getAttribute("aria-pressed") === "true") $("#bInst").click(); $("#bReset").click(); return elegir(t.value); }
     if (t.id === "segSec" && t.value) return alternar("sector", t.value);
     if (t.id === "segArch" && t.files[0]) return cargar(t.files[0]);
     if (t.id === "segWaDia") return waAbrir(t.value);
-    if (t.dataset.est) borr.vinculos[+t.dataset.est].estado = t.value;
+    if (t.id === "segFotos" && t.files.length) return subir(t.files);
+    if (t.id === "segPie" && t.value) { D.paquete.modelo.elementos.forEach(e => { if (e.pieza === t.value && !e.final && !e.sis && e._d == null && !borr.vinculos.some(v => v.t === "elemento" && v.id === e.id)) borr.vinculos.push({t: "elemento", id: e.id, estado: "curso"}); }); sucio = true; return refrescar(); }
+    if (t.dataset.est) grupos(borr.vinculos, D.paquete).find(g => g.k === t.dataset.est).l.forEach(v => { v.estado = t.value; });
     else if (t.dataset.campo) borr.campos = reg.campos.map(c => c.c).filter(c => c === t.dataset.campo ? t.checked : borr.campos.includes(c));
     else if (t.dataset.foto) borr.fotos = reg.fotos.map(f => f.fid).filter(f => f && (f === t.dataset.foto ? t.checked : borr.fotos.includes(f)));
     else if (t.dataset.wa) {
@@ -1007,11 +1391,19 @@ return {OBRAS, abrirParte, pestana, aviso, colorear: aplicarEstados, r3: () => R
     const a = b.dataset.a, r = reg && {tbl: reg.tbl, id: reg.id};
     if (a === "cargar") $("#segArch").click();
     else if (a === "wa") { W.error = ""; pintarPanel(); waAbrir(); }
-    else if (a === "quitar") { borr.vinculos.splice(+b.dataset.i, 1); sucio = true; refrescar(); }
+    else if (a === "quitar") { const q = grupos(borr.vinculos, D.paquete).find(g => g.k === b.dataset.i).l; borr.vinculos = borr.vinculos.filter(v => !q.includes(v)); sucio = true; refrescar(); }
+    else if (a === "cruce") V.fichaCruce(b.dataset.id);
+    else if (a === "subir") $("#segFotos").click();
+    else if (a === "sugerir") { b.disabled = true; sugerir(); }
+    else if (a === "tapar") tapar(b.dataset.fid2);
     else if (a === "pubmod") { if (confirm("El propietario va a ver este modelo. ¿Publicarlo?") && await hacer("modelo_publicar", {})) location.reload(); }
     else if (a === "ocultar") { if (confirm("El propietario deja de ver el modelo y los avances. ¿Seguir?") && await hacer("modelo_ocultar", {})) location.reload(); }
     else if (a === "guardar") hacer("vinculo", {...r, vinculo: borr}, "Borrador guardado");
-    else if (a === "publicar") { if (await hacer("vinculo", {...r, vinculo: borr})) hacer("publicar", r, "Avance publicado"); }
+    else if (a === "publicar") {
+      const n = cuentaFotos(); if (n > MAX) return alert(`Son ${n} fotos. El máximo por semana es ${MAX}: sacá ${n - MAX}.`);
+      if (n < MIN && !confirm(`Hay ${n} ${n === 1 ? "foto" : "fotos"} esta semana y el mínimo es ${MIN}. ¿Publicar igual?`)) return;
+      if (await hacer("vinculo", {...r, vinculo: borr})) hacer("publicar", r, "Avance publicado");
+    }
     else if (a === "despublicar") hacer("despublicar", r, "Ya no lo ve el propietario");
     else if (a === "huerfano") hacer("despublicar", {clave: b.dataset.k}, "Ya no lo ve el propietario");
   });

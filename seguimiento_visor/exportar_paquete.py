@@ -6,7 +6,10 @@ archivos que ya usa el visor: obras/<id>/obra.json y modelo.json. No los modific
 
 - Cada elemento sale con un id que no cambia mientras no cambie el elemento: el suyo ("id"), el de su
   abertura ("ref") o uno calculado con su etapa, tipo y geometría. De eso depende el vínculo con los avances.
-- Los partes ya cargados NO viajan (no se migran históricos); del parte 0 sale la vista de la casa terminada.
+- Si la obra está armada por semanas, viajan las semanas con sus textos. Sus fotos van aparte: se suben desde el visor
+  («Subir fotos»), una por una y ya difuminadas, y acá solo queda el nombre de cada una.
+- El % no viaja como dato fijo: viaja el id de la obra en ObraCertif y el servidor lo lee cada vez. El de avance.json queda de respaldo.
+- Si no hay semanas, del parte «terminada» sale la vista de la casa terminada.
 - Lo interno (fuente, nota, dwg) no sale. El servidor lo vuelve a sacar por las dudas."""
 import hashlib, json, sys
 from pathlib import Path
@@ -34,14 +37,16 @@ def paquete(raiz, i):
     o = json.loads((d / "obra.json").read_text(encoding="utf-8"))
     m = json.loads((d / "modelo.json").read_text(encoding="utf-8"))
     abert = {a["id"]: a["nombre"] for a in m.get("aberturas", []) if a.get("id")}
-    usados, cuenta = {}, {}
+    usados, cuenta, piezas = {}, {}, o.get("piezas", {})
     for e in m["elementos"]:
-        firma = json.dumps([e["etapa"], e["tipo"], e["e"], e.get("h", []), e["z0"], e["z1"]], separators=(",", ":"))
+        firma = json.dumps([e["etapa"], e["tipo"], e.get("e") or e.get("b"), e.get("h", []), e.get("z0"), e.get("z1")], separators=(",", ":"))
         base = str(e.get("id") or (e["tipo"] + "-" + str(e["ref"]) if e.get("ref") else e["tipo"] + "-" + hashlib.sha256(firma.encode()).hexdigest()[:10]))
         usados[base] = usados.get(base, 0) + 1
         e["id"] = base if usados[base] == 1 else base + "-" + str(usados[base])
         if not e.get("nombre"):
-            if e.get("ref") in abert:
+            if e.get("pieza") in piezas:
+                e["nombre"] = piezas[e["pieza"]]["n"]
+            elif e.get("ref") in abert:
                 e["nombre"] = abert[e["ref"]]
             else:
                 n = NOMBRES.get(e["tipo"], e["tipo"].capitalize())
@@ -57,10 +62,29 @@ def paquete(raiz, i):
         if k in o:
             p[k] = o[k]
     p["guia"] = guia
-    if o.get("obraId"):
-        p["obraId"] = o["obraId"]     # id de la obra en Obra Control: si está, el servidor no deja cargarlo en otra
+    f = d / "obracontrol.json"
+    cfg = json.loads(f.read_text(encoding="utf-8")) if f.exists() else {}
+    if o.get("semanas"):
+        for k in ("semanas", "piezas", "rubros", "capas"):
+            if k in o:
+                p[k] = o[k]
+        p["partes"] = [x for x in o["partes"] if x.get("tipo") in ("semana", "terminada")]
+        for x in p["partes"]:
+            for y in x.get("fotos", []):
+                y["fid"] = Path(y.pop("src")).stem
+    f = d / "avance.json"
+    if f.exists():
+        a = json.loads(f.read_text(encoding="utf-8"))
+        p["avance"] = {k: a[k] for k in ("semanas", "rubros")}
+    if cfg.get("certificados"):
+        p["certificados"] = cfg["certificados"]
+    f = d / "cruces.json"
+    if f.exists():
+        p["cruces"] = json.loads(f.read_text(encoding="utf-8"))     # solo para el estudio: el servidor se las saca al propietario
+    if o.get("obraId") or cfg.get("proyecto"):
+        p["obraId"] = o.get("obraId") or cfg["proyecto"]     # id de la obra en Obra Control: si está, el servidor no deja cargarlo en otra
     fin = next((x for x in o.get("partes", []) if x.get("tipo") == "terminada"), None)
-    if fin:
+    if fin and not o.get("semanas"):
         p["terminada"] = {k: fin[k] for k in ("resumen", "hizo") if k in fin}
     p["modelo"] = m
     return limpiar(p)
