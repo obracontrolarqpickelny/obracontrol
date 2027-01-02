@@ -29,4 +29,10 @@ test('estudio: ve los cruces, el contador avisa si faltan fotos y lo publicado c
   A.match(await e.locator('#tira [aria-current=true]').innerText(), new RegExp('Sem\\. ' + n)); A.ok(!/borrador/.test(await e.locator('#tira').innerText())); await e.close();
   const p = await cliente(); await p.locator('#tira button', { hasText: 'Sem. ' + n }).click(); A.match(await p.locator('#informe').innerText(), /Losa · terminado/); await p.close();
 });
+test('recorrido 360: hoy y así queda desde el mismo lugar; tres secciones, sin guía ni lista de estimados', async () => {
+  const p = await cliente(); A.deepEqual((await p.locator('.tabs button').allInnerTexts()).map(t => t.replace(/ \(.*/, '')), ['3D', 'Fotos', 'Plano']); A.ok(!/Guía|estimado/.test(await p.locator('body').innerText()));
+  await p.click('#bRec'); await p.locator('#cortina').waitFor(); A.equal(await p.locator('#rec [data-m=cmp]').getAttribute('aria-pressed'), 'true'); A.ok(await p.locator('#recSel option').count() >= 1); A.ok(await p.locator('#recWeb').isHidden());
+  await p.click('#rec [data-m=fin]'); A.ok(await p.locator('#cortina').isHidden()); await p.click('#recGr'); A.ok(await p.evaluate(() => document.querySelector('#p3d').getBoundingClientRect().height >= innerHeight - 1 && document.documentElement.scrollWidth <= innerWidth)); await p.click('#recGr');
+  await p.click('#bReset'); A.ok(await p.locator('#rec').isHidden()); await p.close();
+});
 test('sin errores de página', () => A.deepEqual(errores, []));

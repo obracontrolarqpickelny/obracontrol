@@ -1476,7 +1476,7 @@ function _segPaquete(pid, m) {
 
 /** Carpeta de las fotos preparadas de una obra: las de las semanas cargadas (s10-1.jpg) y las que el estudio tapó (t_<fid>.jpg). */
 function _segFotosCarpeta(pid) { return _carpeta(_segCarpeta(), 'fotos_' + _segId(pid)); }
-function _segNombreFoto(n) { return /^[a-z0-9]{1,8}-\d{1,3}$|^t_[a-f0-9]{24}$/.test(String(n || '')) ? String(n) + '.jpg' : ''; }
+function _segNombreFoto(n) { return /^[a-z0-9]{1,8}-\d{1,3}$|^t_[a-f0-9]{24}$|^rec_[a-z0-9-]{1,24}_[nseoab]$/.test(String(n || '')) ? String(n) + '.jpg' : ''; }
 function _segPreparada(pid, n) { n = _segNombreFoto(n); return n ? _archivoPorNombre(_segFotosCarpeta(pid), n) : null; }
 /** La foto como se puede ver: si el estudio la tapó, sale solo la tapada. */
 function _segFotoVer(pid, fid, driveId) {
@@ -1484,7 +1484,9 @@ function _segFotoVer(pid, fid, driveId) {
   return _segFotoB64(t ? t.getId() : driveId);
 }
 function _segFotoDePaquete(paq, fid) {
-  return !!paq && (paq.partes || []).some(function (p) { return (p.fotos || []).some(function (x) { return x.fid === fid; }); });
+  if (!paq) return false;
+  if ((paq.partes || []).some(function (p) { return (p.fotos || []).some(function (x) { return x.fid === fid; }); })) return true;
+  return ((paq.recorrido || {}).puntos || []).some(function (q) { return Object.keys(q.caras || {}).some(function (k) { return q.caras[k] === fid; }); });
 }
 
 // ─── % de avance: se lee de ObraCertif cada vez que alguien abre el seguimiento ───
@@ -1726,7 +1728,7 @@ function _segEstudio(b) {
     if (p.obraId && p.obraId !== pid) return _json({ ok: false, error: 'Ese modelo es de otra obra.' });
     if (mo.elementos.some(function (e) { return !e || !e.id; })) return _json({ ok: false, error: 'Al modelo le faltan los identificadores de los elementos.' });
     var limpio = { formato: p.formato };
-    ['nombre', 'rol', 'inicio', 'estado', 'etapas', 'glosario', 'guia', 'estimado', 'terminada', 'modelo', 'semanas', 'partes', 'piezas', 'rubros', 'capas', 'avance', 'certificados', 'cruces'].forEach(function (k) { if (p[k] !== undefined) limpio[k] = _segLimpiar(p[k]); });
+    ['nombre', 'rol', 'inicio', 'estado', 'etapas', 'glosario', 'terminada', 'modelo', 'semanas', 'partes', 'piezas', 'rubros', 'recorrido', 'avance', 'certificados', 'cruces'].forEach(function (k) { if (p[k] !== undefined) limpio[k] = _segLimpiar(p[k]); });
     var txt = JSON.stringify(limpio);
     if (txt.length > SEG_TOPE_MODELO) return _json({ ok: false, error: 'El modelo es muy pesado.' });
     var nombre = 'modelo_' + _segId(pid) + '_' + Date.now().toString(36) + Utilities.getUuid().slice(0, 4) + '.json';

@@ -11,7 +11,7 @@ archivos que ya usa el visor: obras/<id>/obra.json y modelo.json. No los modific
 - El % no viaja como dato fijo: viaja el id de la obra en ObraCertif y el servidor lo lee cada vez. El de avance.json queda de respaldo.
 - Si no hay semanas, del parte «terminada» sale la vista de la casa terminada.
 - Lo interno (fuente, nota, dwg) no sale. El servidor lo vuelve a sacar por las dudas."""
-import hashlib, json, sys
+import hashlib, json, re, sys
 from pathlib import Path
 
 INTERNO = {"fuente", "nota", "dwg", "interno"}
@@ -54,18 +54,14 @@ def paquete(raiz, i):
                 cx, cy = centro(e["e"])
                 cerca = min(m.get("ambientes", []), key=lambda a: (a["c"][0] - cx) ** 2 + (a["c"][1] - cy) ** 2, default=None)
                 e["nombre"] = n + " " + str(cuenta[n]) + (" (junto a " + cerca["nombre"].lower() + ")" if cerca and e["tipo"] in ("muro", "cano", "piso", "contrapiso", "revoque") else "")
-    guia = o.get("guia", {})
-    for t in guia.get("tapado", []):
-        t.pop("foto", None)
     p = {"formato": "seguimiento-obra/1"}
-    for k in ("nombre", "rol", "inicio", "estado", "etapas", "glosario", "estimado"):
+    for k in ("nombre", "rol", "inicio", "estado", "etapas", "glosario"):
         if k in o:
             p[k] = o[k]
-    p["guia"] = guia
     f = d / "obracontrol.json"
     cfg = json.loads(f.read_text(encoding="utf-8")) if f.exists() else {}
     if o.get("semanas"):
-        for k in ("semanas", "piezas", "rubros", "capas"):
+        for k in ("semanas", "piezas", "rubros"):
             if k in o:
                 p[k] = o[k]
         p["partes"] = [x for x in o["partes"] if x.get("tipo") in ("semana", "terminada")]
@@ -76,6 +72,13 @@ def paquete(raiz, i):
     if f.exists():
         a = json.loads(f.read_text(encoding="utf-8"))
         p["avance"] = {k: a[k] for k in ("semanas", "rubros")}
+    f = d / "recorrido360.json"
+    if f.exists():                                                 # recorrido en fotos 360: las caras se suben con las demás fotos
+        r = json.loads(f.read_text(encoding="utf-8"))
+        for q in r["puntos"]:
+            q["caras"] = {k: "rec_" + Path(v).stem for k, v in q["caras"].items()}
+            assert all(re.fullmatch(r"rec_[a-z0-9-]{1,24}_[nseoab]", v) for v in q["caras"].values()), "nombre de punto no válido: " + q["id"]
+        p["recorrido"] = r
     if cfg.get("certificados"):
         p["certificados"] = cfg["certificados"]
     f = d / "cruces.json"

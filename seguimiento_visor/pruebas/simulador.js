@@ -11,7 +11,7 @@ function casa(nombre, ancho) {
   return {
     formato: 'seguimiento-obra/1', nombre, rol: 'PRUEBA', inicio: '2026-11-01', estado: 'En obra',
     etapas: [{ k: 'limpieza', n: 'Limpieza', d: '' }, { k: 'fundaciones', n: 'Fundaciones', d: '' }, { k: 'mamposteria', n: 'Mampostería', d: '' }, { k: 'techo', n: 'Techo', d: '' }],
-    glosario: {}, guia: { tapado: [], reglas: ['Preguntar antes de perforar.'] }, estimado: ['Todo: es una casa de prueba.'],
+    glosario: {},
     terminada: { resumen: 'Casa de prueba.', hizo: [] },
     modelo: {
       piso: .3, techo: { alta: [3.2, 3], media: [3.2, 3] }, zona_alta: [], lote: r(-3, -3, L + 3, 11), lote_cotas: { municipal: 14, norte: L + 6 }, obra: r(0, 0, L, 8), patio: r(L - 2, 3, L, 5), futuro_poly: [],

@@ -39,9 +39,10 @@ Dos aplicaciones separadas que se abren una a la otra en la misma ventana, por e
 - Si un elemento cambia de geometría y no trae `id` propio, cambia su id: hay que volver a vincularlo (el servidor avisa).
 
 ## Obra por semanas (31-12-2026)
-- El paquete trae `semanas`, `partes`, `piezas`, `rubros`, `capas`, `cruces` y `certificados` (id de la obra en ObraCertif). Sin `semanas` ni certificados, el visor sigue en el modo viejo («Avance n»).
+- El paquete trae `semanas`, `partes`, `piezas`, `rubros`, `recorrido` (fotos 360, opcional), `cruces` y `certificados` (id de la obra en ObraCertif). Sin `semanas` ni certificados, el visor sigue en el modo viejo («Avance n»).
 - **% en vivo:** el servidor lee `ObraCertif_Datos/… [id]/datos.json` cada vez que alguien abre la página y devuelve solo `{semanas, rubros}` en %. Un último certificado sin fecha de medición se ignora (se está cargando). Si no se puede leer, usa el % del paquete.
 - **Semanas nuevas:** se crean solas con un certificado nuevo o con una visita publicada. Cada visita cae en la semana de su fecha. Lo vinculado, y los rubros que llegan al 100 %, quedan hechos en el 3D.
+- **Semanas juntas:** una parte con `de: 1, n: 2` abarca las dos y recibe los avances de ambas.
 - **Fotos por semana:** entre 10 y 30. Con más de 30 no se publica (lo controla también el servidor); con menos de 10 avisa y deja seguir. «Elegir por mí» propone unas 15.
 - **Tapar:** la copia tapada se guarda como `_SEGUIMIENTO/fotos_<obra>/t_<fid>` y al propietario le llega solo esa. No detecta caras: las marca el estudio.
 - **Fotos de las semanas cargadas:** van en la misma carpeta (`s10-1`…), ya difuminadas; se suben desde el panel con «Subir fotos».

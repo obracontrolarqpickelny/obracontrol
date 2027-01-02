@@ -37,6 +37,7 @@
   const tiene = (p, k) => (p.vin || []).some(v => clave(v) === k);
   const antes = (o, k, c) => o.partes.slice(0, k).some(p => tiene(p, c));
   const SEG = window.SEG = {
+    async cara(fid) { for (let i = 0; i < 120 && !fotos.has(fid); i++) { if (!enCurso.has(fid)) { await traerFoto(fid, {}); if (!fotos.has(fid)) break; } else await new Promise(r => setTimeout(r, 250)); } if (!fotos.has(fid)) throw new Error("sin imagen"); return fotos.get(fid); },   // recorrido en fotos 360
     textoVolver: ESTUDIO ? "← Obra Control" : "← Mi obra",
     volver() {
       if (sucio && !confirm("Hay cambios sin guardar en el borrador. ¿Salir igual?")) return;
@@ -111,7 +112,7 @@
     paq.modelo.elementos.forEach(e => { if (!("_d" in e)) e._d = e.desde == null ? null : e.desde; e.desde = e._d; });
     const m = paq.modelo, base = (paq.partes || []).filter(p => p.tipo === "semana").map(p => ({...p, hizo: (p.hizo || []).slice(), fotos: (p.fotos || []).map(fotoDe)}));
     const ult = base.reduce((s, p) => Math.max(s, p.n), 0), A = paq.avance ? paq.avance.semanas : [], R = paq.avance ? paq.avance.rubros : [], nr = r => (paq.rubros || {})[r.n] || {t: r.t, piezas: []};
-    const de = new Map(); av.forEach(a => { const n = semanaDe(paq, a.fecha); if (!de.has(n)) de.set(n, []); de.get(n).push(a); });
+    const de = new Map(); av.forEach(a => { const s = semanaDe(paq, a.fecha), j = base.find(p => p.de && p.de <= s && s <= p.n), n = j ? j.n : s; if (!de.has(n)) de.set(n, []); de.get(n).push(a); });
     for (const n of [...new Set([...de.keys(), ...A.map(a => a.s).filter(s => s > ult)])].sort((a, b) => a - b)) {
       if (base.some(p => p.n === n)) continue;
       const i = A.findIndex(a => a.s === n), c = A[i], as = i > 0 ? A[i - 1].s : 0;
@@ -146,8 +147,8 @@
   function arrancar(paq, av) {
     paq.modelo.ambientes = paq.modelo.ambientes || []; paq.modelo.aberturas = paq.modelo.aberturas || []; paq.modelo.futuro_poly = paq.modelo.futuro_poly || [];
     const o = {id: "obra", nombre: paq.nombre || (D.obra && D.obra.nombre) || "Tu obra", rol: paq.rol || "", inicio: paq.inicio || "", estado: paq.estado || "", etapas: paq.etapas,
-      glosario: paq.glosario || {}, guia: Object.assign({tapado: [], reglas: []}, paq.guia), estimado: paq.estimado || [], modelo: paq.modelo,
-      semanas: porSemanas(paq), piezas: paq.piezas, rubros: paq.rubros || {}, capas: paq.capas, avance: porSemanas(paq) && paq.avance || null, cruces: ESTUDIO ? paq.cruces || [] : [], paq, partes: partes(paq, av)};
+      glosario: paq.glosario || {}, modelo: paq.modelo, recorrido: paq.recorrido,
+      semanas: porSemanas(paq), piezas: paq.piezas, rubros: paq.rubros || {}, avance: porSemanas(paq) && paq.avance || null, cruces: ESTUDIO ? paq.cruces || [] : [], paq, partes: partes(paq, av)};
     history.replaceState(null, "", location.pathname + location.search + "#obra-semana-9999");   // no existe: el visor abre la última
     V = window.SEG_VISOR({estudio: {nombre: "FEDERICO PICKELNY ARQUITECTO"}, cliente: true, obras: [o]});
     history.replaceState(null, "", location.pathname + location.search + "#" + V.hash(o, V.k()));
@@ -284,7 +285,7 @@
     };
   }
   // ---- fotos ya difuminadas de las semanas cargadas: se suben una vez, varias a la par
-  const pedidasPaq = () => (D.paquete && D.paquete.partes || []).flatMap(p => (p.fotos || []).map(f => f.fid));
+  const pedidasPaq = () => (D.paquete && D.paquete.partes || []).flatMap(p => (p.fotos || []).map(f => f.fid)).concat((D.paquete && D.paquete.recorrido || {puntos: []}).puntos.flatMap(q => Object.values(q.caras)));
   async function subir(archivos) {
     const quiere = new Set(pedidasPaq().filter(f => !preparadas.has(f))), L = [...archivos].filter(a => quiere.has(a.name.replace(/\.jpe?g$/i, ""))); let n = 0, mal = 0;
     if (!L.length) return alert("Ninguno de esos archivos es una foto que falte en esta obra.");
@@ -318,7 +319,7 @@
     let h = `<div class="fila"><h4>Modelo 3D</h4><span class="chip ${m.publicado ? "si" : ""}">${m.publicado ? "publicado" : "sin publicar"}</span>${m.borrador ? `<span class="sub">${m.publicado ? "Hay una versión nueva sin publicar" : "El propietario todavía no lo ve"}</span>` : ""}<span class="esp"></span>
       ${m.publicado ? '<button class="btn sua" data-a="ocultar">Ocultar modelo</button>' : ""}<button class="btn ${paq ? "sua" : "pri"}" data-a="cargar">${paq ? "Cargar otra versión" : "Cargar modelo"}</button>${m.borrador ? '<button class="btn pri" data-a="pubmod">Publicar modelo</button>' : ""}<input type="file" id="segArch" accept=".json,application/json" hidden></div>`;
     const faltan = pedidasPaq().filter(f => !preparadas.has(f)).length;
-    if (subiendo || faltan) h += `<div class="aten"><span>${subiendo || `Faltan subir ${faltan} fotos de las semanas cargadas.`}</span>${subiendo ? "" : '<button class="btn" data-a="subir">Subir fotos</button>'}<input type="file" id="segFotos" accept="image/jpeg" multiple hidden></div>`;
+    if (subiendo || faltan) h += `<div class="aten"><span>${subiendo || `Faltan subir ${faltan} fotos.`}</span>${subiendo ? "" : '<button class="btn" data-a="subir">Subir fotos</button>'}<input type="file" id="segFotos" accept="image/jpeg" multiple hidden></div>`;
     const cr = paq && paq.cruces || [], NIV = {critico: "crítico", interferencia: "se molestan", analizar: "medir en obra"};
     if (cr.length) h += `<details class="cz" ${panel.querySelector(".cz[open]") ? "open" : ""}><summary>Cruces entre instalaciones: ${cr.length}</summary><span class="sub">Solo lo ves vos. Tocá uno para verlo en el 3D.</span>${cr.map(c => `<button class="btn" data-a="cruce" data-id="${esc(c.id)}"><b>${c.n}. ${esc(c.t)}</b><span class="sub">${NIV[c.niv] || ""}</span></button>`).join("")}</details>`;
     if (paq) {

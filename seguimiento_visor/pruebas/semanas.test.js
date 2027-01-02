@@ -3,10 +3,11 @@ const { test } = require('node:test'), A = require('node:assert/strict'), { crea
 const JPG = n => Buffer.concat([Buffer.from([255, 216, 255]), Buffer.from('foto-' + n)]).toString('base64');
 const item = (n, desc, imp, ac) => ({ n, desc, incid: 0.5, grupo: 'gruesa', importe_base: imp, importe_actual: imp, pct_acum: ac });
 const cert = (id, fecha, a, b) => ({ id, label: 'Certif. ' + id, fecha_medicion: fecha, pagado_anterior: 888777, pago_recibido: 999111, items_c: [item(1, 'Muros', 300000, a), item(2, 'Losa', 100000, b)], items_mo: [] });
-function armar() {
+function armar(ext) {
   const S = crear(), car = S.raiz.createFolder('ObraCertif_Datos').createFolder('Prueba — Casa [oc_prueba1]');
   const p = casa('CASA NORTE', 12); p.inicio = '2026-11-01'; p.semanas = true; p.certificados = 'oc_prueba1'; p.piezas = { muro: { n: 'Muro', d: '' }, losa: { n: 'Losa', d: '' } }; p.rubros = { 1: { t: 'Paredes', piezas: ['muro'] }, 2: { t: 'Techo', piezas: ['losa'] } };
   p.cruces = [{ id: 'c1', n: 1, t: 'CRUCE-INTERNO', que: 'x' }]; p.partes = [{ n: 1, tipo: 'semana', fecha: '2026-10-26', hasta: '2026-11-01', titulo: 'Primera', resumen: '', hizo: [], fotos: [{ fid: 's01-1', titulo: 'Terreno' }] }];
+  if (ext) ext(p);
   const f = car.createFile(S.ctx.Utilities.newBlob('', 'application/json', 'datos.json'));
   const certs = l => f.setContent(JSON.stringify({ id: 'oc_prueba1', certs: l }));
   certs([cert(1, '2026-11-04', .4, 0), cert(2, '', .8, 0), cert(3, '2026-11-19', 1, .2)]);
@@ -36,6 +37,13 @@ test('fotos preparadas: las sube el estudio y solo se ven las del modelo publica
   A.equal(S.prop(CLAVE.ana, 'foto', { foto: 's01-1' }).b64, JPG(1)); A.ok(!S.prop(CLAVE.ana, 'foto', { foto: 's09-9' }).ok); A.ok(!S.prop(CLAVE.beto, 'foto', { foto: 's01-1' }).ok);
   for (const n of ['../x', 'estado_obraA1', 's01-1.html', '']) A.ok(!S.estudio('foto_subir', 'obraA1', { nombre: n, b64: JPG(1) }).ok, n);
   A.ok(!S.estudio('foto_subir', 'obraA1', { nombre: 's01-2', b64: Buffer.from('<html>').toString('base64') }).ok); A.ok(!S.post({ accion: 'seg_foto_subir', clave: CLAVE.ana, nombre: 's01-1', b64: JPG(2) }).ok);
+});
+test('recorrido en fotos 360: las caras se suben, viajan con el modelo y solo las ve su propietario', () => {
+  const { S } = armar(p => { p.recorrido = { web: 'https://ejemplo.test', giro: 0, puntos: [{ id: 'estar', n: 'Estar', p: [1, 1, 1.6], caras: { n: 'rec_estar_n' } }] }; });
+  A.equal(S.prop(CLAVE.ana, 'ver').paquete.recorrido.puntos.length, 1); A.ok(!S.prop(CLAVE.ana, 'foto', { foto: 'rec_estar_n' }).ok);
+  for (const n of ['rec_estar_n', 'rec_otra_n']) A.ok(S.estudio('foto_subir', 'obraA1', { nombre: n, b64: JPG(3) }).ok);
+  A.equal(S.prop(CLAVE.ana, 'foto', { foto: 'rec_estar_n' }).b64, JPG(3)); A.ok(!S.prop(CLAVE.ana, 'foto', { foto: 'rec_otra_n' }).ok); A.ok(!S.prop(CLAVE.beto, 'foto', { foto: 'rec_estar_n' }).ok);
+  A.ok(!S.estudio('foto_subir', 'obraA1', { nombre: 'rec_../x_n', b64: JPG(3) }).ok);
 });
 test('foto tapada: al propietario le llega solo la tapada', () => {
   const { S } = armar(), r = { tbl: 'visitas', id: 'visA' }, fid = S.estudio('ver', 'obraA1').registros.find(x => x.id === 'visA').fotos[0].fid;
